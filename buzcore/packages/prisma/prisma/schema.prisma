@@ -1,0 +1,909 @@
+// ============================================================
+// BUZCORE — Complete Prisma Schema
+// ============================================================
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../../../node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  shadowDatabaseUrl = env("DATABASE_SHADOW_URL")
+}
+
+// ─── Enums ──────────────────────────────────────────────────
+
+enum Role {
+  OWNER
+  STAFF
+  ADMIN
+}
+
+enum AttendanceMethod {
+  FACE
+  BIOMETRIC
+  WEBAUTHN
+  MANUAL
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  HALF_DAY
+  LEAVE
+}
+
+enum LedgerEntryType {
+  CREDIT
+  DEBIT
+}
+
+enum FileVisibility {
+  ONLY_ME
+  ALL_STAFF
+  SELECTED_STAFF
+  DEPARTMENT
+}
+
+enum VehicleStatus {
+  ACTIVE
+  IDLE
+  MAINTENANCE
+  OFFLINE
+}
+
+enum TripStatus {
+  ONGOING
+  COMPLETED
+  CANCELLED
+}
+
+enum MessageType {
+  TEXT
+  FILE
+  IMAGE
+  ANNOUNCEMENT
+}
+
+enum NotificationType {
+  ATTENDANCE
+  FILE_SHARE
+  TASK
+  MESSAGE
+  PAYSLIP
+  ALERT
+  MAINTENANCE
+}
+
+enum InvoiceStatus {
+  DRAFT
+  SENT
+  PAID
+  OVERDUE
+  CANCELLED
+}
+
+enum ExpenseCategory {
+  TRAVEL
+  FOOD
+  UTILITIES
+  OFFICE
+  SALARY
+  MAINTENANCE
+  MARKETING
+  OTHER
+}
+
+enum LeaveType {
+  CASUAL
+  SICK
+  EARNED
+  UNPAID
+  MATERNITY
+  PATERNITY
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+// ─── Core: Business & Users ──────────────────────────────────
+
+model Business {
+  id          String   @id @default(cuid())
+  name        String
+  legalName   String?
+  gstin       String?
+  pan         String?
+  address     String?
+  city        String?
+  state       String?
+  pincode     String?
+  phone       String?
+  email       String?
+  logoUrl     String?
+  currency    String   @default("INR")
+  timezone    String   @default("Asia/Kolkata")
+  language    String   @default("en")
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  branches      Branch[]
+  users         User[]
+  departments   Department[]
+  vehicles      Vehicle[]
+  customers     Customer[]
+  suppliers     Supplier[]
+  inventory     InventoryItem[]
+  files         File[]
+  expenses      Expense[]
+  messages      Message[]
+  announcements Announcement[]
+  geofences     Geofence[]
+  apiKeys       ApiKey[]
+
+  @@map("businesses")
+}
+
+model Branch {
+  id         String   @id @default(cuid())
+  businessId String
+  name       String
+  address    String?
+  phone      String?
+  isHead     Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  business     Business       @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  users        User[]
+  ledgerEntries LedgerEntry[]
+  inventory    InventoryItem[]
+
+  @@map("branches")
+}
+
+model Department {
+  id         String   @id @default(cuid())
+  businessId String
+  name       String
+  description String?
+  createdAt  DateTime @default(now())
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  users    User[]
+  files    FileDepartmentAccess[]
+
+  @@map("departments")
+}
+
+model User {
+  id              String    @id @default(cuid())
+  businessId      String
+  branchId        String?
+  departmentId    String?
+  email           String    @unique
+  phone           String?
+  passwordHash    String
+  role            Role      @default(STAFF)
+  firstName       String
+  lastName        String
+  avatarUrl       String?
+  employeeCode    String?
+  designation     String?
+  joiningDate     DateTime?
+  baseSalary      Float     @default(0)
+  isActive        Boolean   @default(true)
+  isTwoFAEnabled  Boolean   @default(false)
+  twoFASecret     String?
+  fcmToken        String?
+  faceEmbedding   Bytes?    // stored face vector for recognition
+  biometricId     String?   // external biometric device user ID
+  permissions     String[]  @default([])
+  language        String    @default("en")
+  darkMode        Boolean   @default(false)
+  lastSeenAt      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  business          Business        @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  branch            Branch?         @relation(fields: [branchId], references: [id])
+  department        Department?     @relation(fields: [departmentId], references: [id])
+  refreshTokens     RefreshToken[]
+  attendance        Attendance[]
+  payrollRecords    PayrollRecord[]
+  sentMessages      Message[]       @relation("SentMessages")
+  receivedMessages  Message[]       @relation("ReceivedMessages")
+  filesUploaded     File[]          @relation("FileUploader")
+  fileAccess        FileUserAccess[]
+  assignedVehicle   Vehicle?        @relation("DriverVehicle")
+  tripsDriven       Trip[]
+  leaveRequests     LeaveRequest[]
+  notifications     Notification[]
+  downloadAudit     DownloadAudit[]
+  taskAssignments   TaskAssignment[]
+  driverScorecard   DriverScorecard?
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  revokedAt DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("refresh_tokens")
+}
+
+model ApiKey {
+  id         String   @id @default(cuid())
+  businessId String
+  name       String
+  keyHash    String   @unique
+  lastUsedAt DateTime?
+  expiresAt  DateTime?
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@map("api_keys")
+}
+
+// ─── Attendance ───────────────────────────────────────────────
+
+model Attendance {
+  id             String           @id @default(cuid())
+  staffId        String
+  date           DateTime         @db.Date
+  checkIn        DateTime?
+  checkOut       DateTime?
+  method         AttendanceMethod
+  status         AttendanceStatus @default(PRESENT)
+  confidence     Float?           // facial recognition confidence (0-1)
+  deviceId       String?          // biometric device ID
+  livenessPassed Boolean?
+  ipAddress      String?
+  notes          String?
+  overtimeHours  Float            @default(0)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  staff User @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@unique([staffId, date])
+  @@map("attendance")
+}
+
+// ─── HR & Payroll ────────────────────────────────────────────
+
+model LeaveRequest {
+  id         String      @id @default(cuid())
+  staffId    String
+  leaveType  LeaveType
+  startDate  DateTime    @db.Date
+  endDate    DateTime    @db.Date
+  days       Float
+  reason     String?
+  status     LeaveStatus @default(PENDING)
+  approvedBy String?
+  approvedAt DateTime?
+  createdAt  DateTime    @default(now())
+
+  staff User @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@map("leave_requests")
+}
+
+model PayrollRecord {
+  id             String   @id @default(cuid())
+  staffId        String
+  month          Int      // 1-12
+  year           Int
+  baseSalary     Float
+  presentDays    Int
+  absentDays     Int
+  lateDays       Int
+  leaveDays      Int
+  overtime       Float    @default(0)
+  allowances     Float    @default(0)
+  deductions     Float    @default(0)
+  taxDeduction   Float    @default(0)
+  netSalary      Float
+  payslipUrl     String?
+  isPaid         Boolean  @default(false)
+  paidAt         DateTime?
+  createdAt      DateTime @default(now())
+
+  staff User @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@unique([staffId, month, year])
+  @@map("payroll_records")
+}
+
+// ─── KhataBook: Ledger & Accounting ──────────────────────────
+
+model Customer {
+  id         String   @id @default(cuid())
+  businessId String
+  name       String
+  phone      String?
+  email      String?
+  address    String?
+  gstin      String?
+  pan        String?
+  balance    Float    @default(0)
+  creditLimit Float   @default(0)
+  notes      String?
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  business      Business       @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  ledgerEntries LedgerEntry[]
+  invoices      Invoice[]
+  payments      Payment[]
+
+  @@map("customers")
+}
+
+model Supplier {
+  id         String   @id @default(cuid())
+  businessId String
+  name       String
+  phone      String?
+  email      String?
+  address    String?
+  gstin      String?
+  pan        String?
+  balance    Float    @default(0)
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  business      Business      @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  ledgerEntries LedgerEntry[]
+  payments      Payment[]
+
+  @@map("suppliers")
+}
+
+model LedgerEntry {
+  id          String          @id @default(cuid())
+  businessId  String?
+  branchId    String?
+  customerId  String?
+  supplierId  String?
+  type        LedgerEntryType
+  amount      Float
+  balance     Float           // running balance after this entry
+  description String?
+  invoiceId   String?
+  receiptUrl  String?
+  date        DateTime        @default(now())
+  gstAmount   Float           @default(0)
+  gstRate     Float           @default(0)
+  tdsAmount   Float           @default(0)
+  createdAt   DateTime        @default(now())
+
+  branch   Branch?   @relation(fields: [branchId], references: [id])
+  customer Customer? @relation(fields: [customerId], references: [id])
+  supplier Supplier? @relation(fields: [supplierId], references: [id])
+  invoice  Invoice?  @relation(fields: [invoiceId], references: [id])
+
+  @@map("ledger_entries")
+}
+
+model Invoice {
+  id             String        @id @default(cuid())
+  invoiceNumber  String        @unique
+  businessId     String
+  customerId     String?
+  status         InvoiceStatus @default(DRAFT)
+  issueDate      DateTime      @default(now())
+  dueDate        DateTime?
+  subtotal       Float
+  gstAmount      Float         @default(0)
+  discountAmount Float         @default(0)
+  totalAmount    Float
+  paidAmount     Float         @default(0)
+  notes          String?
+  termsConditions String?
+  pdfUrl         String?
+  upiLink        String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  customer      Customer?      @relation(fields: [customerId], references: [id])
+  lineItems     InvoiceLineItem[]
+  ledgerEntries LedgerEntry[]
+  payments      Payment[]
+
+  @@map("invoices")
+}
+
+model InvoiceLineItem {
+  id          String  @id @default(cuid())
+  invoiceId   String
+  description String
+  quantity    Float
+  unit        String?
+  rate        Float
+  amount      Float
+  gstRate     Float   @default(0)
+  gstAmount   Float   @default(0)
+  hsnCode     String?
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@map("invoice_line_items")
+}
+
+model Payment {
+  id          String   @id @default(cuid())
+  businessId  String
+  invoiceId   String?
+  customerId  String?
+  supplierId  String?
+  amount      Float
+  method      String   // UPI, CASH, BANK, CARD
+  reference   String?
+  upiTxnId    String?
+  paidAt      DateTime @default(now())
+  notes       String?
+  createdAt   DateTime @default(now())
+
+  invoice   Invoice?  @relation(fields: [invoiceId], references: [id])
+  customer  Customer? @relation(fields: [customerId], references: [id])
+  supplier  Supplier? @relation(fields: [supplierId], references: [id])
+
+  @@map("payments")
+}
+
+model Expense {
+  id          String          @id @default(cuid())
+  businessId  String
+  category    ExpenseCategory
+  amount      Float
+  description String?
+  receiptUrl  String?
+  date        DateTime        @default(now())
+  addedById   String?
+  isRecurring Boolean         @default(false)
+  createdAt   DateTime        @default(now())
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@map("expenses")
+}
+
+// ─── Inventory ───────────────────────────────────────────────
+
+model InventoryItem {
+  id                String   @id @default(cuid())
+  businessId        String
+  branchId          String?
+  name              String
+  sku               String?
+  barcode           String?
+  description       String?
+  category          String?
+  unit              String   @default("pcs")
+  quantity          Float    @default(0)
+  lowStockThreshold Float    @default(10)
+  costPrice         Float    @default(0)
+  sellingPrice      Float    @default(0)
+  gstRate           Float    @default(18)
+  hsnCode           String?
+  imageUrl          String?
+  isActive          Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  business  Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  branch    Branch?   @relation(fields: [branchId], references: [id])
+  movements StockMovement[]
+
+  @@map("inventory_items")
+}
+
+model StockMovement {
+  id          String   @id @default(cuid())
+  itemId      String
+  type        String   // IN | OUT | ADJUSTMENT
+  quantity    Float
+  reason      String?
+  reference   String?
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  item InventoryItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@map("stock_movements")
+}
+
+// ─── Fleet Management ────────────────────────────────────────
+
+model Vehicle {
+  id              String        @id @default(cuid())
+  businessId      String
+  plateNumber     String        @unique
+  make            String?
+  model           String?
+  year            Int?
+  color           String?
+  fuelType        String        @default("PETROL")
+  status          VehicleStatus @default(IDLE)
+  assignedStaffId String?       @unique
+  currentLat      Float?
+  currentLng      Float?
+  currentSpeed    Float         @default(0)
+  heading         Float?
+  lastLocationAt  DateTime?
+  odometer        Float         @default(0)
+  fuelLevel       Float?        // percentage
+  engineOn        Boolean       @default(false)
+  deviceId        String?       // GPS tracker device ID
+  simNumber       String?
+  insuranceExpiry DateTime?
+  pucExpiry       DateTime?
+  rcExpiry        DateTime?
+  imageUrl        String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  business       Business         @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  assignedDriver User?            @relation("DriverVehicle", fields: [assignedStaffId], references: [id])
+  trips          Trip[]
+  locationHistory LocationHistory[]
+  geofenceEvents GeofenceEvent[]
+  maintenance    MaintenanceRecord[]
+  fuelLogs       FuelLog[]
+  dashcamAlerts  DashcamAlert[]
+
+  @@map("vehicles")
+}
+
+model LocationHistory {
+  id        String   @id @default(cuid())
+  vehicleId String
+  lat       Float
+  lng       Float
+  speed     Float    @default(0)
+  heading   Float?
+  altitude  Float?
+  accuracy  Float?
+  timestamp DateTime @default(now())
+
+  vehicle Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  @@index([vehicleId, timestamp])
+  @@map("location_history")
+}
+
+model Trip {
+  id          String     @id @default(cuid())
+  vehicleId   String
+  driverId    String?
+  status      TripStatus @default(ONGOING)
+  startLat    Float
+  startLng    Float
+  startAddress String?
+  endLat      Float?
+  endLng      Float?
+  endAddress  String?
+  waypoints   Json?      // array of {lat, lng, address}
+  distanceKm  Float      @default(0)
+  durationMin Float      @default(0)
+  maxSpeed    Float      @default(0)
+  avgSpeed    Float      @default(0)
+  idleTimeMin Float      @default(0)
+  fuelUsed    Float      @default(0)
+  startedAt   DateTime   @default(now())
+  endedAt     DateTime?
+  purpose     String?
+  createdAt   DateTime   @default(now())
+
+  vehicle Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  driver  User?   @relation(fields: [driverId], references: [id])
+
+  @@map("trips")
+}
+
+model Geofence {
+  id         String   @id @default(cuid())
+  businessId String
+  name       String
+  type       String   @default("POLYGON") // CIRCLE | POLYGON
+  coordinates Json    // [{lat, lng}] or {center: {lat,lng}, radius}
+  alertOnEntry Boolean @default(true)
+  alertOnExit  Boolean @default(true)
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  business Business        @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  events   GeofenceEvent[]
+
+  @@map("geofences")
+}
+
+model GeofenceEvent {
+  id          String   @id @default(cuid())
+  vehicleId   String
+  geofenceId  String
+  type        String   // ENTRY | EXIT
+  lat         Float
+  lng         Float
+  speed       Float    @default(0)
+  timestamp   DateTime @default(now())
+
+  vehicle  Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  geofence Geofence @relation(fields: [geofenceId], references: [id], onDelete: Cascade)
+
+  @@map("geofence_events")
+}
+
+model MaintenanceRecord {
+  id          String   @id @default(cuid())
+  vehicleId   String
+  type        String   // OIL_CHANGE | TIRE | BRAKE | SERVICE | INSURANCE | PUC
+  description String?
+  cost        Float    @default(0)
+  odometerKm  Float?
+  nextDueKm   Float?
+  nextDueDate DateTime?
+  completedAt DateTime @default(now())
+  garageInfo  String?
+  receiptUrl  String?
+  createdAt   DateTime @default(now())
+
+  vehicle Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  @@map("maintenance_records")
+}
+
+model FuelLog {
+  id         String   @id @default(cuid())
+  vehicleId  String
+  liters     Float
+  costPerLtr Float
+  totalCost  Float
+  odometerKm Float?
+  station    String?
+  filledAt   DateTime @default(now())
+  receiptUrl String?
+  createdAt  DateTime @default(now())
+
+  vehicle Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  @@map("fuel_logs")
+}
+
+model DriverScorecard {
+  id              String   @id @default(cuid())
+  driverId        String   @unique
+  overallScore    Float    @default(100)
+  harshBraking    Int      @default(0)
+  harshAccel      Int      @default(0)
+  speedingEvents  Int      @default(0)
+  idleEvents      Int      @default(0)
+  totalTrips      Int      @default(0)
+  totalKm         Float    @default(0)
+  updatedAt       DateTime @updatedAt
+
+  driver User @relation(fields: [driverId], references: [id], onDelete: Cascade)
+
+  @@map("driver_scorecards")
+}
+
+model DashcamAlert {
+  id         String   @id @default(cuid())
+  vehicleId  String
+  type       String   // COLLISION | DROWSINESS | DISTRACTION | HARSH_BRAKE
+  severity   String   // LOW | MEDIUM | HIGH
+  imageUrl   String?
+  videoUrl   String?
+  lat        Float?
+  lng        Float?
+  timestamp  DateTime @default(now())
+  isReviewed Boolean  @default(false)
+
+  vehicle Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  @@map("dashcam_alerts")
+}
+
+// ─── File Management ─────────────────────────────────────────
+
+model File {
+  id           String         @id @default(cuid())
+  businessId   String
+  uploadedById String
+  name         String
+  originalName String
+  mimeType     String
+  sizeBytes    Int
+  s3Key        String
+  s3Bucket     String
+  folder       String         @default("/")
+  visibility   FileVisibility @default(ONLY_ME)
+  isVirusScanned Boolean      @default(false)
+  isClean      Boolean?
+  isDeleted    Boolean        @default(false)
+  deletedAt    DateTime?
+  restoreBy    DateTime?
+  currentVersionId String?
+  tags         String[]       @default([])
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  business       Business              @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  uploadedBy     User                  @relation("FileUploader", fields: [uploadedById], references: [id])
+  versions       FileVersion[]
+  userAccess     FileUserAccess[]
+  deptAccess     FileDepartmentAccess[]
+  downloadAudit  DownloadAudit[]
+
+  @@map("files")
+}
+
+model FileVersion {
+  id        String   @id @default(cuid())
+  fileId    String
+  version   Int
+  s3Key     String
+  sizeBytes Int
+  uploadedById String
+  createdAt DateTime @default(now())
+
+  file File @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@map("file_versions")
+}
+
+model FileUserAccess {
+  fileId String
+  userId String
+
+  file File @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([fileId, userId])
+  @@map("file_user_access")
+}
+
+model FileDepartmentAccess {
+  fileId       String
+  departmentId String
+
+  file       File       @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  department Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+
+  @@id([fileId, departmentId])
+  @@map("file_department_access")
+}
+
+model DownloadAudit {
+  id        String   @id @default(cuid())
+  fileId    String
+  userId    String
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  file File @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("download_audit")
+}
+
+// ─── Messaging & Notifications ───────────────────────────────
+
+model Message {
+  id          String      @id @default(cuid())
+  businessId  String
+  senderId    String
+  receiverId  String?
+  type        MessageType @default(TEXT)
+  content     String?
+  fileUrl     String?
+  isRead      Boolean     @default(false)
+  readAt      DateTime?
+  isDeleted   Boolean     @default(false)
+  createdAt   DateTime    @default(now())
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  sender   User     @relation("SentMessages", fields: [senderId], references: [id])
+  receiver User?    @relation("ReceivedMessages", fields: [receiverId], references: [id])
+
+  @@map("messages")
+}
+
+model Announcement {
+  id         String   @id @default(cuid())
+  businessId String
+  title      String
+  content    String
+  postedById String
+  isPinned   Boolean  @default(false)
+  expiresAt  DateTime?
+  createdAt  DateTime @default(now())
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@map("announcements")
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  type      NotificationType
+  title     String
+  body      String
+  data      Json?
+  isRead    Boolean          @default(false)
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notifications")
+}
+
+// ─── Tasks ───────────────────────────────────────────────────
+
+model Task {
+  id          String   @id @default(cuid())
+  businessId  String
+  title       String
+  description String?
+  priority    String   @default("MEDIUM") // LOW | MEDIUM | HIGH | URGENT
+  status      String   @default("TODO")   // TODO | IN_PROGRESS | DONE | CANCELLED
+  dueDate     DateTime?
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  assignments TaskAssignment[]
+
+  @@map("tasks")
+}
+
+model TaskAssignment {
+  taskId String
+  userId String
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([taskId, userId])
+  @@map("task_assignments")
+}
+
+// ─── Report Schedules ────────────────────────────────────────
+
+model ReportSchedule {
+  id         String   @id @default(cuid())
+  businessId String
+  type       String   // PAYSLIP | FLEET | LEDGER | ATTENDANCE | INVENTORY
+  frequency  String   // DAILY | WEEKLY | MONTHLY
+  format     String   @default("PDF") // PDF | EXCEL
+  recipients String[] // email addresses
+  isActive   Boolean  @default(true)
+  lastSentAt DateTime?
+  nextRunAt  DateTime?
+  createdAt  DateTime @default(now())
+
+  @@map("report_schedules")
+}

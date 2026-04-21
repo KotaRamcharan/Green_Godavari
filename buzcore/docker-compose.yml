@@ -1,0 +1,114 @@
+version: '3.9'
+
+services:
+  # ─── PostgreSQL Database ───────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: buzcore_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: buzcore_user
+      POSTGRES_PASSWORD: REDACTED_LOCAL_DB_PW
+      POSTGRES_DB: buzcore_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U buzcore_user -d buzcore_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ─── Redis Cache + Queue ───────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: buzcore_redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ─── ClamAV Virus Scanner ─────────────────────────────────────────
+  clamav:
+    image: clamav/clamav:stable
+    container_name: buzcore_clamav
+    restart: unless-stopped
+    ports:
+      - "3310:3310"
+    volumes:
+      - clamav_data:/var/lib/clamav
+    environment:
+      - CLAMAV_NO_FRESHCLAMD=false
+
+  # ─── DeepFace Facial Recognition ──────────────────────────────────
+  deepface:
+    image: serengil/deepface:latest
+    container_name: buzcore_deepface
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    volumes:
+      - deepface_data:/root/.deepface
+    environment:
+      - DETECTOR_BACKEND=opencv
+      - RECOGNITION_MODEL=Facenet512
+
+  # ─── Backend API ──────────────────────────────────────────────────
+  api:
+    build:
+      context: ./packages/api
+      dockerfile: Dockerfile
+    container_name: buzcore_api
+    restart: unless-stopped
+    ports:
+      - "4000:4000"
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://buzcore_user:REDACTED_LOCAL_DB_PW@postgres:5432/buzcore_db
+      REDIS_URL: redis://redis:6379
+      CLAMAV_HOST: clamav
+      DEEPFACE_API_URL: http://deepface:5000
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./packages/api:/app
+      - /app/node_modules
+    command: npm run dev
+
+  # ─── Web Frontend ─────────────────────────────────────────────────
+  web:
+    build:
+      context: ./apps/web
+      dockerfile: Dockerfile
+    container_name: buzcore_web
+    restart: unless-stopped
+    ports:
+      - "5173:5173"
+    env_file: .env
+    depends_on:
+      - api
+    volumes:
+      - ./apps/web:/app
+      - /app/node_modules
+    command: npm run dev -- --host
+
+volumes:
+  pg_data:
+  redis_data:
+  clamav_data:
+  deepface_data:
+
+networks:
+  default:
+    name: buzcore_network

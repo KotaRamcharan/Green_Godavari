@@ -1,0 +1,12 @@
+.env
+node_modules/
+dist/
+build/
+*.log
+logs/
+.DS_Store
+Thumbs.db
+coverage/
+.nyc_output/
+*.local
+prisma/migrations/dev.db
