@@ -1,0 +1,33 @@
+# Render.yaml for Buzcore Monorepo (Free Tier Stack)
+services:
+  # ─── API Web Service ─────────────────────────────────────────
+  - type: web
+    name: buzcore-api
+    env: node
+    plan: free
+    region: singapore # Change this to yours
+    buildCommand: npm install && npm run build --workspace=packages/api
+    startCommand: npm run start --workspace=packages/api
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: DATABASE_URL
+        fromDatabase:
+          name: buzcore-db
+          property: connectionString
+      # Add your Neon connection string here if not using Render DB
+      - key: DATABASE_URL_NEON
+        sync: false 
+      - key: REDIS_URL
+        sync: false # Get this from Upstash for Free Redis
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: CORS_ORIGINS
+        value: https://buzcore-web.vercel.app # Change to your Vercel URL
+
+# Note: Upstash Redis is recommended for a 100% free plan.
+# Note: Neon.tech is recommended for a 100% free Database.
