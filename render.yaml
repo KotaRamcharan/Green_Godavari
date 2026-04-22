@@ -6,7 +6,7 @@ services:
     env: node
     plan: free
     region: singapore # Change this to yours
-    buildCommand: npm install && npm run build --workspace=packages/api
+    buildCommand: npm install && npm run db:generate && npm run build --workspace=packages/api
     startCommand: npm run start --workspace=packages/api
     envVars:
       - key: NODE_ENV
