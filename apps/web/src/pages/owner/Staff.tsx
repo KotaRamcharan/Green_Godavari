@@ -65,6 +65,23 @@ export default function StaffPage() {
                     <Phone size={12} /> {u.phone}
                   </div>}
                 </div>
+
+                {/* Employment Salary Bar */}
+                <div style={{ marginBottom: '1rem', padding: '0.5rem', background: 'rgba(0,0,0,0.15)', borderRadius: 8 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', marginBottom: '0.375rem' }}>
+                    <span style={{ opacity: 0.6 }}>Base Salary</span>
+                    <span style={{ fontWeight: 600, color: '#818CF8' }}>₹{(u.baseSalary || 0).toLocaleString('en-IN')} / mo</span>
+                  </div>
+                  <div style={{ height: 4, background: 'rgba(255,255,255,0.06)', borderRadius: 99, overflow: 'hidden' }}>
+                    <motion.div 
+                      initial={{ width: 0 }}
+                      animate={{ width: `${Math.min(((u.baseSalary || 0) / 100000) * 100, 100)}%` }}
+                      transition={{ duration: 1, delay: 0.2 }}
+                      style={{ height: '100%', background: 'linear-gradient(90deg, #5C6BC0, #818CF8)' }}
+                    />
+                  </div>
+                </div>
+
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <span style={{ fontSize: '0.75rem', opacity: 0.5 }}>{u.department?.name || 'No dept'}</span>
                   <button className="btn btn-ghost btn-sm"><Edit2 size={12} /> Edit</button>

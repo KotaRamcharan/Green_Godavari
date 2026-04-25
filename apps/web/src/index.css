@@ -358,7 +358,10 @@ body[data-portal="staff"] .react-calendar-heatmap .color-scale-4 { fill: #4DB6AC
 .presence-dot.offline { background: rgba(255,255,255,0.2); }
 
 /* ─── Mobile Responsive ─────────────────────────────────────── */
+.mobile-only { display: none; }
+
 @media (max-width: 768px) {
+  .mobile-only { display: flex; }
   .sidebar { display: none; }
   .sidebar.mobile-open { display: flex; position: fixed; z-index: 100; width: 280px; box-shadow: var(--shadow-xl); }
   .page-body { padding: 1rem; }

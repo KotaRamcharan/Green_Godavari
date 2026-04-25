@@ -10,6 +10,8 @@ import {
 } from 'recharts';
 import { dashboardApi } from '@/lib/api';
 import { useAuthStore } from '@/stores/authStore';
+import { useNavigate } from 'react-router-dom';
+import { CreditCard, PlusCircle, FilePlus, BarChart2, Zap } from 'lucide-react';
 
 function StatCard({ label, value, icon: Icon, color, sub, trend }: any) {
   return (
@@ -64,6 +66,7 @@ const fmt = (n: number) =>
 
 export default function OwnerDashboard() {
   const { user } = useAuthStore();
+  const navigate = useNavigate();
 
   const { data: overview, isLoading: loadingOverview } = useQuery({
     queryKey: ['dashboard', 'overview'],
@@ -123,8 +126,53 @@ export default function OwnerDashboard() {
           )}
         </div>
 
+        {/* ─── Quick Actions ──────────────────────────────── */}
+        <div style={{ marginBottom: '1.5rem' }}>
+          <h3 style={{ fontSize: '0.95rem', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <Zap size={16} color="#FCD34D" /> Quick Actions
+          </h3>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '1rem' }}>
+            <motion.button whileHover={{ scale: 1.02 }} className="glass-owner" style={{ padding: '1rem', display: 'flex', alignItems: 'center', gap: '0.75rem', textAlign: 'left', border: '1px solid rgba(92,107,192,0.3)', cursor: 'pointer' }} onClick={() => navigate('/owner/payroll')}>
+              <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(92,107,192,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <CreditCard size={18} color="#5C6BC0" />
+              </div>
+              <div>
+                <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>Run Payroll</div>
+                <div style={{ fontSize: '0.7rem', opacity: 0.6 }}>Calculate salaries</div>
+              </div>
+            </motion.button>
+            <motion.button whileHover={{ scale: 1.02 }} className="glass-owner" style={{ padding: '1rem', display: 'flex', alignItems: 'center', gap: '0.75rem', textAlign: 'left', border: '1px solid rgba(74,222,128,0.3)', cursor: 'pointer' }} onClick={() => navigate('/owner/invoices')}>
+              <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(74,222,128,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <FilePlus size={18} color="#4ADE80" />
+              </div>
+              <div>
+                <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>New Invoice</div>
+                <div style={{ fontSize: '0.7rem', opacity: 0.6 }}>Bill a customer</div>
+              </div>
+            </motion.button>
+            <motion.button whileHover={{ scale: 1.02 }} className="glass-owner" style={{ padding: '1rem', display: 'flex', alignItems: 'center', gap: '0.75rem', textAlign: 'left', border: '1px solid rgba(252,211,77,0.3)', cursor: 'pointer' }} onClick={() => navigate('/owner/staff')}>
+              <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(252,211,77,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <PlusCircle size={18} color="#FCD34D" />
+              </div>
+              <div>
+                <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>Add Staff</div>
+                <div style={{ fontSize: '0.7rem', opacity: 0.6 }}>Onboard employee</div>
+              </div>
+            </motion.button>
+            <motion.button whileHover={{ scale: 1.02 }} className="glass-owner" style={{ padding: '1rem', display: 'flex', alignItems: 'center', gap: '0.75rem', textAlign: 'left', border: '1px solid rgba(192,132,252,0.3)', cursor: 'pointer' }} onClick={() => navigate('/owner/reports')}>
+              <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(192,132,252,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <BarChart2 size={18} color="#C084FC" />
+              </div>
+              <div>
+                <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>View Reports</div>
+                <div style={{ fontSize: '0.7rem', opacity: 0.6 }}>Business analytics</div>
+              </div>
+            </motion.button>
+          </div>
+        </div>
+
         {/* ─── Charts row ─────────────────────────────────── */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1.5rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
           {/* Attendance Trend */}
           <motion.div
             initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}
@@ -174,7 +222,7 @@ export default function OwnerDashboard() {
         </div>
 
         {/* ─── Alerts & Activity ──────────────────────────── */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1rem' }}>
           {/* Dashcam Alerts */}
           <motion.div
             initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}

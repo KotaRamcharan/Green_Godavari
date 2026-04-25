@@ -2,9 +2,8 @@ import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuthStore } from '@/stores/authStore';
 import {
-  LayoutDashboard, ClipboardCheck, CheckSquare,
-  FolderOpen, MessageSquare, CreditCard, LogOut, Zap,
-} from 'lucide-react';
+import { LayoutDashboard, ClipboardCheck, CheckSquare, FolderOpen, MessageSquare, CreditCard, LogOut, Zap, Menu } from 'lucide-react';
+import { useState } from 'react';
 
 const NAV_ITEMS = [
   { to: '/staff/dashboard',  icon: LayoutDashboard, label: 'Dashboard' },
@@ -20,8 +19,10 @@ export default function StaffLayout() {
   const navigate = useNavigate();
 
   return (
-    <div className="page-layout">
-      <aside className="sidebar" style={{ borderRight: '1px solid var(--staff-border)' }}>
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  const Sidebar = () => (
+    <aside className="sidebar" style={{ borderRight: '1px solid var(--staff-border)' }}>
         {/* Logo */}
         <div className="sidebar-logo">
           <div style={{
@@ -95,11 +96,41 @@ export default function StaffLayout() {
           </button>
         </div>
       </aside>
+  );
+
+  return (
+    <div className="page-layout">
+      <Sidebar />
+
+      {/* Mobile sidebar overlay */}
+      <AnimatePresence>
+        {sidebarOpen && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 99 }}
+              onClick={() => setSidebarOpen(false)}
+            />
+            <motion.div
+              initial={{ x: -280 }} animate={{ x: 0 }} exit={{ x: -280 }}
+              transition={{ type: 'spring', damping: 25, stiffness: 300 }}
+              style={{ position: 'fixed', top: 0, left: 0, height: '100vh', zIndex: 100 }}
+            >
+              <Sidebar />
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
 
       <div className="main-content">
         <header className="topbar" style={{ borderColor: 'var(--staff-border)' }}>
-          <div style={{ fontSize: '0.875rem', opacity: 0.6 }}>
-            Welcome back, <strong style={{ color: '#4DB6AC' }}>{user?.firstName}</strong>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            <button className="btn-icon btn-ghost mobile-only" onClick={() => setSidebarOpen(!sidebarOpen)} id="mobile-menu-btn">
+              <Menu size={18} />
+            </button>
+            <div style={{ fontSize: '0.875rem', opacity: 0.6 }}>
+              Welcome back, <strong style={{ color: '#4DB6AC' }}>{user?.firstName}</strong>
+            </div>
           </div>
         </header>
 

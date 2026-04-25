@@ -150,8 +150,7 @@ export default function OwnerLayout() {
         {/* Topbar */}
         <header className="topbar">
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <button className="btn-icon btn-ghost" onClick={() => setSidebarOpen(!sidebarOpen)}
-              style={{ display: 'none' }} id="mobile-menu-btn">
+            <button className="btn-icon btn-ghost mobile-only" onClick={() => setSidebarOpen(!sidebarOpen)} id="mobile-menu-btn">
               <Menu size={18} />
             </button>
           </div>
