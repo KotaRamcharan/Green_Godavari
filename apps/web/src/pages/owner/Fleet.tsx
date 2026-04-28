@@ -353,7 +353,7 @@ export default function FleetPage() {
         : v
       ));
     });
-    return unsub;
+    return () => {};
   }, []);
 
   const vehicles = liveVehicles;

@@ -8,7 +8,7 @@ import { ledgerApi, customersApi } from '@/lib/api';
 const TYPE_COLOR: Record<string, string> = { CREDIT: '#4ADE80', DEBIT: '#FCA5A5' };
 
 function LedgerModal({ open, onClose, onSubmit, loading }: any) {
-  const { register, handleSubmit, reset, watch, formState: { errors } } = useForm({ defaultValues: { type: 'CREDIT', category: 'SALES', gstRate: 18 } });
+  const { register, handleSubmit, reset, watch, formState: { errors } } = useForm<any>({ defaultValues: { type: 'CREDIT', category: 'SALES', gstRate: 18 } });
   const { data: customers } = useQuery({ queryKey: ['customers'], queryFn: () => customersApi.list().then((r) => r.data) });
 
   const submit = (data: any) => onSubmit({ ...data, amount: parseFloat(data.amount), gstRate: parseFloat(data.gstRate) });

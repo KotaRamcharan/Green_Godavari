@@ -12,7 +12,7 @@ const STATUS_BADGE: Record<string, string> = {
 
 function InvoiceModal({ open, onClose, onCreate, loading }: any) {
   const { data: customers } = useQuery({ queryKey: ['customers'], queryFn: () => customersApi.list().then((r) => r.data) });
-  const { register, handleSubmit, control, watch, reset } = useForm({
+  const { register, handleSubmit, control, watch, reset } = useForm<any>({
     defaultValues: {
       gstRate: 18, discount: 0, dueDate: '',
       items: [{ description: '', quantity: 1, unitPrice: 0, unit: 'pcs', hsnCode: '' }],

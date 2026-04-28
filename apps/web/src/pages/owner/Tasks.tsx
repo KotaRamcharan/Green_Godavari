@@ -93,7 +93,7 @@ function TaskCard({ task, onStatusChange }: any) {
 
 function CreateTaskModal({ open, onClose, onSubmit, loading }: any) {
   const { data: staff } = useQuery({ queryKey: ['users', 'list-all'], queryFn: () => usersApi.list({ limit: 100 }).then((r) => r.data) });
-  const { register, handleSubmit, reset, watch } = useForm({ defaultValues: { priority: 'MEDIUM', status: 'TODO' } });
+  const { register, handleSubmit, reset, watch } = useForm<any>({ defaultValues: { priority: 'MEDIUM', status: 'TODO' } });
   const [selectedAssignees, setSelectedAssignees] = useState<string[]>([]);
 
   const toggle = (id: string) => setSelectedAssignees((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]);

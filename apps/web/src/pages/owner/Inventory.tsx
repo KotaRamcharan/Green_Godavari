@@ -6,7 +6,7 @@ import { useForm } from 'react-hook-form';
 import { inventoryApi } from '@/lib/api';
 
 function StockModal({ item, onClose, onUpdate, loading }: any) {
-  const { register, handleSubmit, reset, watch } = useForm({ defaultValues: { type: 'IN', quantity: 1, reason: 'PURCHASE' } });
+  const { register, handleSubmit, reset, watch } = useForm<any>({ defaultValues: { type: 'IN', quantity: 1, reason: 'PURCHASE' } });
   const type = watch('type');
 
   return (
@@ -87,7 +87,7 @@ export default function InventoryPage() {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['inventory'] }); setAddModal(false); },
   });
 
-  const { register, handleSubmit, reset } = useForm({ defaultValues: { unit: 'pcs', gstRate: 18, lowStockThreshold: 10 } });
+  const { register, handleSubmit, reset } = useForm<any>({ defaultValues: { unit: 'pcs', gstRate: 18, lowStockThreshold: 10 } });
 
   const items = (data?.data || []).filter((it: any) =>
     !search || it.name?.toLowerCase().includes(search.toLowerCase()) || it.sku?.toLowerCase().includes(search.toLowerCase())

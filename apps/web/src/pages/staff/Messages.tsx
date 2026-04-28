@@ -48,7 +48,7 @@ export default function StaffMessages() {
         setLiveMessages((prev) => [...prev, msg]);
       }
     });
-    return unsub;
+    return () => {};
   }, [selectedUser?.id]);
 
   useEffect(() => { setLiveMessages([]); }, [selectedUser?.id]);

@@ -3,7 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Building2, Users, Lock, Bell, Key, Globe, Plus, X, Loader2,
-  Save, Trash2, ShieldCheck, Toggle, ChevronRight, Check,
+  Save, Trash2, ShieldCheck, ChevronRight, Check,
 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { businessApi, usersApi, permissionsApi } from '@/lib/api';
@@ -204,7 +204,7 @@ function SecuritySection() {
             <div style={{ fontSize: '0.78rem', opacity: 0.5, marginTop: '0.15rem' }}>TOTP via Google Authenticator / Authy</div>
           </div>
           <button className={`btn btn-sm ${show2FASetup ? 'btn-danger' : 'btn-primary-owner'}`} onClick={() => setShow2FASetup(!show2FASetup)}>
-            {show2FASetup ? 'Cancel' : user?.isTwoFactorEnabled ? '✓ Reconfigure' : 'Enable 2FA'}
+            {show2FASetup ? 'Cancel' : (user as any)?.isTwoFactorEnabled ? '✓ Reconfigure' : 'Enable 2FA'}
           </button>
         </div>
         {show2FASetup && qrData && (
@@ -237,7 +237,7 @@ function SecuritySection() {
           {[
             { label: 'Email', value: user?.email },
             { label: 'Role', value: user?.role },
-            { label: '2FA Status', value: user?.isTwoFactorEnabled ? '✓ Enabled' : '✗ Disabled' },
+            { label: '2FA Status', value: (user as any)?.isTwoFactorEnabled ? '✓ Enabled' : '✗ Disabled' },
           ].map(({ label, value }) => (
             <div key={label}>
               <div style={{ fontSize: '0.68rem', opacity: 0.4, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.2rem' }}>{label}</div>
