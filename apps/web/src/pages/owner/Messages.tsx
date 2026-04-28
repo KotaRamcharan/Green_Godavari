@@ -49,7 +49,7 @@ export default function MessagesPage() {
         qc.invalidateQueries({ queryKey: ['messages'] });
       }
     });
-    return unsub;
+    return () => {};
   }, [selectedUser?.id, qc]);
 
   // Reset live messages when switching conversations
