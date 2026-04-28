@@ -43,14 +43,14 @@ const app = express();
 const server = http.createServer(app);
 
 // ─── Sentry ─────────────────────────────────────────────────
-// Sentry.init({
-//   dsn: process.env.SENTRY_DSN,
-//   integrations: [new Sentry.Integrations.Http({ tracing: true })],
-//   tracesSampleRate: 0.1,
-// });
+Sentry.init({
+  dsn: process.env.SENTRY_DSN,
+  integrations: [new Sentry.Integrations.Http({ tracing: true })],
+  tracesSampleRate: 0.1,
+});
 
 // ─── Core Middleware ─────────────────────────────────────────
-// app.use(Sentry.Handlers.requestHandler());
+app.use(Sentry.Handlers.requestHandler());
 app.use(helmet({
   crossOriginEmbedderPolicy: false,
   contentSecurityPolicy: false,
@@ -130,7 +130,7 @@ app.use((_req, res) => {
 });
 
 // ─── Error Handler ───────────────────────────────────────────
-// app.use(Sentry.Handlers.errorHandler());
+app.use(Sentry.Handlers.errorHandler());
 app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   logger.error(err.message, { stack: err.stack });
   res.status(500).json({ error: 'Internal server error' });
