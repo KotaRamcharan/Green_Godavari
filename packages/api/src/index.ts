@@ -22,35 +22,35 @@ import attendanceRouter from './routes/attendance';
 import ledgerRouter from './routes/ledger';
 import invoicesRouter from './routes/invoices';
 import inventoryRouter from './routes/inventory';
-import customersRouter from './routes/customers';
-import suppliersRouter from './routes/suppliers';
+// import customersRouter from './routes/customers';
+// import suppliersRouter from './routes/suppliers';
 import vehiclesRouter from './routes/vehicles';
-import tripsRouter from './routes/trips';
-import geofencesRouter from './routes/geofences';
-import fleetRouter from './routes/fleet';
+// import tripsRouter from './routes/trips';
+// import geofencesRouter from './routes/geofences';
+// import fleetRouter from './routes/fleet';
 import filesRouter from './routes/files';
-import messagesRouter from './routes/messages';
-import notificationsRouter from './routes/notifications';
+// import messagesRouter from './routes/messages';
+// import notificationsRouter from './routes/notifications';
 import payrollRouter from './routes/payroll';
 import tasksRouter from './routes/tasks';
-import expensesRouter from './routes/expenses';
-import reportsRouter from './routes/reports';
+// import expensesRouter from './routes/expenses';
+// import reportsRouter from './routes/reports';
 import dashboardRouter from './routes/dashboard';
-import businessRouter from './routes/business';
-import maintenanceRouter from './routes/maintenance';
+// import businessRouter from './routes/business';
+// import maintenanceRouter from './routes/maintenance';
 
 const app = express();
 const server = http.createServer(app);
 
 // ─── Sentry ─────────────────────────────────────────────────
-Sentry.init({
-  dsn: process.env.SENTRY_DSN,
-  integrations: [new Sentry.Integrations.Http({ tracing: true })],
-  tracesSampleRate: 0.1,
-});
+// Sentry.init({
+//   dsn: process.env.SENTRY_DSN,
+//   integrations: [new Sentry.Integrations.Http({ tracing: true })],
+//   tracesSampleRate: 0.1,
+// });
 
 // ─── Core Middleware ─────────────────────────────────────────
-app.use(Sentry.Handlers.requestHandler());
+// app.use(Sentry.Handlers.requestHandler());
 app.use(helmet({
   crossOriginEmbedderPolicy: false,
   contentSecurityPolicy: false,
@@ -103,26 +103,26 @@ app.get('/health', async (_req, res) => {
 const API = '/api/v1';
 app.use(`${API}/auth`,          authRouter);
 app.use(`${API}/users`,         usersRouter);
-app.use(`${API}/business`,      businessRouter);
+// app.use(`${API}/business`,      businessRouter);
 app.use(`${API}/attendance`,    attendanceRouter);
 app.use(`${API}/ledger`,        ledgerRouter);
 app.use(`${API}/invoices`,      invoicesRouter);
 app.use(`${API}/inventory`,     inventoryRouter);
-app.use(`${API}/customers`,     customersRouter);
-app.use(`${API}/suppliers`,     suppliersRouter);
+// app.use(`${API}/customers`,     customersRouter);
+// app.use(`${API}/suppliers`,     suppliersRouter);
 app.use(`${API}/vehicles`,      vehiclesRouter);
-app.use(`${API}/trips`,         tripsRouter);
-app.use(`${API}/geofences`,     geofencesRouter);
-app.use(`${API}/fleet`,         fleetRouter);
+// app.use(`${API}/trips`,         tripsRouter);
+// app.use(`${API}/geofences`,     geofencesRouter);
+// app.use(`${API}/fleet`,         fleetRouter);
 app.use(`${API}/files`,         filesRouter);
-app.use(`${API}/messages`,      messagesRouter);
-app.use(`${API}/notifications`, notificationsRouter);
+// app.use(`${API}/messages`,      messagesRouter);
+// app.use(`${API}/notifications`, notificationsRouter);
 app.use(`${API}/payroll`,       payrollRouter);
 app.use(`${API}/tasks`,         tasksRouter);
-app.use(`${API}/expenses`,      expensesRouter);
-app.use(`${API}/reports`,       reportsRouter);
+// app.use(`${API}/expenses`,      expensesRouter);
+// app.use(`${API}/reports`,       reportsRouter);
 app.use(`${API}/dashboard`,     dashboardRouter);
-app.use(`${API}/maintenance`,   maintenanceRouter);
+// app.use(`${API}/maintenance`,   maintenanceRouter);
 
 // ─── 404 Handler ─────────────────────────────────────────────
 app.use((_req, res) => {
@@ -130,7 +130,7 @@ app.use((_req, res) => {
 });
 
 // ─── Error Handler ───────────────────────────────────────────
-app.use(Sentry.Handlers.errorHandler());
+// app.use(Sentry.Handlers.errorHandler());
 app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   logger.error(err.message, { stack: err.stack });
   res.status(500).json({ error: 'Internal server error' });

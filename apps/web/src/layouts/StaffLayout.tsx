@@ -1,7 +1,6 @@
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuthStore } from '@/stores/authStore';
-import {
 import { LayoutDashboard, ClipboardCheck, CheckSquare, FolderOpen, MessageSquare, CreditCard, LogOut, Zap, Menu } from 'lucide-react';
 import { useState } from 'react';
 
@@ -17,8 +16,6 @@ const NAV_ITEMS = [
 export default function StaffLayout() {
   const { user, logout } = useAuthStore();
   const navigate = useNavigate();
-
-  return (
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const Sidebar = () => (
