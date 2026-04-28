@@ -288,19 +288,64 @@ body[data-portal="staff"] .react-calendar-heatmap .color-scale-4 { fill: #4DB6AC
   align-items: center;
   justify-content: center;
   padding: 2rem;
-  background: radial-gradient(ellipse at 30% 40%, rgba(26,35,126,0.4) 0%, transparent 60%),
-              radial-gradient(ellipse at 70% 60%, rgba(92,107,192,0.2) 0%, transparent 50%),
-              linear-gradient(180deg, #050C2E 0%, #0D1B4A 100%);
+  background: #F8FAFC;
+  background-image: 
+    radial-gradient(circle at 15% 50%, rgba(79, 70, 229, 0.06), transparent 30%),
+    radial-gradient(circle at 85% 30%, rgba(14, 165, 233, 0.06), transparent 30%);
+  color: #1E293B;
 }
+
 .auth-card {
   width: 100%;
   max-width: 420px;
   padding: 2.5rem;
   border-radius: var(--radius-xl);
-  background: rgba(255,255,255,0.04);
-  border: 1px solid rgba(255,255,255,0.1);
-  box-shadow: 0 24px 80px rgba(0,0,0,0.5);
-  backdrop-filter: blur(24px);
+  background: #FFFFFF;
+  border: 1px solid rgba(0,0,0,0.06);
+  box-shadow: 0 12px 40px -10px rgba(0,0,0,0.08);
+  color: #1E293B;
+}
+
+.auth-card .input-label {
+  color: #475569;
+  font-weight: 600;
+}
+
+.auth-card .input {
+  background: #F1F5F9;
+  border: 1px solid #E2E8F0;
+  color: #0F172A;
+}
+
+.auth-card .input:focus {
+  border-color: #4F46E5;
+  background: #FFFFFF;
+  box-shadow: 0 0 0 3px rgba(79,70,229,0.1);
+}
+
+.auth-card .input::placeholder {
+  color: #94A3B8;
+}
+
+.auth-card .btn-primary-owner {
+  background: linear-gradient(135deg, #4F46E5, #3730A3);
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(79,70,229,0.25);
+}
+
+.auth-card .btn-primary-staff {
+  background: linear-gradient(135deg, #0D9488, #0F766E);
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(13,148,136,0.25);
+}
+
+.auth-card p {
+  color: #64748B !important;
+}
+
+.auth-card a {
+  color: #4F46E5 !important;
+  font-weight: 600;
 }
 
 /* ─── Topbar ────────────────────────────────────────────────── */

@@ -94,12 +94,6 @@ export default function RegisterPage() {
     <div
       className="auth-container"
       style={{
-        background: `
-          radial-gradient(ellipse at 20% 20%, rgba(26,35,126,0.5) 0%, transparent 55%),
-          radial-gradient(ellipse at 80% 80%, rgba(92,107,192,0.3) 0%, transparent 50%),
-          radial-gradient(ellipse at 60% 10%, rgba(63,81,181,0.2) 0%, transparent 40%),
-          linear-gradient(180deg, #050C2E 0%, #0D1B4A 100%)
-        `,
         alignItems: 'flex-start',
         paddingTop: '2rem',
         paddingBottom: '2rem',
@@ -119,25 +113,21 @@ export default function RegisterPage() {
             transition={{ delay: 0.1, duration: 0.4 }}
             style={{
               width: 56, height: 56, borderRadius: 16, margin: '0 auto 1rem',
-              background: 'linear-gradient(135deg, #5C6BC0, #1A237E)',
+              background: 'linear-gradient(135deg, #4F46E5, #3730A3)',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              boxShadow: '0 8px 32px rgba(26,35,126,0.6)',
+              boxShadow: '0 8px 24px rgba(79,70,229,0.3)',
             }}
           >
             <Zap size={24} color="#fff" />
           </motion.div>
           <h1 style={{ fontSize: '1.75rem', marginBottom: '0.25rem' }}>Buzcore</h1>
-          <p style={{ opacity: 0.5, fontSize: '0.875rem' }}>Unified Business Management</p>
+          <p style={{ color: '#64748B', fontSize: '0.875rem' }}>Unified Business Management</p>
         </div>
 
         {/* ── Card ── */}
         <div
           className="auth-card"
-          style={{
-            maxWidth: 480,
-            borderColor: 'rgba(92,107,192,0.3)',
-            boxShadow: '0 24px 80px rgba(26,35,126,0.4)',
-          }}
+          style={{ maxWidth: 480 }}
         >
           {success ? (
             /* ── Success State ── */
@@ -159,7 +149,7 @@ export default function RegisterPage() {
                 <CheckCircle2 size={32} color="#22C55E" />
               </motion.div>
               <h2 style={{ marginBottom: '0.5rem' }}>Account Created!</h2>
-              <p style={{ opacity: 0.6, fontSize: '0.875rem' }}>
+              <p style={{ color: '#64748B', fontSize: '0.875rem' }}>
                 Welcome to Buzcore. Redirecting to your dashboard…
               </p>
             </motion.div>
@@ -167,7 +157,7 @@ export default function RegisterPage() {
             <>
               <div style={{ marginBottom: '1.75rem' }}>
                 <h2 style={{ marginBottom: '0.25rem', fontSize: '1.375rem' }}>Create Your Account</h2>
-                <p style={{ opacity: 0.5, fontSize: '0.8rem' }}>
+                <p style={{ color: '#64748B', fontSize: '0.8rem' }}>
                   Start managing your business with Buzcore
                 </p>
               </div>
@@ -299,7 +289,7 @@ export default function RegisterPage() {
                       id="toggle-password-visibility"
                       style={{
                         position: 'absolute', right: '0.75rem', top: '50%', transform: 'translateY(-50%)',
-                        background: 'none', border: 'none', cursor: 'pointer', color: 'rgba(255,255,255,0.4)',
+                        background: 'none', border: 'none', cursor: 'pointer', color: '#94A3B8',
                       }}
                     >
                       {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -315,7 +305,7 @@ export default function RegisterPage() {
                             key={i}
                             style={{
                               flex: 1, height: 3, borderRadius: 99,
-                              background: i <= strength.score ? strength.color : 'rgba(255,255,255,0.1)',
+                              background: i <= strength.score ? strength.color : '#E2E8F0',
                               transition: 'background 0.3s',
                             }}
                           />
@@ -357,7 +347,7 @@ export default function RegisterPage() {
                       id="toggle-confirm-visibility"
                       style={{
                         position: 'absolute', right: '0.75rem', top: '50%', transform: 'translateY(-50%)',
-                        background: 'none', border: 'none', cursor: 'pointer', color: 'rgba(255,255,255,0.4)',
+                        background: 'none', border: 'none', cursor: 'pointer', color: '#94A3B8',
                       }}
                     >
                       {showConfirm ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -367,11 +357,11 @@ export default function RegisterPage() {
                 </div>
 
                 {/* ── Terms notice ── */}
-                <p style={{ fontSize: '0.75rem', opacity: 0.45, lineHeight: 1.6 }}>
+                <p style={{ fontSize: '0.75rem', color: '#94A3B8', lineHeight: 1.6 }}>
                   By creating an account you agree to Buzcore's{' '}
-                  <span style={{ color: '#5C6BC0', cursor: 'pointer' }}>Terms of Service</span>{' '}
+                  <span style={{ color: '#4F46E5', cursor: 'pointer', fontWeight: 500 }}>Terms of Service</span>{' '}
                   and{' '}
-                  <span style={{ color: '#5C6BC0', cursor: 'pointer' }}>Privacy Policy</span>.
+                  <span style={{ color: '#4F46E5', cursor: 'pointer', fontWeight: 500 }}>Privacy Policy</span>.
                 </p>
 
                 {/* ── Submit ── */}
@@ -391,9 +381,9 @@ export default function RegisterPage() {
               </form>
 
               {/* ── Login link ── */}
-              <div style={{ textAlign: 'center', marginTop: '1.5rem', fontSize: '0.8rem', opacity: 0.6 }}>
+              <div style={{ textAlign: 'center', marginTop: '1.5rem', fontSize: '0.8rem', color: '#64748B' }}>
                 Already have an account?{' '}
-                <Link to="/login" style={{ color: '#5C6BC0', fontWeight: 600, textDecoration: 'none' }}>
+                <Link to="/login" style={{ color: '#4F46E5', fontWeight: 600, textDecoration: 'none' }}>
                   Sign in
                 </Link>
               </div>
@@ -401,7 +391,7 @@ export default function RegisterPage() {
           )}
         </div>
 
-        <p style={{ textAlign: 'center', marginTop: '1.5rem', fontSize: '0.75rem', opacity: 0.35 }}>
+        <p style={{ textAlign: 'center', marginTop: '1.5rem', fontSize: '0.75rem', color: '#94A3B8' }}>
           © 2024 Buzcore · Unified Business Platform
         </p>
       </motion.div>

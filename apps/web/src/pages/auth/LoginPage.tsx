@@ -57,9 +57,7 @@ export default function LoginPage() {
   const isOwner = activePortal === 'owner';
 
   return (
-    <div className="auth-container" style={!isOwner ? {
-      background: 'radial-gradient(ellipse at 30% 40%, rgba(0,105,92,0.4) 0%, transparent 60%), radial-gradient(ellipse at 70% 60%, rgba(77,182,172,0.2) 0%, transparent 50%), linear-gradient(180deg, #001A17 0%, #003D36 100%)',
-    } : {}}>
+    <div className="auth-container">
       <motion.div
         initial={{ opacity: 0, y: 24 }}
         animate={{ opacity: 1, y: 0 }}
@@ -71,25 +69,25 @@ export default function LoginPage() {
           <div style={{
             width: 56, height: 56, borderRadius: 16, margin: '0 auto 1rem',
             background: isOwner
-              ? 'linear-gradient(135deg, #5C6BC0, #1A237E)'
-              : 'linear-gradient(135deg, #4DB6AC, #00695C)',
+              ? 'linear-gradient(135deg, #4F46E5, #3730A3)'
+              : 'linear-gradient(135deg, #0D9488, #0F766E)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-            boxShadow: isOwner ? '0 8px 32px rgba(26,35,126,0.5)' : '0 8px 32px rgba(0,105,92,0.5)',
+            boxShadow: isOwner ? '0 8px 24px rgba(79,70,229,0.3)' : '0 8px 24px rgba(13,148,136,0.3)',
           }}>
             <Zap size={24} color="#fff" />
           </div>
           <h1 style={{ fontSize: '1.75rem', marginBottom: '0.25rem' }}>Buzcore</h1>
-          <p style={{ opacity: 0.5, fontSize: '0.875rem' }}>Unified Business Management</p>
+          <p>Unified Business Management</p>
         </div>
 
         {/* Portal selector */}
         <div style={{
           display: 'grid', gridTemplateColumns: '1fr 1fr',
           gap: '0.5rem', marginBottom: '1.5rem',
-          padding: '0.25rem',
-          background: 'rgba(0,0,0,0.2)',
+          padding: '0.375rem',
+          background: '#F1F5F9',
           borderRadius: 10,
-          border: '1px solid rgba(255,255,255,0.08)',
+          border: '1px solid #E2E8F0',
         }}>
           {(['owner', 'staff'] as const).map((portal) => (
             <button
@@ -101,10 +99,10 @@ export default function LoginPage() {
                 transition: 'all 0.2s',
                 background: activePortal === portal
                   ? portal === 'owner'
-                    ? 'linear-gradient(135deg, #3949AB, #1A237E)'
-                    : 'linear-gradient(135deg, #00897B, #00695C)'
+                    ? 'linear-gradient(135deg, #4F46E5, #3730A3)'
+                    : 'linear-gradient(135deg, #0D9488, #0F766E)'
                   : 'transparent',
-                color: activePortal === portal ? '#fff' : 'rgba(255,255,255,0.5)',
+                color: activePortal === portal ? '#fff' : '#64748B',
               }}
             >
               {portal === 'owner' ? '🏢 Owner' : '👤 Staff'}
@@ -113,14 +111,11 @@ export default function LoginPage() {
         </div>
 
         {/* Form card */}
-        <div className="auth-card" style={{
-          borderColor: isOwner ? 'rgba(92,107,192,0.25)' : 'rgba(77,182,172,0.25)',
-          boxShadow: isOwner ? '0 24px 80px rgba(26,35,126,0.3)' : '0 24px 80px rgba(0,105,92,0.3)',
-        }}>
+        <div className="auth-card">
           <h2 style={{ marginBottom: '0.25rem', fontSize: '1.375rem' }}>
             {isOwner ? 'Owner Login' : 'Staff Login'}
           </h2>
-          <p style={{ opacity: 0.5, fontSize: '0.8rem', marginBottom: '1.5rem' }}>
+          <p style={{ fontSize: '0.8rem', marginBottom: '1.5rem' }}>
             {isOwner ? 'Full access to manage your business' : 'Access your assigned modules'}
           </p>
 
@@ -207,16 +202,16 @@ export default function LoginPage() {
           </form>
 
           {isOwner && (
-            <div style={{ textAlign: 'center', marginTop: '1.25rem', fontSize: '0.8rem', opacity: 0.6 }}>
+            <div style={{ textAlign: 'center', marginTop: '1.25rem', fontSize: '0.8rem', color: '#64748B' }}>
               New business?{' '}
-              <Link to="/register" style={{ color: '#5C6BC0', fontWeight: 600, textDecoration: 'none' }}>
+              <Link to="/register" style={{ color: '#4F46E5', fontWeight: 600, textDecoration: 'none' }}>
                 Create account
               </Link>
             </div>
           )}
         </div>
 
-        <p style={{ textAlign: 'center', marginTop: '1.5rem', fontSize: '0.75rem', opacity: 0.35 }}>
+        <p style={{ textAlign: 'center', marginTop: '1.5rem', fontSize: '0.75rem', color: '#94A3B8' }}>
           © 2024 Buzcore · Unified Business Platform
         </p>
       </motion.div>
