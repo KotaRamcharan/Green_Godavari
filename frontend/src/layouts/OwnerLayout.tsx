@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useState } from 'react';
 import { useAuthStore } from '@/stores/authStore';
 import {
-  LayoutDashboard, Users, ClipboardCheck, BookOpen, FileText,
+  LayoutDashboard, Users, ClipboardCheck, BookOpen,
   Package, Truck, FolderOpen, CreditCard, CheckSquare, MessageSquare,
   BarChart3, Settings, LogOut, Menu, X, Bell, ChevronDown,
   Building2, UserCircle, Zap,
@@ -23,11 +23,10 @@ const NAV_SECTIONS = [
   {
     title: 'Finance',
     items: [
-      { to: '/owner/ledger',     icon: BookOpen,   label: 'Khata Ledger' },
-      { to: '/owner/invoices',   icon: FileText,   label: 'Invoices' },
-      { to: '/owner/customers',  icon: Building2,  label: 'Customers' },
-      { to: '/owner/inventory',  icon: Package,    label: 'Inventory' },
-      { to: '/owner/payroll',    icon: CreditCard, label: 'Payroll' },
+      { to: '/owner/ledger',    icon: BookOpen,   label: 'Khata Ledger' },
+      { to: '/owner/customers', icon: Building2,  label: 'Customers' },
+      { to: '/owner/inventory', icon: Package,    label: 'Inventory' },
+      { to: '/owner/payroll',   icon: CreditCard, label: 'Payroll' },
     ],
   },
   {
@@ -69,13 +68,14 @@ export default function OwnerLayout() {
       {/* Logo */}
       <div className="sidebar-logo">
         <div style={{
-          width: 36, height: 36, borderRadius: 10,
-          background: 'linear-gradient(135deg, #5C6BC0, #1A237E)',
+          width: 32, height: 32, borderRadius: 8,
+          background: '#6366f1',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
+          boxShadow: '0 0 0 1px rgba(99,102,241,0.4)',
         }}>
-          <Zap size={18} color="#fff" />
+          <Zap size={16} color="#fff" />
         </div>
-        <span style={{ background: 'linear-gradient(135deg, #fff, #9FA8DA)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+        <span style={{ color: 'var(--text-primary)', fontWeight: 800 }}>
           Buzcore
         </span>
       </div>
@@ -179,7 +179,7 @@ export default function OwnerLayout() {
               >
                 <div style={{
                   width: 28, height: 28, borderRadius: '50%',
-                  background: 'linear-gradient(135deg, #5C6BC0, #1A237E)',
+                  background: '#6366f1',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                   fontSize: '0.7rem', fontWeight: 700,
                 }}>
@@ -198,8 +198,8 @@ export default function OwnerLayout() {
                     style={{
                       position: 'absolute', top: 'calc(100% + 8px)', right: 0,
                       width: 200, borderRadius: 10,
-                      background: 'rgba(15,32,96,0.97)', border: '1px solid rgba(92,107,192,0.3)',
-                      boxShadow: '0 16px 48px rgba(0,0,0,0.4)', padding: '0.5rem',
+                      background: 'var(--bg-overlay)', border: '1px solid var(--border-strong)',
+                      boxShadow: 'var(--shadow-lg)', padding: '0.5rem',
                       backdropFilter: 'blur(20px)', zIndex: 200,
                     }}
                   >

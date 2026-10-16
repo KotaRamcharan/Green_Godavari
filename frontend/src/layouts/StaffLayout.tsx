@@ -1,16 +1,14 @@
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuthStore } from '@/stores/authStore';
-import { LayoutDashboard, ClipboardCheck, CheckSquare, FolderOpen, MessageSquare, CreditCard, LogOut, Zap, Menu } from 'lucide-react';
+import { LayoutDashboard, ClipboardCheck, FolderOpen, Building2, LogOut, Zap, Menu } from 'lucide-react';
 import { useState } from 'react';
 
 const NAV_ITEMS = [
   { to: '/staff/dashboard',  icon: LayoutDashboard, label: 'Dashboard' },
   { to: '/staff/attendance', icon: ClipboardCheck,  label: 'My Attendance' },
-  { to: '/staff/tasks',      icon: CheckSquare,     label: 'My Tasks' },
+  { to: '/staff/customers',  icon: Building2,       label: 'Customers' },
   { to: '/staff/files',      icon: FolderOpen,      label: 'Files' },
-  { to: '/staff/messages',   icon: MessageSquare,   label: 'Messages' },
-  { to: '/staff/payslips',   icon: CreditCard,      label: 'Payslips' },
 ];
 
 export default function StaffLayout() {

@@ -17,7 +17,6 @@ import OwnerDashboard from '@/pages/owner/Dashboard';
 import AttendancePage from '@/pages/owner/Attendance';
 import StaffPage from '@/pages/owner/Staff';
 import LedgerPage from '@/pages/owner/Ledger';
-import InvoicesPage from '@/pages/owner/Invoices';
 import InventoryPage from '@/pages/owner/Inventory';
 import CustomersPage from '@/pages/owner/Customers';
 import FleetPage from '@/pages/owner/Fleet';
@@ -25,21 +24,42 @@ import FilesPage from '@/pages/owner/Files';
 import PayrollPage from '@/pages/owner/Payroll';
 import TasksPage from '@/pages/owner/Tasks';
 import MessagesPage from '@/pages/owner/Messages';
-import ReportsPage from '@/pages/owner/Reports';
 import SettingsPage from '@/pages/owner/Settings';
 
 // Staff Pages
 import StaffDashboard from '@/pages/staff/Dashboard';
 import StaffAttendance from '@/pages/staff/Attendance';
-import StaffTasks from '@/pages/staff/Tasks';
+import StaffCustomers from '@/pages/staff/Customers';
 import StaffFiles from '@/pages/staff/Files';
-import StaffMessages from '@/pages/staff/Messages';
-import StaffPayslips from '@/pages/staff/Payslips';
+
+// ─── DEV PREVIEW BYPASS ───────────────────────────────────────────────────────
+const DEV_PREVIEW = import.meta.env.DEV;
+const MOCK_USER = {
+  id: 'mock-user-1',
+  email: 'owner@buzcore.com',
+  firstName: 'Demo',
+  lastName: 'Owner',
+  role: 'OWNER' as const,
+  businessId: 'mock-biz-1',
+  businessName: 'Demo Business',
+  avatarUrl: undefined,
+  permissions: [],
+  isTwoFAEnabled: false,
+  language: 'en',
+  darkMode: true,
+};
 
 function PrivateRoute({ children, role }: { children: React.ReactNode; role?: string }) {
-  const { user, accessToken } = useAuthStore();
-  if (!accessToken || !user) return <Navigate to="/login" replace />;
-  if (role && user.role !== role && user.role !== 'ADMIN') return <Navigate to="/unauthorized" replace />;
+  const { user, accessToken, setAuth } = useAuthStore();
+
+  // In dev mode, auto-inject a mock session so you can preview without a backend
+  if (DEV_PREVIEW && !accessToken) {
+    setAuth(MOCK_USER, 'dev-mock-token', 'dev-mock-refresh');
+  }
+
+  const effectiveUser = DEV_PREVIEW ? MOCK_USER : user;
+  if (!DEV_PREVIEW && (!accessToken || !user)) return <Navigate to="/login" replace />;
+  if (role && effectiveUser.role !== role && effectiveUser.role !== 'ADMIN') return <Navigate to="/unauthorized" replace />;
   return <>{children}</>;
 }
 
@@ -71,7 +91,6 @@ export default function App() {
         <Route path="attendance" element={<AttendancePage />} />
         <Route path="staff"      element={<StaffPage />} />
         <Route path="ledger"     element={<LedgerPage />} />
-        <Route path="invoices"   element={<InvoicesPage />} />
         <Route path="inventory"  element={<InventoryPage />} />
         <Route path="customers"  element={<CustomersPage />} />
         <Route path="fleet"      element={<FleetPage />} />
@@ -79,7 +98,6 @@ export default function App() {
         <Route path="payroll"    element={<PayrollPage />} />
         <Route path="tasks"      element={<TasksPage />} />
         <Route path="messages"   element={<MessagesPage />} />
-        <Route path="reports"    element={<ReportsPage />} />
         <Route path="settings"   element={<SettingsPage />} />
       </Route>
 
@@ -90,14 +108,13 @@ export default function App() {
         <Route index element={<Navigate to="dashboard" replace />} />
         <Route path="dashboard"  element={<StaffDashboard />} />
         <Route path="attendance" element={<StaffAttendance />} />
-        <Route path="tasks"      element={<StaffTasks />} />
+        <Route path="customers"  element={<StaffCustomers />} />
         <Route path="files"      element={<StaffFiles />} />
-        <Route path="messages"   element={<StaffMessages />} />
-        <Route path="payslips"   element={<StaffPayslips />} />
       </Route>
 
       {/* ─ Root redirect ────────────────────────────────── */}
       <Route path="/" element={
+        DEV_PREVIEW ? <Navigate to="/owner/dashboard" replace /> :
         user?.role === 'OWNER' ? <Navigate to="/owner/dashboard" replace /> :
         user ? <Navigate to="/staff/dashboard" replace /> :
         <Navigate to="/login" replace />

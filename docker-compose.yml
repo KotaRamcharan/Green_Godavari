@@ -64,7 +64,7 @@ services:
   # ─── Backend API ──────────────────────────────────────────────────
   api:
     build:
-      context: ./packages/api
+      context: ./backend
       dockerfile: Dockerfile
     container_name: buzcore_api
     restart: unless-stopped
@@ -82,14 +82,14 @@ services:
       redis:
         condition: service_healthy
     volumes:
-      - ./packages/api:/app
+      - ./backend:/app
       - /app/node_modules
     command: npm run dev
 
   # ─── Web Frontend ─────────────────────────────────────────────────
   web:
     build:
-      context: ./apps/web
+      context: ./frontend
       dockerfile: Dockerfile
     container_name: buzcore_web
     restart: unless-stopped
@@ -99,7 +99,7 @@ services:
     depends_on:
       - api
     volumes:
-      - ./apps/web:/app
+      - ./frontend:/app
       - /app/node_modules
     command: npm run dev -- --host
 
