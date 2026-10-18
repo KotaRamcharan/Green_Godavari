@@ -71,7 +71,6 @@ export const dashboardApi = {
   overview: () => api.get('/dashboard/overview'),
   attendanceTrend: () => api.get('/dashboard/attendance-trend'),
   revenueTrend: () => api.get('/dashboard/revenue-trend'),
-  fleetSummary: () => api.get('/dashboard/fleet-summary'),
 };
 
 export const attendanceApi = {
@@ -107,46 +106,8 @@ export const inventoryApi = {
   updateStock: (id: string, data: object) => api.put(`/inventory/${id}/stock`, data),
 };
 
-export const customersApi = {
-  list: () => api.get('/customers'),
-  create: (data: object) => api.post('/customers', data),
-  get: (id: string) => api.get(`/customers/${id}`),
-  update: (id: string, data: object) => api.patch(`/customers/${id}`, data),
-};
 
-export const vehiclesApi = {
-  list: (params?: object) => api.get('/vehicles', { params }),
-  create: (data: object) => api.post('/vehicles', data),
-  get: (id: string) => api.get(`/vehicles/${id}`),
-  update: (id: string, data: object) => api.patch(`/vehicles/${id}`, data),
-  updateLocation: (id: string, data: object) => api.put(`/vehicles/${id}/location`, data),
-  locationHistory: (id: string, params?: object) => api.get(`/vehicles/${id}/location-history`, { params }),
-  trips: (vehicleId: string, params?: object) => api.get(`/vehicles/${vehicleId}/trips`, { params }),
-  scorecard: (id: string) => api.get(`/vehicles/${id}/scorecard`),
-  scorecards: (params?: object) => api.get('/vehicles/scorecards', { params }),
-  driverEvent: (id: string, data: object) => api.post(`/vehicles/${id}/driver-event`, data),
-  dashcamAlerts: (id?: string) => api.get('/vehicles/dashcam-alerts', { params: id ? { vehicleId: id } : {} }),
-  fuelLogs: (vehicleId: string, params?: object) => api.get(`/vehicles/${vehicleId}/fuel-logs`, { params }),
-  addFuelLog: (vehicleId: string, data: object) => api.post(`/vehicles/${vehicleId}/fuel-logs`, data),
-  maintenance: (params?: object) => api.get('/vehicles/maintenance', { params }),
-  addMaintenance: (vehicleId: string, data: object) => api.post(`/vehicles/${vehicleId}/maintenance`, data),
-  geofences: (params?: object) => api.get('/geofences', { params }),
-  createGeofence: (data: object) => api.post('/geofences', data),
-};
 
-export const filesApi = {
-  list: (params?: object) => api.get('/files', { params }),
-  upload: (formData: FormData) =>
-    api.post('/files/upload', formData, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120000 }),
-  downloadUrl: (id: string) => api.get(`/files/${id}/download-url`),
-  updateVisibility: (id: string, data: object) => api.patch(`/files/${id}/visibility`, data),
-  delete: (id: string) => api.delete(`/files/${id}`),
-  restore: (id: string) => api.post(`/files/${id}/restore`),
-  versions: (id: string) => api.get(`/files/${id}/versions`),
-  auditLog: (params?: object) => api.get('/files/audit-log', { params }),
-  createFolder: (data: object) => api.post('/files/folder', data),
-  share: (id: string, data: object) => api.post(`/files/${id}/share`, data),
-};
 
 export const usersApi = {
   list: (params?: object) => api.get('/users', { params }),
@@ -167,17 +128,7 @@ export const payrollApi = {
   downloadPayslip: (id: string) => api.get(`/payroll/${id}/payslip-url`),
 };
 
-export const taskApi = {
-  list: (params?: object) => api.get('/tasks', { params }),
-  create: (data: object) => api.post('/tasks', data),
-  updateStatus: (id: string, status: string) => api.patch(`/tasks/${id}/status`, { status }),
-};
 
-export const messagesApi = {
-  conversations: () => api.get('/messages/conversations'),
-  thread: (userId: string) => api.get(`/messages/thread/${userId}`),
-  unreadCount: () => api.get('/messages/unread-count'),
-};
 
 export const notificationsApi = {
   list: (params?: object) => api.get('/notifications', { params }),

@@ -1,39 +1,46 @@
-import { Outlet, NavLink, useNavigate } from 'react-router-dom';
+import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuthStore } from '@/stores/authStore';
-import { LayoutDashboard, ClipboardCheck, FolderOpen, Building2, LogOut, Zap, Menu } from 'lucide-react';
+import {
+  LayoutDashboard, ClipboardCheck, BookOpen,
+  LogOut, Zap, Menu, ChevronDown, Hotel, ShoppingBag,
+} from 'lucide-react';
 import { useState } from 'react';
 
 const NAV_ITEMS = [
   { to: '/staff/dashboard',  icon: LayoutDashboard, label: 'Dashboard' },
   { to: '/staff/attendance', icon: ClipboardCheck,  label: 'My Attendance' },
-  { to: '/staff/customers',  icon: Building2,       label: 'Customers' },
-  { to: '/staff/files',      icon: FolderOpen,      label: 'Files' },
+  {
+    to: '/staff/customers',
+    icon: BookOpen,
+    label: 'Khata Ledger',
+    children: [
+      { to: '/staff/customers?category=HOTELS', icon: Hotel,       label: 'Hotels' },
+      { to: '/staff/customers?category=SHOP',   icon: ShoppingBag, label: 'Shops' },
+    ],
+  },
 ];
 
 export default function StaffLayout() {
   const { user, logout } = useAuthStore();
   const navigate = useNavigate();
+  const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [ledgerOpen, setLedgerOpen] = useState(true);
 
-  const Sidebar = () => (
-    <aside className="sidebar" style={{ borderRight: '1px solid var(--staff-border)' }}>
-        {/* Logo */}
-        <div className="sidebar-logo">
-          <div style={{
-            width: 36, height: 36, borderRadius: 10,
-            background: 'linear-gradient(135deg, #4DB6AC, #00695C)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-          }}>
-            <Zap size={18} color="#fff" />
-          </div>
-          <span style={{ background: 'linear-gradient(135deg, #E0F2F1, #80CBC4)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
-            Buzcore
-          </span>
+  const Sidebar = ({ isMobile }: { isMobile?: boolean }) => (
+    <aside className={`sidebar ${isMobile ? 'mobile-sidebar' : ''}`} style={{ borderRight: '1px solid var(--border)' }}>
+        {/* Brand Logo */}
+        <div className="sidebar-logo" style={{ padding: '0.75rem 1rem 0.75rem', display: 'flex', alignItems: 'center' }}>
+          <img
+            src="/green_godavari_transparent.png"
+            alt="Green Godavari"
+            style={{ height: 38, width: 'auto', maxWidth: '100%', objectFit: 'contain' }}
+          />
         </div>
 
         {/* Staff badge */}
-        <div style={{ padding: '0 0.875rem 1rem' }}>
+        <div style={{ padding: '0 0.875rem 0.75rem' }}>
           <span className="badge badge-green" style={{ fontSize: '0.65rem' }}>
             <span className="presence-dot online" />
             Staff Portal
@@ -43,24 +50,24 @@ export default function StaffLayout() {
         {/* User info */}
         <div style={{
           margin: '0 0.5rem 1rem', padding: '0.75rem',
-          borderRadius: 10, background: 'rgba(77,182,172,0.1)',
-          border: '1px solid var(--staff-border)',
+          borderRadius: 10, background: 'var(--bg-overlay)',
+          border: '1px solid var(--border)',
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
             <div style={{
               width: 36, height: 36, borderRadius: '50%',
-              background: 'linear-gradient(135deg, #4DB6AC, #00695C)',
+              background: 'var(--accent)', color: '#fff',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               fontWeight: 700, fontSize: '0.8rem', flexShrink: 0,
             }}>
               {user?.firstName?.[0]}{user?.lastName?.[0]}
             </div>
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontWeight: 600, fontSize: '0.875rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              <div style={{ fontWeight: 600, fontSize: '0.875rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: 'var(--text-primary)' }}>
                 {user?.firstName} {user?.lastName}
               </div>
-              <div style={{ fontSize: '0.7rem', opacity: 0.6, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {user?.email}
+              <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                Staff Member
               </div>
             </div>
           </div>
@@ -68,24 +75,108 @@ export default function StaffLayout() {
 
         {/* Nav items */}
         <div className="nav-section-title">Navigation</div>
-        {NAV_ITEMS.map(({ to, icon: Icon, label }) => (
-          <NavLink
-            key={to}
-            to={to}
-            className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
-            style={({ isActive }) => isActive ? {
-              background: 'rgba(77,182,172,0.15)',
-              color: '#4DB6AC',
-            } : {}}
-          >
-            <Icon size={16} strokeWidth={2} />
-            {label}
-          </NavLink>
-        ))}
+        {NAV_ITEMS.map((item: any) => {
+          const Icon = item.icon;
+          if (item.children) {
+            const isParentActive = location.pathname.startsWith(item.to);
+            return (
+              <div key={item.label} style={{ marginBottom: 2 }}>
+                <div
+                  onClick={() => setLedgerOpen(!ledgerOpen)}
+                  className={`nav-item ${isParentActive ? 'active' : ''}`}
+                  style={{
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    userSelect: 'none',
+                    ...(isParentActive ? { background: 'rgba(62,120,29,0.09)', color: '#2C5814' } : {}),
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
+                    <Icon size={16} strokeWidth={2} />
+                    <span>{item.label}</span>
+                  </div>
+                  <ChevronDown
+                    size={14}
+                    style={{
+                      transform: ledgerOpen ? 'rotate(0deg)' : 'rotate(-90deg)',
+                      transition: 'transform 0.2s ease',
+                      opacity: 0.7,
+                    }}
+                  />
+                </div>
 
-        <div style={{ marginTop: 'auto', paddingTop: '1rem', borderTop: '1px solid var(--staff-border)' }}>
+                <AnimatePresence initial={false}>
+                  {ledgerOpen && (
+                    <motion.div
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: 'auto', opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={{ duration: 0.18 }}
+                      style={{
+                        overflow: 'hidden',
+                        paddingLeft: '0.75rem',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '2px',
+                        marginTop: '2px',
+                        marginBottom: '4px',
+                      }}
+                    >
+                      {item.children.map((sub: any) => {
+                        const SubIcon = sub.icon;
+                        const isSubActive =
+                          location.pathname === '/staff/customers' &&
+                          (location.search === sub.to.slice(sub.to.indexOf('?')) ||
+                           (!location.search && sub.to.includes('HOTELS')));
+
+                        return (
+                          <NavLink
+                            key={sub.to}
+                            to={sub.to}
+                            onClick={() => setSidebarOpen(false)}
+                            className={`nav-item ${isSubActive ? 'active' : ''}`}
+                            style={{
+                              padding: '0.45rem 0.65rem',
+                              fontSize: '0.825rem',
+                              borderLeft: isSubActive ? '2px solid var(--accent)' : '2px solid transparent',
+                              borderRadius: '6px',
+                              ...(isSubActive ? { background: 'rgba(62,120,29,0.08)', color: '#2C5814' } : {}),
+                            }}
+                          >
+                            <SubIcon size={14} strokeWidth={2} style={{ opacity: isSubActive ? 1 : 0.75 }} />
+                            <span>{sub.label}</span>
+                          </NavLink>
+                        );
+                      })}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            );
+          }
+
+          return (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              onClick={() => setSidebarOpen(false)}
+              className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
+              style={({ isActive }) => isActive ? {
+                background: 'rgba(62,120,29,0.09)',
+                color: '#2C5814',
+              } : {}}
+            >
+              <Icon size={16} strokeWidth={2} />
+              {item.label}
+            </NavLink>
+          );
+        })}
+
+        <div style={{ marginTop: 'auto', paddingTop: '1rem', borderTop: '1px solid var(--border)' }}>
           <button className="nav-item" onClick={() => { logout(); navigate('/login'); }}
-            style={{ color: 'rgba(252,165,165,0.8)' }}>
+            style={{ color: '#DC2626' }}>
             <LogOut size={16} />
             Logout
           </button>
@@ -103,7 +194,7 @@ export default function StaffLayout() {
           <>
             <motion.div
               initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 99 }}
+              style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 99 }}
               onClick={() => setSidebarOpen(false)}
             />
             <motion.div
@@ -111,21 +202,53 @@ export default function StaffLayout() {
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
               style={{ position: 'fixed', top: 0, left: 0, height: '100vh', zIndex: 100 }}
             >
-              <Sidebar />
+              <Sidebar isMobile />
             </motion.div>
           </>
         )}
       </AnimatePresence>
 
       <div className="main-content">
-        <header className="topbar" style={{ borderColor: 'var(--staff-border)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <button className="btn-icon btn-ghost mobile-only" onClick={() => setSidebarOpen(!sidebarOpen)} id="mobile-menu-btn">
+        <header className="topbar">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
+            <button className="btn-icon btn-ghost mobile-only" onClick={() => setSidebarOpen(!sidebarOpen)} id="mobile-menu-btn" title="Open Menu">
               <Menu size={18} />
             </button>
-            <div style={{ fontSize: '0.875rem', opacity: 0.6 }}>
-              Welcome back, <strong style={{ color: '#4DB6AC' }}>{user?.firstName}</strong>
+            <div className="mobile-only" style={{ alignItems: 'center' }}>
+              <img
+                src="/green_godavari_transparent.png"
+                alt="Green Godavari"
+                style={{ height: 26, width: 'auto', objectFit: 'contain' }}
+              />
             </div>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
+            <div style={{
+              display: 'flex', alignItems: 'center', gap: '0.45rem',
+              padding: '0.35rem 0.65rem', borderRadius: 8,
+              background: 'var(--bg-overlay)', border: '1px solid var(--border)',
+            }}>
+              <div style={{
+                width: 26, height: 26, borderRadius: '50%',
+                background: 'var(--staff-accent-raw, #2E7D32)', color: '#fff',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                fontSize: '0.68rem', fontWeight: 700, flexShrink: 0,
+              }}>
+                {user?.firstName?.[0]}{user?.lastName?.[0]}
+              </div>
+              <span className="desktop-only" style={{ fontSize: '0.825rem', fontWeight: 600 }}>{user?.firstName}</span>
+            </div>
+
+            <button
+              onClick={() => { logout(); navigate('/login'); }}
+              className="btn btn-ghost btn-sm"
+              style={{ color: '#DC2626', gap: '0.35rem', padding: '0.35rem 0.65rem' }}
+              title="Logout"
+            >
+              <LogOut size={15} />
+              <span className="desktop-only">Logout</span>
+            </button>
           </div>
         </header>
 

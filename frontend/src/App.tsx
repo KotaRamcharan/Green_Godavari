@@ -18,19 +18,13 @@ import AttendancePage from '@/pages/owner/Attendance';
 import StaffPage from '@/pages/owner/Staff';
 import LedgerPage from '@/pages/owner/Ledger';
 import InventoryPage from '@/pages/owner/Inventory';
-import CustomersPage from '@/pages/owner/Customers';
-import FleetPage from '@/pages/owner/Fleet';
-import FilesPage from '@/pages/owner/Files';
 import PayrollPage from '@/pages/owner/Payroll';
-import TasksPage from '@/pages/owner/Tasks';
-import MessagesPage from '@/pages/owner/Messages';
 import SettingsPage from '@/pages/owner/Settings';
 
 // Staff Pages
 import StaffDashboard from '@/pages/staff/Dashboard';
 import StaffAttendance from '@/pages/staff/Attendance';
 import StaffCustomers from '@/pages/staff/Customers';
-import StaffFiles from '@/pages/staff/Files';
 
 // ─── DEV PREVIEW BYPASS ───────────────────────────────────────────────────────
 const DEV_PREVIEW = import.meta.env.DEV;
@@ -41,12 +35,12 @@ const MOCK_USER = {
   lastName: 'Owner',
   role: 'OWNER' as const,
   businessId: 'mock-biz-1',
-  businessName: 'Demo Business',
+  businessName: 'Green Godavari',
   avatarUrl: undefined,
   permissions: [],
   isTwoFAEnabled: false,
   language: 'en',
-  darkMode: true,
+  darkMode: false,
 };
 
 function PrivateRoute({ children, role }: { children: React.ReactNode; role?: string }) {
@@ -59,7 +53,7 @@ function PrivateRoute({ children, role }: { children: React.ReactNode; role?: st
 
   const effectiveUser = DEV_PREVIEW ? MOCK_USER : user;
   if (!DEV_PREVIEW && (!accessToken || !user)) return <Navigate to="/login" replace />;
-  if (role && effectiveUser.role !== role && effectiveUser.role !== 'ADMIN') return <Navigate to="/unauthorized" replace />;
+  if (role && effectiveUser && effectiveUser.role !== role && effectiveUser.role !== 'ADMIN') return <Navigate to="/unauthorized" replace />;
   return <>{children}</>;
 }
 
@@ -92,12 +86,8 @@ export default function App() {
         <Route path="staff"      element={<StaffPage />} />
         <Route path="ledger"     element={<LedgerPage />} />
         <Route path="inventory"  element={<InventoryPage />} />
-        <Route path="customers"  element={<CustomersPage />} />
-        <Route path="fleet"      element={<FleetPage />} />
-        <Route path="files"      element={<FilesPage />} />
+        <Route path="customers"  element={<Navigate to="/owner/ledger" replace />} />
         <Route path="payroll"    element={<PayrollPage />} />
-        <Route path="tasks"      element={<TasksPage />} />
-        <Route path="messages"   element={<MessagesPage />} />
         <Route path="settings"   element={<SettingsPage />} />
       </Route>
 
@@ -109,7 +99,6 @@ export default function App() {
         <Route path="dashboard"  element={<StaffDashboard />} />
         <Route path="attendance" element={<StaffAttendance />} />
         <Route path="customers"  element={<StaffCustomers />} />
-        <Route path="files"      element={<StaffFiles />} />
       </Route>
 
       {/* ─ Root redirect ────────────────────────────────── */}

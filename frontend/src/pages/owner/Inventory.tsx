@@ -23,13 +23,13 @@ function StockModal({ item, onClose, onUpdate, loading }: any) {
         </p>
         <form onSubmit={handleSubmit((d) => onUpdate(item.id, d))} style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.5rem' }}>
-            {[{ key: 'IN', label: '+ In', icon: PackagePlus, color: '#4ADE80' }, { key: 'OUT', label: '- Out', icon: PackageMinus, color: '#FCA5A5' }, { key: 'ADJUST', label: '= Set', icon: RotateCcw, color: '#60A5FA' }].map(({ key, label, icon: Icon, color }) => (
+            {[{ key: 'IN', label: '+ In', icon: PackagePlus, color: '#16A34A' }, { key: 'OUT', label: '- Out', icon: PackageMinus, color: '#DC2626' }, { key: 'ADJUST', label: '= Set', icon: RotateCcw, color: '#3E781D' }].map(({ key, label, icon: Icon, color }) => (
               <label key={key} style={{
                 display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.25rem',
                 padding: '0.625rem', borderRadius: 8, cursor: 'pointer',
-                border: `1px solid ${type === key ? `${color}50` : 'rgba(255,255,255,0.1)'}`,
-                background: type === key ? `${color}15` : 'transparent',
-                color: type === key ? color : 'rgba(255,255,255,0.5)',
+                border: `1px solid ${type === key ? `${color}60` : 'var(--border)'}`,
+                background: type === key ? `${color}12` : 'var(--bg-overlay)',
+                color: type === key ? color : 'var(--text-secondary)',
                 fontSize: '0.78rem', fontWeight: 600, transition: 'all 0.2s',
               }}>
                 <input type="radio" {...register('type')} value={key} style={{ display: 'none' }} />
@@ -101,7 +101,6 @@ export default function InventoryPage() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div>
             <h1>📦 Inventory</h1>
-            <p style={{ opacity: 0.5, fontSize: '0.875rem', marginTop: '0.25rem' }}>Stock management · Low-stock alerts · HSN codes</p>
           </div>
           <button className="btn btn-primary-owner" onClick={() => setAddModal(true)}><Plus size={16} /> Add Item</button>
         </div>
@@ -128,7 +127,7 @@ export default function InventoryPage() {
         )}
 
         {/* Stats */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.75rem', marginBottom: '1.25rem' }}>
+        <div className="responsive-stat-4" style={{ marginBottom: '1.25rem' }}>
           {[
             { label: 'Total Items', value: data?.data?.length || 0, color: '#9FA8DA' },
             { label: 'Total Value', value: `₹${(data?.data?.reduce((s: number, i: any) => s + i.quantity * i.costPrice, 0) || 0).toLocaleString('en-IN')}`, color: '#4ADE80' },
@@ -184,13 +183,13 @@ export default function InventoryPage() {
                           <td><span className="badge badge-blue" style={{ fontSize: '0.65rem' }}>{item.category || '—'}</span></td>
                           <td style={{ opacity: 0.6, fontSize: '0.82rem' }}>{item.unit}</td>
                           <td style={{ minWidth: 100 }}>
-                            <div style={{ height: 6, borderRadius: 99, background: 'rgba(255,255,255,0.08)', overflow: 'hidden' }}>
+                            <div style={{ height: 6, borderRadius: 99, background: 'var(--border)', overflow: 'hidden' }}>
                               <div style={{ height: '100%', borderRadius: 99, width: `${pct}%`,
-                                background: isOut ? '#EF4444' : isLow ? '#F59E0B' : '#22C55E',
+                                background: isOut ? '#DC2626' : isLow ? '#D97706' : '#16A34A',
                                 transition: 'width 0.4s' }} />
                             </div>
                           </td>
-                          <td style={{ textAlign: 'right', fontWeight: 700, color: isOut ? '#FCA5A5' : isLow ? '#FCD34D' : '#4ADE80' }}>
+                          <td style={{ textAlign: 'right', fontWeight: 700, color: isOut ? '#DC2626' : isLow ? '#D97706' : '#16A34A' }}>
                             {item.quantity}
                           </td>
                           <td style={{ textAlign: 'right', opacity: 0.7, fontSize: '0.85rem' }}>₹{item.costPrice}</td>

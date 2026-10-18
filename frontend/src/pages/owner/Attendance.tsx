@@ -55,24 +55,30 @@ function RegisterStaffModal({ onClose, onSuccess }: { onClose: () => void; onSuc
   };
 
   return (
-    <>
+    <div
+      style={{
+        position: 'fixed', inset: 0, zIndex: 500,
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        padding: '1rem',
+      }}
+    >
       {/* Backdrop */}
       <motion.div
         initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
         onClick={onClose}
-        style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.65)', zIndex: 200, backdropFilter: 'blur(4px)' }}
+        style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)' }}
       />
 
       {/* Modal */}
       <motion.div
-        initial={{ opacity: 0, scale: 0.96, y: 16 }}
+        initial={{ opacity: 0, scale: 0.95, y: 12 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.96, y: 16 }}
-        transition={{ type: 'spring', damping: 28, stiffness: 340 }}
+        exit={{ opacity: 0, scale: 0.95, y: 12 }}
+        transition={{ type: 'spring', damping: 26, stiffness: 320 }}
+        onClick={(e) => e.stopPropagation()}
         style={{
-          position: 'fixed', top: '50%', left: '50%',
-          transform: 'translate(-50%, -50%)',
-          zIndex: 201, width: '100%', maxWidth: 460,
+          position: 'relative', zIndex: 1, width: '100%', maxWidth: 460, maxHeight: '90vh',
+          display: 'flex', flexDirection: 'column',
           background: 'var(--bg-raised)',
           border: '1px solid var(--border-strong)',
           borderRadius: 'var(--radius-xl)',
@@ -103,7 +109,7 @@ function RegisterStaffModal({ onClose, onSuccess }: { onClose: () => void; onSuc
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        <form onSubmit={handleSubmit} style={{ padding: '1.25rem 1.5rem 1.5rem', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
 
           {/* Name row */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
@@ -190,7 +196,7 @@ function RegisterStaffModal({ onClose, onSuccess }: { onClose: () => void; onSuc
           </div>
         </form>
       </motion.div>
-    </>
+    </div>
   );
 }
 
@@ -253,7 +259,7 @@ export default function AttendancePage() {
       const { confidence, isLate } = res.data;
       setVerifyResult({
         success: true,
-        message: `Face verified ✓  Confidence: ${(confidence * 100).toFixed(1)}%${isLate ? '  ·  Marked LATE' : ''}`,
+        message: `Face verified ✓  Confidence: ${(confidence * 100).toFixed(1)}%`,
         confidence,
       });
       stopCamera();
@@ -336,9 +342,6 @@ export default function AttendancePage() {
               <ScanFace size={26} style={{ color: 'var(--accent)' }} />
               Face Attendance
             </h1>
-            <p style={{ marginTop: '0.3rem', fontSize: '0.825rem', color: 'var(--text-muted)' }}>
-              Attendance is recorded exclusively via facial recognition
-            </p>
           </div>
 
           {/* Tab switcher */}
@@ -357,20 +360,20 @@ export default function AttendancePage() {
 
         {/* ── MARK TAB ─────────────────────────────────── */}
         {activeTab === 'mark' && (
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.5fr', gap: '1.25rem' }}>
+          <div className="responsive-split-grid">
 
             {/* Left: staff picker + summary */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
 
               {/* Today summary chips */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.5rem' }}>
+              <div className="responsive-chips-4">
                 {Object.entries(statusCounts).map(([status, count]) => (
                   <div key={status} style={{
                     padding: '0.75rem 0.5rem', borderRadius: 10, textAlign: 'center',
                     background: `${STATUS_COLOR[status]}10`,
                     border: `1px solid ${STATUS_COLOR[status]}25`,
                   }}>
-                    <div style={{ fontSize: '1.5rem', fontWeight: 800, fontFamily: 'Plus Jakarta Sans', color: STATUS_COLOR[status] }}>{count as number}</div>
+                    <div style={{ fontSize: '1.5rem', fontWeight: 800, fontFamily: 'Outfit', color: STATUS_COLOR[status] }}>{count as number}</div>
                     <div style={{ fontSize: '0.62rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.07em', marginTop: '0.2rem' }}>{status}</div>
                   </div>
                 ))}
@@ -471,7 +474,7 @@ export default function AttendancePage() {
                       { label: 'Absent',  value: monthlySummary.absent,  color: '#FCA5A5' },
                     ].map(({ label, value, color }) => (
                       <div key={label} style={{ textAlign: 'center', padding: '0.625rem 0.5rem', borderRadius: 8, background: `${color}0d`, border: `1px solid ${color}20` }}>
-                        <div style={{ fontSize: '1.375rem', fontWeight: 800, fontFamily: 'Plus Jakarta Sans', color }}>{value}</div>
+                        <div style={{ fontSize: '1.375rem', fontWeight: 800, fontFamily: 'Outfit', color }}>{value}</div>
                         <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>{label}</div>
                       </div>
                     ))}
@@ -602,7 +605,7 @@ export default function AttendancePage() {
                       padding: '0.75rem 1rem', borderRadius: 8,
                       background: verifyResult.success ? 'rgba(34,197,94,0.08)' : 'rgba(239,68,68,0.08)',
                       border: `1px solid ${verifyResult.success ? 'rgba(34,197,94,0.25)' : 'rgba(239,68,68,0.25)'}`,
-                      color: verifyResult.success ? '#4ADE80' : '#FCA5A5',
+                      color: verifyResult.success ? '#16A34A' : '#DC2626',
                       fontSize: '0.83rem', display: 'flex', alignItems: 'center', gap: '0.5rem',
                     }}>
                     {verifyResult.success ? <CheckCircle size={15} /> : <X size={15} />}
@@ -610,8 +613,8 @@ export default function AttendancePage() {
                     {verifyResult.confidence !== undefined && (
                       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.2rem', flexShrink: 0 }}>
                         <span style={{ fontSize: '0.65rem', opacity: 0.7 }}>{(verifyResult.confidence * 100).toFixed(1)}%</span>
-                        <div style={{ height: 3, width: 56, borderRadius: 99, background: 'rgba(255,255,255,0.08)', overflow: 'hidden' }}>
-                          <div style={{ height: '100%', width: `${verifyResult.confidence * 100}%`, background: verifyResult.confidence > 0.85 ? '#4ADE80' : '#FCD34D', borderRadius: 99 }} />
+                        <div style={{ height: 3, width: 56, borderRadius: 99, background: 'var(--border)', overflow: 'hidden' }}>
+                          <div style={{ height: '100%', width: `${verifyResult.confidence * 100}%`, background: verifyResult.confidence > 0.85 ? '#16A34A' : '#D97706', borderRadius: 99 }} />
                         </div>
                       </div>
                     )}

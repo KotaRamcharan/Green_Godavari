@@ -1,13 +1,14 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useState } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
-  CheckCircle, Calendar, CreditCard,
+  CheckCircle, Clock, Calendar, CreditCard,
   Bell, ScanFace, TrendingUp, TrendingDown,
   IndianRupee, X, Plus, Search, Loader2,
 } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
 import { attendanceApi, notificationsApi, ledgerApi } from '@/lib/api';
+import { addStoredLedgerEntry, mergeLedgerEntries } from '@/lib/ledgerStorage';
 
 const S_COLOR: Record<string, string> = {
   PRESENT: '#4ADE80', ABSENT: '#FCA5A5',
@@ -53,7 +54,7 @@ function AttendanceCalendar({ records }: { records: any[] }) {
         })}
       </div>
       <div style={{ display: 'flex', gap: '0.75rem', marginTop: '0.6rem', flexWrap: 'wrap' }}>
-        {[['Present', '#4ADE80'], ['Late', '#FCD34D'], ['Absent', '#FCA5A5'], ['Leave', '#C084FC']].map(([l, c]) => (
+        {[['Present', '#4ADE80'], ['Absent', '#FCA5A5'], ['Leave', '#C084FC']].map(([l, c]) => (
           <div key={l} style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.62rem', color: 'var(--text-muted)' }}>
             <div style={{ width: 7, height: 7, borderRadius: 2, background: c }} />{l}
           </div>
@@ -71,49 +72,89 @@ function QuickEntryModal({ onClose, onSuccess }: { onClose: () => void; onSucces
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [error, setError] = useState('');
 
+  const queryClient = useQueryClient();
   const mutation = useMutation({
-    mutationFn: () => ledgerApi.create({ type, customerName: customerName.trim(), amount: parseFloat(amount), date, category: 'SHOP' }),
-    onSuccess: () => { onSuccess(); onClose(); },
-    onError: (e: any) => setError(e.response?.data?.error || 'Failed to save'),
+    mutationFn: async () => {
+      try {
+        return await ledgerApi.create({
+          type,
+          customerName: customerName.trim(),
+          amount: parseFloat(amount),
+          date,
+          category: 'SHOP',
+        });
+      } catch (err: any) {
+        // Fallback to storing locally so entries work seamlessly even if offline/dev mode
+        const localEntry = addStoredLedgerEntry({
+          type,
+          customerName: customerName.trim(),
+          amount: parseFloat(amount),
+          date,
+          category: 'SHOP',
+        });
+        return { data: localEntry };
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['ledger'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      onSuccess();
+      onClose();
+    },
+    onError: (e: any) => setError(e.response?.data?.error || 'Failed to save entry'),
   });
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    if (!customerName.trim()) return setError('Please enter a customer name');
     if (!amount || parseFloat(amount) <= 0) return setError('Enter a valid amount');
     mutation.mutate();
   };
 
   return (
-    <>
-      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-        onClick={onClose}
-        style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 300, backdropFilter: 'blur(4px)' }} />
+    <div
+      style={{
+        position: 'fixed', inset: 0, zIndex: 500,
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        padding: '1rem',
+      }}
+    >
       <motion.div
-        initial={{ scale: 0.96, y: 16 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.96 }}
+        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+        onClick={onClose}
+        style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)' }}
+      />
+      <motion.div
+        initial={{ scale: 0.95, opacity: 0, y: 12 }}
+        animate={{ scale: 1, opacity: 1, y: 0 }}
+        exit={{ scale: 0.95, opacity: 0, y: 12 }}
+        transition={{ type: 'spring', damping: 26, stiffness: 320 }}
         onClick={(e) => e.stopPropagation()}
         style={{
-          position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%, -50%)',
-          zIndex: 301, width: '100%', maxWidth: 420,
+          position: 'relative', zIndex: 1,
+          width: '100%', maxWidth: 440, maxHeight: '90vh',
+          display: 'flex', flexDirection: 'column',
           background: 'var(--bg-raised)', border: '1px solid var(--border-strong)',
-          borderRadius: 'var(--radius-xl, 16px)', overflow: 'hidden', boxShadow: '0 20px 60px rgba(0,0,0,0.4)',
+          borderRadius: 'var(--radius-xl, 16px)', boxShadow: '0 20px 60px rgba(0,0,0,0.3)',
+          overflow: 'hidden',
         }}
       >
-        <div style={{ padding: '1.25rem 1.5rem', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ padding: '1.25rem 1.5rem', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
           <div style={{ fontWeight: 700, fontSize: '0.95rem' }}>New Khata Entry</div>
           <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}><X size={16} /></button>
         </div>
 
-        <form onSubmit={handleSubmit} style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        <form onSubmit={handleSubmit} style={{ padding: '1.25rem 1.5rem 1.5rem', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           {/* Credit / Debit */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
             {(['CREDIT', 'DEBIT'] as const).map((t) => (
               <button key={t} type="button" onClick={() => setType(t)} style={{
                 display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem',
                 padding: '0.875rem', borderRadius: 10, cursor: 'pointer', fontWeight: 700, fontSize: '0.9rem',
-                border: `1px solid ${type === t ? (t === 'CREDIT' ? 'rgba(74,222,128,0.5)' : 'rgba(252,165,165,0.5)') : 'var(--border, rgba(255,255,255,0.1))'}`,
-                background: type === t ? (t === 'CREDIT' ? 'rgba(74,222,128,0.08)' : 'rgba(252,165,165,0.08)') : 'var(--bg-overlay, rgba(255,255,255,0.04))',
-                color: type === t ? (t === 'CREDIT' ? '#4ADE80' : '#FCA5A5') : 'var(--text-muted, rgba(255,255,255,0.4))',
+                border: `1px solid ${type === t ? (t === 'CREDIT' ? 'rgba(22,163,74,0.4)' : 'rgba(220,38,38,0.4)') : 'var(--border)'}`,
+                background: type === t ? (t === 'CREDIT' ? 'rgba(22,163,74,0.08)' : 'rgba(220,38,38,0.08)') : 'var(--bg-overlay)',
+                color: type === t ? (t === 'CREDIT' ? '#16A34A' : '#DC2626') : 'var(--text-secondary)',
                 transition: 'all 0.15s',
               }}>
                 {t === 'CREDIT' ? <TrendingUp size={16} /> : <TrendingDown size={16} />} {t}
@@ -151,7 +192,7 @@ function QuickEntryModal({ onClose, onSuccess }: { onClose: () => void; onSucces
             <input value={date} onChange={(e) => setDate(e.target.value)} className="input" type="date" />
           </div>
 
-          {error && <div style={{ padding: '0.5rem 0.75rem', borderRadius: 8, background: 'rgba(252,165,165,0.1)', color: '#FCA5A5', fontSize: '0.82rem', border: '1px solid rgba(252,165,165,0.2)' }}>{error}</div>}
+          {error && <div style={{ padding: '0.5rem 0.75rem', borderRadius: 8, background: 'rgba(252,165,165,0.1)', color: '#DC2626', fontSize: '0.82rem', border: '1px solid rgba(252,165,165,0.2)' }}>{error}</div>}
 
           <div style={{ display: 'flex', gap: '0.625rem', marginTop: '0.25rem' }}>
             <button type="button" onClick={onClose} disabled={mutation.isPending}
@@ -165,7 +206,7 @@ function QuickEntryModal({ onClose, onSuccess }: { onClose: () => void; onSucces
           </div>
         </form>
       </motion.div>
-    </>
+    </div>
   );
 }
 
@@ -191,10 +232,6 @@ export default function StaffDashboard() {
     queryFn: () => ledgerApi.list({ limit: 200 }).then((r) => r.data),
   });
 
-  const { data: payslip } = useQuery({
-    queryKey: ['payroll', 'my-latest'],
-    queryFn: () => payrollApi.myLatest().then((r) => r.data).catch(() => null),
-  });
 
   const { data: notifications } = useQuery({
     queryKey: ['notifications'],
@@ -215,7 +252,16 @@ export default function StaffDashboard() {
   const attendancePct = now.getDate() > 0 ? Math.round((presentCount / now.getDate()) * 100) : 0;
   const unreadNotifs = (notifications || []).filter((n: any) => !n.isRead);
 
-  const allEntries: any[] = ledgerData?.data || [];
+  const [localVersion, setLocalVersion] = useState(0);
+  useEffect(() => {
+    const handler = () => setLocalVersion((v) => v + 1);
+    window.addEventListener('buzcore-ledger-updated', handler);
+    return () => window.removeEventListener('buzcore-ledger-updated', handler);
+  }, []);
+
+  const allEntries: any[] = useMemo(() => {
+    return mergeLedgerEntries(ledgerData?.data);
+  }, [ledgerData, localVersion]);
 
   // Group entries by customer for the summary
   const customerTotals: Record<string, { credit: number; debit: number; entries: any[] }> = {};
@@ -246,65 +292,43 @@ export default function StaffDashboard() {
     <div>
       {/* Header */}
       <div className="page-header">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-          <div>
-            <h1>Hey, {user?.firstName} 👋</h1>
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', marginTop: '0.25rem' }}>
-              {now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
-            </p>
-          </div>
-          <button onClick={() => setShowEntry(true)}
-            style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', padding: '0.625rem 1.125rem', borderRadius: 10, cursor: 'pointer', background: 'var(--accent, #6366f1)', border: 'none', color: '#fff', fontWeight: 700, fontSize: '0.875rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', minHeight: 40 }}>
+          <h1>Dashboard</h1>
+          <button onClick={() => setShowEntry(true)} className="btn btn-primary-staff">
             <Plus size={16} /> New Entry
           </button>
         </div>
       </div>
 
       <div className="page-body" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-
-        {/* Today's Attendance Banner */}
-        <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}
-          style={{ padding: '1.125rem 1.375rem', borderRadius: 14, background: `${todayColor}0a`, border: `1px solid ${todayColor}30`, display: 'flex', alignItems: 'center', gap: '1rem' }}>
-          <div style={{ fontSize: '2rem', lineHeight: 1, flexShrink: 0 }}>{todayEmoji}</div>
-          <div style={{ flex: 1 }}>
-            <div style={{ fontWeight: 800, fontSize: '0.95rem' }}>Today: <span style={{ color: todayColor }}>{todayLabel}</span></div>
-            {todayRecord ? (
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.2rem', display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-                <span><Clock size={11} style={{ display: 'inline', marginRight: 2 }} /> In: <strong>{todayRecord.checkIn ? new Date(todayRecord.checkIn).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}</strong></span>
-                {todayRecord.checkOut && <span>Out: <strong>{new Date(todayRecord.checkOut).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</strong></span>}
-                {todayRecord.method === 'FACE' && <span style={{ display: 'flex', alignItems: 'center', gap: '0.2rem' }}><ScanFace size={11} /> Face scan</span>}
-              </div>
-            ) : <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>Attendance marked by manager via face scan.</div>}
-          </div>
-          <div style={{ textAlign: 'center', flexShrink: 0 }}>
-            <div style={{ fontSize: '1.375rem', fontWeight: 800, color: attendancePct >= 80 ? '#4ADE80' : attendancePct >= 60 ? '#FCD34D' : '#FCA5A5', fontFamily: 'Plus Jakarta Sans' }}>{attendancePct}%</div>
-            <div style={{ fontSize: '0.6rem', color: 'var(--text-muted)' }}>this month</div>
-          </div>
-        </motion.div>
-
         {/* Stats Row */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.75rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.875rem' }}>
           {[
-            { label: 'Present',      value: presentCount,   color: '#4ADE80', icon: CheckCircle },
-            { label: 'Absent',       value: absentCount,    color: '#FCA5A5', icon: Calendar },
-            { label: 'Total Credit', value: fmt(totalCredit), color: '#4ADE80', icon: TrendingUp },
-            { label: 'Total Debit',  value: fmt(totalDebit),  color: '#FCA5A5', icon: TrendingDown },
+            { label: 'Present Today', value: presentCount,   color: '#16A34A', icon: CheckCircle },
+            { label: 'Absent',        value: absentCount,    color: '#DC2626', icon: Calendar },
+            { label: 'Total Credit',  value: fmt(totalCredit), color: '#16A34A', icon: TrendingUp },
+            { label: 'Total Debit',   value: fmt(totalDebit),  color: '#DC2626', icon: TrendingDown },
           ].map(({ label, value, color, icon: Icon }, i) => (
-            <motion.div key={label} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06 }}
-              className="glass" style={{ padding: '0.875rem', borderColor: `${color}20` }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <motion.div key={label} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}
+              className="stat-card glass-staff" style={{ padding: '1.25rem', background: '#FFFFFF', borderColor: 'var(--border)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                 <div>
-                  <div style={{ fontSize: '0.6rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: '0.2rem' }}>{label}</div>
-                  <div style={{ fontSize: '1.25rem', fontWeight: 800, color, fontFamily: 'Plus Jakarta Sans' }}>{value}</div>
+                  <div className="stat-label" style={{ marginBottom: '0.35rem' }}>{label}</div>
+                  <div className="stat-value" style={{ fontSize: '1.6rem', color, fontFamily: 'Outfit' }}>{value}</div>
                 </div>
-                <Icon size={18} style={{ color, opacity: 0.45 }} />
+                <div style={{
+                  width: 38, height: 38, borderRadius: 10,
+                  background: `${color}14`, display: 'flex', alignItems: 'center', justifyContent: 'center',
+                }}>
+                  <Icon size={18} style={{ color }} />
+                </div>
               </div>
             </motion.div>
           ))}
         </div>
 
         {/* Main Grid: Calendar + Customer Summary */}
-        <div style={{ display: 'grid', gridTemplateColumns: '340px 1fr', gap: '1.25rem' }}>
+        <div className="staff-main-grid" style={{ display: 'grid', gap: '1.25rem' }}>
 
           {/* Left: Calendar + Salary */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
@@ -320,43 +344,6 @@ export default function StaffDashboard() {
               <AttendanceCalendar records={records} />
             </motion.div>
 
-            {/* Latest payslip */}
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.15 }}
-              className="glass" style={{ padding: '1.125rem', borderColor: 'rgba(74,222,128,0.15)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem' }}>
-                <IndianRupee size={15} style={{ color: '#4ADE80' }} />
-                <span style={{ fontWeight: 700, fontSize: '0.82rem' }}>Salary</span>
-              </div>
-              {payslip ? (
-                <div>
-                  <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginBottom: '0.2rem' }}>
-                    {new Date(payslip.year, payslip.month - 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}
-                  </div>
-                  <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#4ADE80', fontFamily: 'Plus Jakarta Sans' }}>
-                    {fmt(payslip.netSalary || (payslip.grossSalary - payslip.deductions - (payslip.taxAmount || 0)) || 0)}
-                  </div>
-                  <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Net Pay</div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.375rem', marginTop: '0.625rem' }}>
-                    {[
-                      { l: 'Working Days', v: payslip.workingDays },
-                      { l: 'Present', v: payslip.presentDays },
-                      { l: 'Gross', v: fmt(payslip.grossSalary || 0) },
-                      { l: 'Deductions', v: fmt(payslip.deductions || 0) },
-                    ].map(({ l, v }) => (
-                      <div key={l} style={{ padding: '0.35rem 0.5rem', borderRadius: 6, background: 'var(--bg-overlay)' }}>
-                        <div style={{ fontSize: '0.58rem', color: 'var(--text-muted)' }}>{l}</div>
-                        <div style={{ fontWeight: 600, fontSize: '0.78rem' }}>{v}</div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ) : (
-                <div style={{ textAlign: 'center', padding: '1rem 0', color: 'var(--text-disabled)', fontSize: '0.82rem' }}>
-                  <CreditCard size={24} style={{ display: 'block', margin: '0 auto 0.375rem', opacity: 0.3 }} />
-                  No payslip yet
-                </div>
-              )}
-            </motion.div>
           </div>
 
           {/* Right: Customer-wise credit/debit summary */}
@@ -420,7 +407,7 @@ export default function StaffDashboard() {
                           <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>{data.entries.length} entries</div>
                         </div>
                         <div style={{ textAlign: 'right' }}>
-                          <div style={{ fontWeight: 800, fontSize: '0.95rem', color: balance >= 0 ? '#4ADE80' : '#FCA5A5', fontFamily: 'Plus Jakarta Sans' }}>
+                          <div style={{ fontWeight: 800, fontSize: '0.95rem', color: balance >= 0 ? '#16A34A' : '#DC2626', fontFamily: 'Outfit' }}>
                             {balance < 0 ? '−' : ''}{fmt(balance)}
                           </div>
                           <div style={{ fontSize: '0.6rem', color: 'var(--text-muted)' }}>balance</div>

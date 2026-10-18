@@ -65,19 +65,18 @@ export default function LoginPage() {
         style={{ width: '100%', maxWidth: 420 }}
       >
         {/* Logo */}
-        <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
-          <div style={{
-            width: 56, height: 56, borderRadius: 16, margin: '0 auto 1rem',
-            background: isOwner
-              ? 'linear-gradient(135deg, #4F46E5, #3730A3)'
-              : 'linear-gradient(135deg, #0D9488, #0F766E)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            boxShadow: isOwner ? '0 8px 24px rgba(79,70,229,0.3)' : '0 8px 24px rgba(13,148,136,0.3)',
-          }}>
-            <Zap size={24} color="#fff" />
+        <div style={{ textAlign: 'center', marginBottom: '1.75rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '1rem' }}>
+            <img
+              src="/green_godavari_transparent.png"
+              alt="Green Godavari"
+              style={{ height: 64, maxWidth: 220, objectFit: 'contain' }}
+            />
           </div>
-          <h1 style={{ fontSize: '1.75rem', marginBottom: '0.25rem' }}>Buzcore</h1>
-          <p>Unified Business Management</p>
+          <h1 style={{ fontSize: '1.6rem', color: 'var(--text-primary)', marginBottom: '0.2rem' }}>Green Godavari</h1>
+          <p style={{ color: 'var(--accent)', fontWeight: 700, fontSize: '0.8rem', letterSpacing: '0.08em' }}>
+            BUSINESS MANAGEMENT PORTAL
+          </p>
         </div>
 
         {/* Portal selector */}
@@ -85,9 +84,9 @@ export default function LoginPage() {
           display: 'grid', gridTemplateColumns: '1fr 1fr',
           gap: '0.5rem', marginBottom: '1.5rem',
           padding: '0.375rem',
-          background: '#F1F5F9',
+          background: 'var(--bg-overlay)',
           borderRadius: 10,
-          border: '1px solid #E2E8F0',
+          border: '1px solid var(--border)',
         }}>
           {(['owner', 'staff'] as const).map((portal) => (
             <button
@@ -98,11 +97,10 @@ export default function LoginPage() {
                 fontWeight: 600, fontSize: '0.875rem', border: 'none',
                 transition: 'all 0.2s',
                 background: activePortal === portal
-                  ? portal === 'owner'
-                    ? 'linear-gradient(135deg, #4F46E5, #3730A3)'
-                    : 'linear-gradient(135deg, #0D9488, #0F766E)'
+                  ? 'var(--accent)'
                   : 'transparent',
-                color: activePortal === portal ? '#fff' : '#64748B',
+                color: activePortal === portal ? '#fff' : 'var(--text-secondary)',
+                boxShadow: activePortal === portal ? '0 2px 6px rgba(62,120,29,0.25)' : 'none',
               }}
             >
               {portal === 'owner' ? '🏢 Owner' : '👤 Staff'}
@@ -125,8 +123,8 @@ export default function LoginPage() {
               animate={{ opacity: 1, height: 'auto' }}
               style={{
                 padding: '0.625rem 0.875rem', borderRadius: 8, marginBottom: '1rem',
-                background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.25)',
-                color: '#FCA5A5', fontSize: '0.85rem',
+                background: '#FEE2E2', border: '1px solid #FECACA',
+                color: '#DC2626', fontSize: '0.85rem',
               }}
             >
               {error}
@@ -162,7 +160,7 @@ export default function LoginPage() {
                   onClick={() => setShowPass(!showPass)}
                   style={{
                     position: 'absolute', right: '0.75rem', top: '50%', transform: 'translateY(-50%)',
-                    background: 'none', border: 'none', cursor: 'pointer', color: 'rgba(255,255,255,0.4)',
+                    background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)',
                   }}
                 >
                   {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -202,17 +200,17 @@ export default function LoginPage() {
           </form>
 
           {isOwner && (
-            <div style={{ textAlign: 'center', marginTop: '1.25rem', fontSize: '0.8rem', color: '#64748B' }}>
+            <div style={{ textAlign: 'center', marginTop: '1.25rem', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
               New business?{' '}
-              <Link to="/register" style={{ color: '#4F46E5', fontWeight: 600, textDecoration: 'none' }}>
+              <Link to="/register" style={{ color: 'var(--accent)', fontWeight: 600, textDecoration: 'none' }}>
                 Create account
               </Link>
             </div>
           )}
         </div>
 
-        <p style={{ textAlign: 'center', marginTop: '1.5rem', fontSize: '0.75rem', color: '#94A3B8' }}>
-          © 2024 Buzcore · Unified Business Platform
+        <p style={{ textAlign: 'center', marginTop: '1.5rem', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+          © Green Godavari Business System
         </p>
       </motion.div>
     </div>

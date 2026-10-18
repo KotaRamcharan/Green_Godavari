@@ -107,21 +107,17 @@ export default function RegisterPage() {
       >
         {/* ── Logo ── */}
         <div style={{ textAlign: 'center', marginBottom: '1.75rem' }}>
-          <motion.div
-            initial={{ scale: 0.8, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={{ delay: 0.1, duration: 0.4 }}
-            style={{
-              width: 56, height: 56, borderRadius: 16, margin: '0 auto 1rem',
-              background: 'linear-gradient(135deg, #4F46E5, #3730A3)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              boxShadow: '0 8px 24px rgba(79,70,229,0.3)',
-            }}
-          >
-            <Zap size={24} color="#fff" />
-          </motion.div>
-          <h1 style={{ fontSize: '1.75rem', marginBottom: '0.25rem' }}>Buzcore</h1>
-          <p style={{ color: '#64748B', fontSize: '0.875rem' }}>Unified Business Management</p>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '1rem' }}>
+            <img
+              src="/green_godavari_transparent.png"
+              alt="Green Godavari"
+              style={{ height: 64, maxWidth: 220, objectFit: 'contain' }}
+            />
+          </div>
+          <h1 style={{ fontSize: '1.6rem', color: 'var(--text-primary)', marginBottom: '0.2rem' }}>Green Godavari</h1>
+          <p style={{ color: 'var(--accent)', fontWeight: 700, fontSize: '0.8rem', letterSpacing: '0.08em' }}>
+            BUSINESS REGISTRATION
+          </p>
         </div>
 
         {/* ── Card ── */}
@@ -142,23 +138,23 @@ export default function RegisterPage() {
                 transition={{ type: 'spring', stiffness: 300, damping: 20 }}
                 style={{
                   width: 64, height: 64, borderRadius: '50%', margin: '0 auto 1.25rem',
-                  background: 'rgba(34,197,94,0.15)', border: '2px solid rgba(34,197,94,0.4)',
+                  background: 'rgba(62,120,29,0.12)', border: '2px solid rgba(62,120,29,0.3)',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                 }}
               >
-                <CheckCircle2 size={32} color="#22C55E" />
+                <CheckCircle2 size={32} color="#3E781D" />
               </motion.div>
-              <h2 style={{ marginBottom: '0.5rem' }}>Account Created!</h2>
-              <p style={{ color: '#64748B', fontSize: '0.875rem' }}>
-                Welcome to Buzcore. Redirecting to your dashboard…
+              <h2 style={{ marginBottom: '0.5rem', color: 'var(--text-primary)' }}>Account Created!</h2>
+              <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem' }}>
+                Welcome to Green Godavari. Redirecting to your dashboard…
               </p>
             </motion.div>
           ) : (
             <>
               <div style={{ marginBottom: '1.75rem' }}>
-                <h2 style={{ marginBottom: '0.25rem', fontSize: '1.375rem' }}>Create Your Account</h2>
-                <p style={{ color: '#64748B', fontSize: '0.8rem' }}>
-                  Start managing your business with Buzcore
+                <h2 style={{ marginBottom: '0.25rem', fontSize: '1.375rem', color: 'var(--text-primary)' }}>Create Your Account</h2>
+                <p style={{ color: 'var(--text-secondary)', fontSize: '0.8rem' }}>
+                  Start managing your business on Green Godavari
                 </p>
               </div>
 
@@ -169,8 +165,8 @@ export default function RegisterPage() {
                   animate={{ opacity: 1, height: 'auto' }}
                   style={{
                     padding: '0.625rem 0.875rem', borderRadius: 8, marginBottom: '1.25rem',
-                    background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.25)',
-                    color: '#FCA5A5', fontSize: '0.85rem',
+                    background: '#FEE2E2', border: '1px solid #FECACA',
+                    color: '#DC2626', fontSize: '0.85rem',
                   }}
                 >
                   {error}
@@ -357,11 +353,11 @@ export default function RegisterPage() {
                 </div>
 
                 {/* ── Terms notice ── */}
-                <p style={{ fontSize: '0.75rem', color: '#94A3B8', lineHeight: 1.6 }}>
-                  By creating an account you agree to Buzcore's{' '}
-                  <span style={{ color: '#4F46E5', cursor: 'pointer', fontWeight: 500 }}>Terms of Service</span>{' '}
+                <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', lineHeight: 1.6 }}>
+                  By creating an account you agree to Green Godavari's{' '}
+                  <span style={{ color: 'var(--accent)', cursor: 'pointer', fontWeight: 600 }}>Terms of Service</span>{' '}
                   and{' '}
-                  <span style={{ color: '#4F46E5', cursor: 'pointer', fontWeight: 500 }}>Privacy Policy</span>.
+                  <span style={{ color: 'var(--accent)', cursor: 'pointer', fontWeight: 600 }}>Privacy Policy</span>.
                 </p>
 
                 {/* ── Submit ── */}
@@ -381,9 +377,9 @@ export default function RegisterPage() {
               </form>
 
               {/* ── Login link ── */}
-              <div style={{ textAlign: 'center', marginTop: '1.5rem', fontSize: '0.8rem', color: '#64748B' }}>
+              <div style={{ textAlign: 'center', marginTop: '1.5rem', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
                 Already have an account?{' '}
-                <Link to="/login" style={{ color: '#4F46E5', fontWeight: 600, textDecoration: 'none' }}>
+                <Link to="/login" style={{ color: 'var(--accent)', fontWeight: 600, textDecoration: 'none' }}>
                   Sign in
                 </Link>
               </div>
@@ -391,8 +387,8 @@ export default function RegisterPage() {
           )}
         </div>
 
-        <p style={{ textAlign: 'center', marginTop: '1.5rem', fontSize: '0.75rem', color: '#94A3B8' }}>
-          © 2024 Buzcore · Unified Business Platform
+        <p style={{ textAlign: 'center', marginTop: '1.5rem', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+          © Green Godavari Business System
         </p>
       </motion.div>
     </div>

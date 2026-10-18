@@ -11,13 +11,15 @@ router.use(authenticate);
 // ─── Schemas ─────────────────────────────────────────────────
 const entrySchema = z.object({
   customerId: z.string().optional(),
+  customerName: z.string().optional(),
+  category: z.string().optional(),
   supplierId: z.string().optional(),
   branchId: z.string().optional(),
   type: z.enum(['CREDIT', 'DEBIT']),
   amount: z.number().positive(),
   description: z.string().optional(),
   invoiceId: z.string().optional(),
-  date: z.string().datetime().optional(),
+  date: z.string().optional(),
   gstAmount: z.number().default(0),
   gstRate: z.number().default(0),
   tdsAmount: z.number().default(0),
@@ -101,10 +103,27 @@ router.post('/', async (req: AuthRequest, res: Response) => {
   if (!result.success) return res.status(400).json({ error: 'Validation failed', details: result.error.issues });
 
   const data = result.data;
+  let customerId = data.customerId;
+
+  // Resolve or create customer by name if customerId is not provided
+  if (!customerId && data.customerName && req.user?.businessId) {
+    let customer = await prisma.customer.findFirst({
+      where: { name: data.customerName, businessId: req.user.businessId },
+    });
+    if (!customer) {
+      customer = await prisma.customer.create({
+        data: {
+          name: data.customerName,
+          businessId: req.user.businessId,
+        },
+      });
+    }
+    customerId = customer.id;
+  }
 
   // Calculate running balance
   let lastBalance = 0;
-  const entityWhere = data.customerId ? { customerId: data.customerId } : { supplierId: data.supplierId };
+  const entityWhere = customerId ? { customerId } : { supplierId: data.supplierId };
   const last = await prisma.ledgerEntry.findFirst({
     where: entityWhere,
     orderBy: { date: 'desc' },
@@ -114,9 +133,11 @@ router.post('/', async (req: AuthRequest, res: Response) => {
 
   const balance = data.type === 'CREDIT' ? lastBalance + data.amount : lastBalance - data.amount;
 
+  const { customerName: _cName, category: _cat, ...restData } = data;
   const entry = await prisma.ledgerEntry.create({
     data: {
-      ...data,
+      ...restData,
+      customerId,
       balance,
       date: data.date ? new Date(data.date) : new Date(),
     },
@@ -126,8 +147,8 @@ router.post('/', async (req: AuthRequest, res: Response) => {
   });
 
   // Update customer/supplier balance
-  if (data.customerId) {
-    await prisma.customer.update({ where: { id: data.customerId }, data: { balance } });
+  if (customerId) {
+    await prisma.customer.update({ where: { id: customerId }, data: { balance } });
   }
   if (data.supplierId) {
     await prisma.supplier.update({ where: { id: data.supplierId }, data: { balance } });

@@ -12,7 +12,7 @@ import { useForm } from 'react-hook-form';
 
 // ── Status colours ─────────────────────────────────────────────
 const S_COLOR: Record<string, string> = {
-  PRESENT: '#4ADE80', LATE: '#FCD34D', ABSENT: '#FCA5A5', LEAVE: '#C084FC', HALF_DAY: '#60A5FA',
+  PRESENT: '#4ADE80', ABSENT: '#FCA5A5', LEAVE: '#C084FC', HALF_DAY: '#60A5FA',
 };
 
 // ── Staff Detail Drawer ────────────────────────────────────────
@@ -118,14 +118,13 @@ function StaffDrawer({ staff, onClose }: { staff: any; onClose: () => void }) {
             <div style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--text-muted)', marginBottom: '0.625rem' }}>
               {now.toLocaleDateString('en-IN', { month: 'long' })} — Attendance
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.5rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
               {[
-                { label: 'Present', value: summary?.present ?? '—', color: '#4ADE80' },
-                { label: 'Late',    value: summary?.late    ?? '—', color: '#FCD34D' },
-                { label: 'Absent',  value: summary?.absent  ?? '—', color: '#FCA5A5' },
+                { label: 'Present', value: summary?.present ?? '—', color: '#16A34A' },
+                { label: 'Absent',  value: summary?.absent  ?? '—', color: '#DC2626' },
               ].map(({ label, value, color }) => (
                 <div key={label} style={{ padding: '0.75rem', borderRadius: 10, textAlign: 'center', background: `${color}0d`, border: `1px solid ${color}20` }}>
-                  <div style={{ fontSize: '1.5rem', fontWeight: 800, color, fontFamily: 'Plus Jakarta Sans' }}>{value}</div>
+                  <div style={{ fontSize: '1.5rem', fontWeight: 800, color, fontFamily: 'Outfit' }}>{value}</div>
                   <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>{label}</div>
                 </div>
               ))}
@@ -183,7 +182,7 @@ function StaffDrawer({ staff, onClose }: { staff: any; onClose: () => void }) {
                     <span style={{ fontSize: '0.82rem', flex: 1 }}>
                       {new Date(p.year, p.month - 1).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}
                     </span>
-                    <span style={{ fontWeight: 700, fontSize: '0.875rem', color: '#4ADE80', fontFamily: 'Plus Jakarta Sans' }}>
+                    <span style={{ fontWeight: 700, fontSize: '0.875rem', color: '#4ADE80', fontFamily: 'Outfit' }}>
                       ₹{(p.netSalary ?? p.amount ?? 0).toLocaleString('en-IN')}
                     </span>
                     <span className={`badge ${p.status === 'PAID' ? 'badge-green' : p.status === 'PROCESSING' ? 'badge-yellow' : 'badge-blue'}`} style={{ fontSize: '0.6rem' }}>
@@ -221,15 +220,23 @@ function AddStaffModal({ onClose }: { onClose: () => void }) {
   });
 
   return (
-    <>
+    <div
+      style={{
+        position: 'fixed', inset: 0, zIndex: 500,
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        padding: '1rem',
+      }}
+    >
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
         onClick={onClose}
-        style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.65)', zIndex: 300, backdropFilter: 'blur(4px)' }} />
+        style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)' }} />
       <motion.div
-        initial={{ scale: 0.96, y: 16 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.96 }}
+        initial={{ scale: 0.95, opacity: 0, y: 12 }} animate={{ scale: 1, opacity: 1, y: 0 }} exit={{ scale: 0.95, opacity: 0, y: 12 }}
+        transition={{ type: 'spring', damping: 26, stiffness: 320 }}
+        onClick={(e) => e.stopPropagation()}
         style={{
-          position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%, -50%)',
-          zIndex: 301, width: '100%', maxWidth: 440,
+          position: 'relative', zIndex: 1, width: '100%', maxWidth: 440, maxHeight: '90vh',
+          display: 'flex', flexDirection: 'column',
           background: 'var(--bg-raised)', border: '1px solid var(--border-strong)',
           borderRadius: 'var(--radius-xl)', overflow: 'hidden', boxShadow: 'var(--shadow-xl)',
         }}
@@ -239,7 +246,7 @@ function AddStaffModal({ onClose }: { onClose: () => void }) {
           <button onClick={onClose} className="btn btn-ghost btn-icon btn-sm"><X size={15} /></button>
         </div>
         <form onSubmit={handleSubmit((d) => createMutation.mutate(d))}
-          style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
+          style={{ padding: '1.25rem 1.5rem 1.5rem', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
             <div className="form-group">
               <label className="input-label">First Name *</label>
@@ -281,7 +288,7 @@ function AddStaffModal({ onClose }: { onClose: () => void }) {
           </button>
         </form>
       </motion.div>
-    </>
+    </div>
   );
 }
 
@@ -308,9 +315,6 @@ export default function StaffPage() {
             <h1 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <Users size={24} style={{ color: 'var(--accent)' }} /> Staff
             </h1>
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', marginTop: '0.25rem' }}>
-              {staff.length} members · click any card to see full details
-            </p>
           </div>
           <button className="btn btn-primary-owner" onClick={() => setShowAdd(true)}>
             <Plus size={16} /> Add Staff

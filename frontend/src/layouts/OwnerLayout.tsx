@@ -1,12 +1,12 @@
-import { Outlet, NavLink, useNavigate } from 'react-router-dom';
+import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useState } from 'react';
 import { useAuthStore } from '@/stores/authStore';
 import {
   LayoutDashboard, Users, ClipboardCheck, BookOpen,
-  Package, Truck, FolderOpen, CreditCard, CheckSquare, MessageSquare,
-  BarChart3, Settings, LogOut, Menu, X, Bell, ChevronDown,
-  Building2, UserCircle, Zap,
+  Package, CreditCard,
+  Settings, LogOut, Menu, X, Bell, ChevronDown,
+  Building2, UserCircle, Zap, Hotel, ShoppingBag,
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { notificationsApi } from '@/lib/api';
@@ -23,25 +23,17 @@ const NAV_SECTIONS = [
   {
     title: 'Finance',
     items: [
-      { to: '/owner/ledger',    icon: BookOpen,   label: 'Khata Ledger' },
-      { to: '/owner/customers', icon: Building2,  label: 'Customers' },
+      {
+        to: '/owner/ledger',
+        icon: BookOpen,
+        label: 'Khata Ledger',
+        children: [
+          { to: '/owner/ledger?category=HOTELS', icon: Hotel,       label: 'Hotels' },
+          { to: '/owner/ledger?category=SHOP',   icon: ShoppingBag, label: 'Shops' },
+        ],
+      },
       { to: '/owner/inventory', icon: Package,    label: 'Inventory' },
       { to: '/owner/payroll',   icon: CreditCard, label: 'Payroll' },
-    ],
-  },
-  {
-    title: 'Fleet',
-    items: [
-      { to: '/owner/fleet', icon: Truck, label: 'Fleet Tracker' },
-    ],
-  },
-  {
-    title: 'Workspace',
-    items: [
-      { to: '/owner/files',    icon: FolderOpen,    label: 'Files' },
-      { to: '/owner/tasks',    icon: CheckSquare,   label: 'Tasks' },
-      { to: '/owner/messages', icon: MessageSquare, label: 'Messages' },
-      { to: '/owner/reports',  icon: BarChart3,     label: 'Reports' },
     ],
   },
 ];
@@ -49,7 +41,9 @@ const NAV_SECTIONS = [
 export default function OwnerLayout() {
   const { user, logout } = useAuthStore();
   const navigate = useNavigate();
+  const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [ledgerOpen, setLedgerOpen] = useState(true);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
 
   const { data: notifData } = useQuery({
@@ -63,26 +57,20 @@ export default function OwnerLayout() {
     navigate('/login');
   };
 
-  const Sidebar = () => (
-    <aside className="sidebar">
-      {/* Logo */}
-      <div className="sidebar-logo">
-        <div style={{
-          width: 32, height: 32, borderRadius: 8,
-          background: '#6366f1',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          boxShadow: '0 0 0 1px rgba(99,102,241,0.4)',
-        }}>
-          <Zap size={16} color="#fff" />
-        </div>
-        <span style={{ color: 'var(--text-primary)', fontWeight: 800 }}>
-          Buzcore
-        </span>
+  const Sidebar = ({ isMobile }: { isMobile?: boolean }) => (
+    <aside className={`sidebar ${isMobile ? 'mobile-sidebar' : ''}`}>
+      {/* Brand Logo */}
+      <div className="sidebar-logo" style={{ padding: '0.75rem 1rem 0.75rem', display: 'flex', alignItems: 'center' }}>
+        <img
+          src="/green_godavari_transparent.png"
+          alt="Green Godavari"
+          style={{ height: 38, width: 'auto', maxWidth: '100%', objectFit: 'contain' }}
+        />
       </div>
 
       {/* Portal Badge */}
-      <div style={{ padding: '0 0.875rem 1rem' }}>
-        <span className="badge badge-blue" style={{ fontSize: '0.65rem' }}>
+      <div style={{ padding: '0 0.875rem 0.75rem' }}>
+        <span className="badge badge-green" style={{ fontSize: '0.65rem' }}>
           <span className="presence-dot online" />
           Owner Portal
         </span>
@@ -92,27 +80,108 @@ export default function OwnerLayout() {
       {NAV_SECTIONS.map((section) => (
         <div key={section.title}>
           <div className="nav-section-title">{section.title}</div>
-          {section.items.map(({ to, icon: Icon, label }) => (
-            <NavLink
-              key={to}
-              to={to}
-              className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
-              onClick={() => setSidebarOpen(false)}
-            >
-              <Icon size={16} strokeWidth={2} />
-              {label}
-            </NavLink>
-          ))}
+          {section.items.map((item: any) => {
+            const Icon = item.icon;
+            if (item.children) {
+              const isParentActive = location.pathname.startsWith(item.to);
+              return (
+                <div key={item.label} style={{ marginBottom: 2 }}>
+                  <div
+                    onClick={() => setLedgerOpen(!ledgerOpen)}
+                    className={`nav-item ${isParentActive ? 'active' : ''}`}
+                    style={{
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      userSelect: 'none',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
+                      <Icon size={16} strokeWidth={2} />
+                      <span>{item.label}</span>
+                    </div>
+                    <ChevronDown
+                      size={14}
+                      style={{
+                        transform: ledgerOpen ? 'rotate(0deg)' : 'rotate(-90deg)',
+                        transition: 'transform 0.2s ease',
+                        opacity: 0.7,
+                      }}
+                    />
+                  </div>
+
+                  <AnimatePresence initial={false}>
+                    {ledgerOpen && (
+                      <motion.div
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: 'auto', opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.18 }}
+                        style={{
+                          overflow: 'hidden',
+                          paddingLeft: '0.75rem',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '2px',
+                          marginTop: '2px',
+                          marginBottom: '4px',
+                        }}
+                      >
+                        {item.children.map((sub: any) => {
+                          const SubIcon = sub.icon;
+                          const isSubActive =
+                            location.pathname === '/owner/ledger' &&
+                            (location.search === sub.to.slice(sub.to.indexOf('?')) ||
+                             (!location.search && sub.to.includes('HOTELS')));
+
+                          return (
+                            <NavLink
+                              key={sub.to}
+                              to={sub.to}
+                              onClick={() => setSidebarOpen(false)}
+                              className={`nav-item ${isSubActive ? 'active' : ''}`}
+                              style={{
+                                padding: '0.45rem 0.65rem',
+                                fontSize: '0.825rem',
+                                borderLeft: isSubActive ? '2px solid var(--accent)' : '2px solid transparent',
+                                borderRadius: '6px',
+                              }}
+                            >
+                              <SubIcon size={14} strokeWidth={2} style={{ opacity: isSubActive ? 1 : 0.75 }} />
+                              <span>{sub.label}</span>
+                            </NavLink>
+                          );
+                        })}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              );
+            }
+
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
+                onClick={() => setSidebarOpen(false)}
+              >
+                <Icon size={16} strokeWidth={2} />
+                {item.label}
+              </NavLink>
+            );
+          })}
         </div>
       ))}
 
       {/* Settings at bottom */}
-      <div style={{ marginTop: 'auto', paddingTop: '1rem', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ marginTop: 'auto', paddingTop: '1rem', borderTop: '1px solid var(--border)' }}>
         <NavLink to="/owner/settings" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
           <Settings size={16} />
           Settings
         </NavLink>
-        <button className="nav-item" onClick={handleLogout} style={{ color: 'rgba(252,165,165,0.8)' }}>
+        <button className="nav-item" onClick={handleLogout} style={{ color: '#DC2626' }}>
           <LogOut size={16} />
           Logout
         </button>
@@ -131,7 +200,7 @@ export default function OwnerLayout() {
           <>
             <motion.div
               initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 99 }}
+              style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 99 }}
               onClick={() => setSidebarOpen(false)}
             />
             <motion.div
@@ -139,7 +208,7 @@ export default function OwnerLayout() {
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
               style={{ position: 'fixed', top: 0, left: 0, height: '100vh', zIndex: 100 }}
             >
-              <Sidebar />
+              <Sidebar isMobile />
             </motion.div>
           </>
         )}
@@ -149,20 +218,27 @@ export default function OwnerLayout() {
       <div className="main-content">
         {/* Topbar */}
         <header className="topbar">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <button className="btn-icon btn-ghost mobile-only" onClick={() => setSidebarOpen(!sidebarOpen)} id="mobile-menu-btn">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
+            <button className="btn-icon btn-ghost mobile-only" onClick={() => setSidebarOpen(!sidebarOpen)} id="mobile-menu-btn" title="Open Menu">
               <Menu size={18} />
             </button>
+            <div className="mobile-only" style={{ alignItems: 'center' }}>
+              <img
+                src="/green_godavari_transparent.png"
+                alt="Green Godavari"
+                style={{ height: 26, width: 'auto', objectFit: 'contain' }}
+              />
+            </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
             {/* Notifications */}
-            <button className="btn-icon btn-ghost" style={{ position: 'relative' }}>
+            <button className="btn-icon btn-ghost" style={{ position: 'relative' }} title="Notifications">
               <Bell size={18} />
               <span style={{
                 position: 'absolute', top: 4, right: 4,
                 width: 8, height: 8, borderRadius: '50%',
-                background: '#EF4444', border: '2px solid var(--owner-bg)',
+                background: '#EF4444', border: '2px solid #FFFFFF',
               }} />
             </button>
 
@@ -171,22 +247,22 @@ export default function OwnerLayout() {
               <button
                 onClick={() => setUserMenuOpen(!userMenuOpen)}
                 style={{
-                  display: 'flex', alignItems: 'center', gap: '0.5rem',
-                  padding: '0.375rem 0.75rem', borderRadius: 8,
-                  background: 'rgba(255,255,255,0.07)', border: '1px solid rgba(255,255,255,0.1)',
-                  cursor: 'pointer', color: '#fff', fontSize: '0.875rem', fontWeight: 500,
+                  display: 'flex', alignItems: 'center', gap: '0.45rem',
+                  padding: '0.35rem 0.65rem', borderRadius: 8,
+                  background: 'var(--bg-overlay)', border: '1px solid var(--border)',
+                  cursor: 'pointer', color: 'var(--text-primary)', fontSize: '0.85rem', fontWeight: 500,
                 }}
               >
                 <div style={{
-                  width: 28, height: 28, borderRadius: '50%',
-                  background: '#6366f1',
+                  width: 26, height: 26, borderRadius: '50%',
+                  background: 'var(--accent)', color: '#fff',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  fontSize: '0.7rem', fontWeight: 700,
+                  fontSize: '0.68rem', fontWeight: 700, flexShrink: 0,
                 }}>
                   {user?.firstName?.[0]}{user?.lastName?.[0]}
                 </div>
-                {user?.firstName}
-                <ChevronDown size={14} />
+                <span className="desktop-only" style={{ fontSize: '0.825rem' }}>{user?.firstName}</span>
+                <ChevronDown size={13} style={{ opacity: 0.6 }} />
               </button>
 
               <AnimatePresence>
@@ -198,19 +274,19 @@ export default function OwnerLayout() {
                     style={{
                       position: 'absolute', top: 'calc(100% + 8px)', right: 0,
                       width: 200, borderRadius: 10,
-                      background: 'var(--bg-overlay)', border: '1px solid var(--border-strong)',
+                      background: '#FFFFFF', border: '1px solid var(--border)',
                       boxShadow: 'var(--shadow-lg)', padding: '0.5rem',
-                      backdropFilter: 'blur(20px)', zIndex: 200,
+                      zIndex: 200,
                     }}
                   >
-                    <div style={{ padding: '0.5rem 0.75rem 0.75rem', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
-                      <div style={{ fontWeight: 600 }}>{user?.firstName} {user?.lastName}</div>
-                      <div style={{ fontSize: '0.75rem', opacity: 0.6 }}>{user?.email}</div>
+                    <div style={{ padding: '0.5rem 0.75rem 0.75rem', borderBottom: '1px solid var(--border)' }}>
+                      <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{user?.firstName} {user?.lastName}</div>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{user?.businessName || 'Business Owner'}</div>
                     </div>
                     <button className="nav-item" onClick={() => { navigate('/owner/settings'); setUserMenuOpen(false); }}>
                       <UserCircle size={15} /> Profile
                     </button>
-                    <button className="nav-item" style={{ color: 'rgba(252,165,165,0.8)' }} onClick={handleLogout}>
+                    <button className="nav-item" style={{ color: '#DC2626' }} onClick={handleLogout}>
                       <LogOut size={15} /> Logout
                     </button>
                   </motion.div>

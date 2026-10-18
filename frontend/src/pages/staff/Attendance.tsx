@@ -8,12 +8,12 @@ import { attendanceApi } from '@/lib/api';
 import { useAuthStore } from '@/stores/authStore';
 
 const MONTH_NAMES = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-type AttStatus = 'PRESENT' | 'LATE' | 'ABSENT' | 'LEAVE' | 'HALF_DAY';
+type AttStatus = 'PRESENT' | 'ABSENT' | 'LEAVE' | 'HALF_DAY';
 const STATUS_COLOR: Record<AttStatus, string> = {
-  PRESENT: '#4ADE80', LATE: '#FCD34D', ABSENT: '#FCA5A5', LEAVE: '#C084FC', HALF_DAY: '#60A5FA',
+  PRESENT: '#4ADE80', ABSENT: '#FCA5A5', LEAVE: '#C084FC', HALF_DAY: '#60A5FA',
 };
 const STATUS_ICON: Record<AttStatus, string> = {
-  PRESENT: '✅', LATE: '⏰', ABSENT: '❌', LEAVE: '🏖', HALF_DAY: '🌓',
+  PRESENT: '✅', ABSENT: '❌', LEAVE: '🏖', HALF_DAY: '🌓',
 };
 
 export default function StaffAttendance() {
@@ -59,14 +59,11 @@ export default function StaffAttendance() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div>
             <h1>📋 My Attendance</h1>
-            <p style={{ opacity: 0.5, fontSize: '0.875rem', marginTop: '0.25rem' }}>
-              Personal attendance history · Leave balance · Calendar view
-            </p>
           </div>
           {/* Month picker */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 8, padding: '0.375rem 0.5rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', background: 'var(--bg-overlay)', border: '1px solid var(--border)', borderRadius: 8, padding: '0.375rem 0.5rem' }}>
             <button className="btn btn-ghost btn-icon btn-sm" onClick={prevMonth} style={{ width: 28, height: 28 }}>←</button>
-            <span style={{ fontFamily: 'Outfit', fontWeight: 600, fontSize: '0.9rem', minWidth: 100, textAlign: 'center' }}>
+            <span style={{ fontFamily: 'Outfit', fontWeight: 600, fontSize: '0.9rem', minWidth: 100, textAlign: 'center', color: 'var(--text-primary)' }}>
               {MONTH_NAMES[month - 1]} {year}
             </span>
             <button className="btn btn-ghost btn-icon btn-sm" onClick={nextMonth} style={{ width: 28, height: 28 }}
@@ -77,8 +74,8 @@ export default function StaffAttendance() {
 
       <div className="page-body">
         {/* Monthly summary chips */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '0.75rem', marginBottom: '1.25rem' }}>
-          {(['PRESENT', 'LATE', 'ABSENT', 'LEAVE', 'HALF_DAY'] as AttStatus[]).map((s) => (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '0.75rem', marginBottom: '1.25rem' }}>
+          {(['PRESENT', 'ABSENT', 'LEAVE', 'HALF_DAY'] as AttStatus[]).map((s) => (
             <motion.div key={s} whileHover={{ scale: 1.02 }}
               onClick={() => setStatusFilter(statusFilter === s ? 'ALL' : s)}
               style={{
@@ -98,7 +95,7 @@ export default function StaffAttendance() {
           ))}
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.5fr', gap: '1.25rem', alignItems: 'start' }}>
+        <div className="responsive-split-grid">
 
           {/* Left: Annual heatmap */}
           <div className="glass" style={{ padding: '1.125rem', borderRadius: 12, background: 'rgba(0,105,92,0.06)', border: '1px solid rgba(0,137,123,0.15)' }}>

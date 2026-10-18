@@ -23,11 +23,6 @@ const MODULES = [
   { key: 'ledger',     label: 'Khata Ledger',     desc: 'View/create ledger entries' },
   { key: 'invoices',   label: 'Invoices',          desc: 'Create and view invoices' },
   { key: 'inventory',  label: 'Inventory',         desc: 'View and update stock' },
-  { key: 'fleet',      label: 'Fleet Tracker',     desc: 'View live vehicle map' },
-  { key: 'files',      label: 'File Manager',      desc: 'Upload and access files' },
-  { key: 'tasks',      label: 'Tasks',             desc: 'View and update assigned tasks' },
-  { key: 'messages',   label: 'Messaging',         desc: 'Chat with owner and staff' },
-  { key: 'payslips',   label: 'My Payslips',       desc: 'View own salary slips' },
   { key: 'customers',  label: 'Customers',         desc: 'View customer ledger' },
   { key: 'reports',    label: 'Reports',           desc: 'Download reports' },
   { key: 'attendance', label: 'Attendance History','desc': 'View own attendance' },
@@ -56,28 +51,28 @@ function StaffPermissionRow({ staff }: { staff: any }) {
   const save = () => saveMutation.mutate(effective);
 
   return (
-    <div style={{ border: '1px solid rgba(255,255,255,0.08)', borderRadius: 10, overflow: 'hidden' }}>
+    <div style={{ border: '1px solid var(--border)', borderRadius: 10, overflow: 'hidden', background: '#FFFFFF' }}>
       {/* Header row */}
       <button onClick={() => setExpanded(!expanded)}
-        style={{ width: '100%', padding: '0.875rem 1rem', display: 'flex', alignItems: 'center', gap: '0.75rem', background: expanded ? 'rgba(92,107,192,0.07)' : 'transparent', border: 'none', cursor: 'pointer', color: '#fff', transition: 'background 0.15s' }}>
-        <div style={{ width: 36, height: 36, borderRadius: '50%', background: 'linear-gradient(135deg,#5C6BC0,#1A237E)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '0.75rem', flexShrink: 0 }}>
+        style={{ width: '100%', padding: '0.875rem 1rem', display: 'flex', alignItems: 'center', gap: '0.75rem', background: expanded ? 'var(--bg-overlay)' : 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-primary)', transition: 'background 0.15s' }}>
+        <div style={{ width: 36, height: 36, borderRadius: '50%', background: 'var(--accent)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '0.75rem', flexShrink: 0 }}>
           {staff.firstName?.[0]}{staff.lastName?.[0]}
         </div>
         <div style={{ flex: 1, textAlign: 'left' }}>
-          <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{staff.firstName} {staff.lastName}</div>
-          <div style={{ fontSize: '0.72rem', opacity: 0.45 }}>{staff.designation || 'Staff'} · {staff.department?.name || 'No dept'}</div>
+          <div style={{ fontWeight: 600, fontSize: '0.9rem', color: 'var(--text-primary)' }}>{staff.firstName} {staff.lastName}</div>
+          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{staff.designation || 'Staff'} · {staff.department?.name || 'No dept'}</div>
         </div>
-        <div style={{ fontSize: '0.75rem', opacity: 0.4, marginRight: '0.5rem' }}>
+        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginRight: '0.5rem' }}>
           {Object.values(effective).filter(Boolean).length} / {MODULES.length} modules
         </div>
-        <ChevronRight size={16} style={{ opacity: 0.4, transform: expanded ? 'rotate(90deg)' : 'none', transition: 'transform 0.2s' }} />
+        <ChevronRight size={16} style={{ color: 'var(--text-muted)', transform: expanded ? 'rotate(90deg)' : 'none', transition: 'transform 0.2s' }} />
       </button>
 
       {/* Expanded permissions */}
       <AnimatePresence>
         {expanded && (
           <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
-            style={{ overflow: 'hidden', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+            style={{ overflow: 'hidden', borderTop: '1px solid var(--border)' }}>
             <div style={{ padding: '1rem', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: '0.5rem' }}>
               {MODULES.map(({ key, label, desc }) => {
                 const enabled = !!effective[key];
@@ -85,22 +80,22 @@ function StaffPermissionRow({ staff }: { staff: any }) {
                   <button key={key} onClick={() => toggle(key)}
                     style={{
                       display: 'flex', alignItems: 'flex-start', gap: '0.625rem', padding: '0.625rem 0.75rem', borderRadius: 8, cursor: 'pointer',
-                      border: `1px solid ${enabled ? 'rgba(92,107,192,0.4)' : 'rgba(255,255,255,0.07)'}`,
-                      background: enabled ? 'rgba(92,107,192,0.1)' : 'rgba(255,255,255,0.03)',
+                      border: `1px solid ${enabled ? 'rgba(62,120,29,0.4)' : 'var(--border)'}`,
+                      background: enabled ? 'rgba(62,120,29,0.08)' : 'var(--bg-overlay)',
                       transition: 'all 0.15s', textAlign: 'left',
                     }}>
-                    <div style={{ width: 18, height: 18, borderRadius: 4, border: `2px solid ${enabled ? '#5C6BC0' : 'rgba(255,255,255,0.2)'}`, background: enabled ? '#5C6BC0' : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: 1, transition: 'all 0.15s' }}>
+                    <div style={{ width: 18, height: 18, borderRadius: 4, border: `2px solid ${enabled ? '#3E781D' : 'var(--border-strong)'}`, background: enabled ? '#3E781D' : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: 1, transition: 'all 0.15s' }}>
                       {enabled && <Check size={11} color="#fff" strokeWidth={3} />}
                     </div>
                     <div>
-                      <div style={{ fontSize: '0.82rem', fontWeight: 600, color: enabled ? '#9FA8DA' : 'rgba(255,255,255,0.55)' }}>{label}</div>
-                      <div style={{ fontSize: '0.68rem', opacity: 0.4, marginTop: '0.1rem', lineHeight: 1.3 }}>{desc}</div>
+                      <div style={{ fontSize: '0.82rem', fontWeight: 600, color: enabled ? '#2C5814' : 'var(--text-secondary)' }}>{label}</div>
+                      <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: '0.1rem', lineHeight: 1.3 }}>{desc}</div>
                     </div>
                   </button>
                 );
               })}
             </div>
-            <div style={{ padding: '0.75rem 1rem', borderTop: '1px solid rgba(255,255,255,0.06)', display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+            <div style={{ padding: '0.75rem 1rem', borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
               <button className="btn btn-ghost btn-sm" onClick={() => { setLocal({}); setExpanded(false); }}>Cancel</button>
               <button className="btn btn-primary-owner btn-sm" onClick={save} disabled={saveMutation.isPending}>
                 {saveMutation.isPending ? <Loader2 size={13} className="animate-spin" /> : <><Save size={13} /> Save Permissions</>}
@@ -128,18 +123,16 @@ function BusinessProfile() {
         {[
           { name: 'name', label: 'Business Name', def: data?.name, full: true },
           { name: 'gstin', label: 'GSTIN', def: data?.gstin, mono: true },
-          { name: 'pan', label: 'PAN', def: data?.pan, mono: true },
           { name: 'phone', label: 'Phone', def: data?.phone },
-          { name: 'email', label: 'Email', def: data?.email, type: 'email', full: true },
           { name: 'address', label: 'Registered Address', def: data?.address, full: true },
           { name: 'city', label: 'City', def: data?.city },
           { name: 'state', label: 'State', def: data?.state },
           { name: 'pincode', label: 'Pincode', def: data?.pincode },
           { name: 'businessType', label: 'Business Type', def: data?.businessType },
-        ].map(({ name, label, def, full, mono, type }) => (
+        ].map(({ name, label, def, full, mono }) => (
           <div key={name} className="form-group" style={{ gridColumn: full ? 'span 2' : undefined, marginBottom: 0 }}>
             <label className="input-label">{label}</label>
-            <input {...register(name)} className="input" defaultValue={def || ''} type={type || 'text'}
+            <input {...register(name)} className="input" defaultValue={def || ''} type="text"
               style={mono ? { fontFamily: 'monospace', letterSpacing: '0.04em', textTransform: 'uppercase' } : {}} />
           </div>
         ))}
@@ -235,7 +228,7 @@ function SecuritySection() {
         <div style={{ fontWeight: 600, marginBottom: '0.625rem' }}>Active Session</div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.875rem' }}>
           {[
-            { label: 'Email', value: user?.email },
+            { label: 'User', value: `${user?.firstName} ${user?.lastName}` },
             { label: 'Role', value: user?.role },
             { label: '2FA Status', value: (user as any)?.isTwoFactorEnabled ? '✓ Enabled' : '✗ Disabled' },
           ].map(({ label, value }) => (
@@ -263,24 +256,21 @@ export default function SettingsPage() {
     <div>
       <div className="page-header">
         <h1>⚙️ Settings</h1>
-        <p style={{ opacity: 0.5, fontSize: '0.875rem', marginTop: '0.25rem' }}>
-          Business profile · Department management · Permission engine · Security
-        </p>
       </div>
 
       <div className="page-body">
-        <div style={{ display: 'grid', gridTemplateColumns: '220px 1fr', gap: '1.25rem', alignItems: 'start' }}>
+        <div className="responsive-settings-grid">
 
           {/* Sidebar nav */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+          <div className="settings-nav-container" style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
             {SECTIONS.map(({ key, label, icon: Icon }) => (
               <button key={key} onClick={() => setActive(key as Section)}
                 style={{
                   display: 'flex', alignItems: 'center', gap: '0.625rem', padding: '0.625rem 0.875rem', borderRadius: 8,
                   cursor: 'pointer', border: 'none', textAlign: 'left', width: '100%', transition: 'all 0.15s',
-                  background: active === key ? 'rgba(92,107,192,0.15)' : 'rgba(255,255,255,0.03)',
-                  color: active === key ? '#9FA8DA' : 'rgba(255,255,255,0.55)',
-                  borderLeft: `3px solid ${active === key ? '#5C6BC0' : 'transparent'}`,
+                  background: active === key ? 'rgba(62,120,29,0.1)' : 'transparent',
+                  color: active === key ? 'var(--accent)' : 'var(--text-secondary)',
+                  borderLeft: `3px solid ${active === key ? 'var(--accent)' : 'transparent'}`,
                 }}>
                 <Icon size={15} />
                 <span style={{ fontWeight: active === key ? 600 : 400, fontSize: '0.875rem' }}>{label}</span>
@@ -291,8 +281,8 @@ export default function SettingsPage() {
           {/* Content */}
           <AnimatePresence mode="wait">
             <motion.div key={active} initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }}
-              className="glass-owner" style={{ padding: '1.5rem', minHeight: 400 }}>
-              <h2 style={{ fontSize: '1rem', fontWeight: 700, marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              className="glass-owner" style={{ padding: '1.5rem', minHeight: 400, background: '#FFFFFF', border: '1px solid var(--border)' }}>
+              <h2 style={{ fontSize: '1rem', fontWeight: 700, marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-primary)' }}>
                 {(() => { const s = SECTIONS.find((s) => s.key === active); return s ? <><s.icon size={16} />{s.label}</> : null; })()}
               </h2>
 
@@ -302,13 +292,13 @@ export default function SettingsPage() {
 
               {active === 'permissions' && (
                 <div>
-                  <p style={{ opacity: 0.5, fontSize: '0.85rem', marginBottom: '1.25rem', lineHeight: 1.5 }}>
+                  <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginBottom: '1.25rem', lineHeight: 1.5 }}>
                     Grant granular module access per staff member. Staff can only see modules you enable here — all other modules are hidden from their portal.
                   </p>
                   {staffLoading
                     ? Array.from({ length: 4 }).map((_, i) => <div key={i} className="skeleton" style={{ height: 60, borderRadius: 10, marginBottom: '0.5rem' }} />)
                     : !staffData?.data?.length
-                      ? <div style={{ textAlign: 'center', padding: '3rem', opacity: 0.3 }}>No active staff members yet.</div>
+                      ? <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-muted)' }}>No active staff members yet.</div>
                       : <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                           {staffData.data.map((s: any) => <StaffPermissionRow key={s.id} staff={s} />)}
                         </div>
@@ -320,7 +310,7 @@ export default function SettingsPage() {
 
               {active === 'notifications' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                  <p style={{ opacity: 0.5, fontSize: '0.85rem', marginBottom: '0.5rem' }}>Configure when to receive notifications and through which channels.</p>
+                  <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginBottom: '0.5rem' }}>Configure when to receive notifications and through which channels.</p>
                   {[
                     { label: 'Staff marks attendance',   sms: true,  push: true,  email: false },
                     { label: 'Late attendance alert',    sms: true,  push: true,  email: false },
@@ -331,11 +321,11 @@ export default function SettingsPage() {
                     { label: 'Payroll processed',        sms: false, push: true,  email: true  },
                     { label: 'Payment reminder sent',    sms: true,  push: false, email: true  },
                   ].map(({ label, sms, push, email }) => (
-                    <div key={label} style={{ display: 'flex', alignItems: 'center', gap: '1rem', padding: '0.625rem 0.875rem', borderRadius: 8, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.07)' }}>
-                      <div style={{ flex: 1, fontSize: '0.875rem' }}>{label}</div>
+                    <div key={label} style={{ display: 'flex', alignItems: 'center', gap: '1rem', padding: '0.625rem 0.875rem', borderRadius: 8, background: 'var(--bg-overlay)', border: '1px solid var(--border)' }}>
+                      <div style={{ flex: 1, fontSize: '0.875rem', color: 'var(--text-primary)' }}>{label}</div>
                       {[{ l: 'SMS', v: sms }, { l: 'Push', v: push }, { l: 'Email', v: email }].map(({ l, v }) => (
-                        <label key={l} style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', cursor: 'pointer', fontSize: '0.78rem', opacity: 0.6 }}>
-                          <input type="checkbox" defaultChecked={v} style={{ accentColor: '#5C6BC0', width: 14, height: 14, cursor: 'pointer' }} />{l}
+                        <label key={l} style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', cursor: 'pointer', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                          <input type="checkbox" defaultChecked={v} style={{ accentColor: 'var(--accent)', width: 14, height: 14, cursor: 'pointer' }} />{l}
                         </label>
                       ))}
                     </div>

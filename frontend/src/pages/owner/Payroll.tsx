@@ -93,15 +93,12 @@ export default function PayrollPage() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div>
             <h1>💳 Payroll</h1>
-            <p style={{ opacity: 0.5, fontSize: '0.875rem', marginTop: '0.25rem' }}>
-              Auto-calculated from attendance · Bulk process · PDF payslips
-            </p>
           </div>
           <div style={{ display: 'flex', gap: '0.625rem', alignItems: 'center' }}>
             {/* Month navigator */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 8, padding: '0.375rem 0.5rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', background: 'var(--bg-overlay)', border: '1px solid var(--border)', borderRadius: 8, padding: '0.375rem 0.5rem' }}>
               <button className="btn btn-ghost btn-icon btn-sm" onClick={prevMonth} style={{ width: 28, height: 28 }}><ChevronLeft size={14} /></button>
-              <span style={{ fontFamily: 'Outfit', fontWeight: 600, fontSize: '0.9rem', minWidth: 90, textAlign: 'center' }}>
+              <span style={{ fontFamily: 'Outfit', fontWeight: 600, fontSize: '0.9rem', minWidth: 90, textAlign: 'center', color: 'var(--text-primary)' }}>
                 {MONTH_NAMES[month - 1]} {year}
               </span>
               <button className="btn btn-ghost btn-icon btn-sm" onClick={nextMonth} style={{ width: 28, height: 28 }} disabled={month === now.getMonth() + 1 && year === now.getFullYear()}>
@@ -117,15 +114,15 @@ export default function PayrollPage() {
 
       <div className="page-body">
         {/* Summary cards */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.875rem', marginBottom: '1.25rem' }}>
+        <div className="responsive-stat-4" style={{ marginBottom: '1.25rem' }}>
           {[
-            { label: 'Staff Processed', value: `${processed} / ${staffCount}`, icon: Users, color: '#9FA8DA' },
-            { label: 'Total Gross', value: `₹${totalGross.toLocaleString('en-IN')}`, icon: CreditCard, color: '#60A5FA' },
-            { label: 'Total Deductions', value: `₹${totalDeduct.toLocaleString('en-IN')}`, icon: CreditCard, color: '#FCA5A5' },
-            { label: 'Total Net Payable', value: `₹${totalNet.toLocaleString('en-IN')}`, icon: CreditCard, color: '#4ADE80' },
+            { label: 'Staff Processed', value: `${processed} / ${staffCount}`, icon: Users, color: '#3E781D' },
+            { label: 'Total Gross', value: `₹${totalGross.toLocaleString('en-IN')}`, icon: CreditCard, color: '#16A34A' },
+            { label: 'Total Deductions', value: `₹${totalDeduct.toLocaleString('en-IN')}`, icon: CreditCard, color: '#DC2626' },
+            { label: 'Total Net Payable', value: `₹${totalNet.toLocaleString('en-IN')}`, icon: CreditCard, color: '#16A34A' },
           ].map(({ label, value, icon: Icon, color }) => (
             <motion.div key={label} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
-              className="glass-owner" style={{ padding: '1rem 1.25rem', borderColor: `${color}25` }}>
+              className="glass-owner" style={{ padding: '1rem 1.25rem', background: '#FFFFFF', borderColor: 'var(--border)' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <div>
                   <div style={{ fontSize: '0.7rem', opacity: 0.5, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.25rem' }}>{label}</div>
