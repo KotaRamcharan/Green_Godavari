@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { useAuthStore } from '@/stores/authStore';
+import { useAuthStore } from '@/stores';
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || '/api/v1',
@@ -69,7 +69,6 @@ export const authApi = {
 
 export const dashboardApi = {
   overview: () => api.get('/dashboard/overview'),
-  attendanceTrend: () => api.get('/dashboard/attendance-trend'),
   revenueTrend: () => api.get('/dashboard/revenue-trend'),
 };
 
@@ -77,17 +76,30 @@ export const attendanceApi = {
   list: (params?: object) => api.get('/attendance', { params }),
   heatmap: (staffId: string) => api.get(`/attendance/heatmap/${staffId}`),
   mark: (data: object) => api.post('/attendance/mark', data),
-  faceVerify: (data: { staffId: string; imageBase64: string }) => api.post('/attendance/face-verify', data),
   summary: (staffId: string, month: number, year: number) =>
     api.get(`/attendance/summary/${staffId}`, { params: { month, year } }),
+  updateStatus: (id: string, data: { status: string; notes?: string; checkIn?: string; checkOut?: string }) =>
+    api.patch(`/attendance/${id}`, data),
+  override: (data: { staffId: string; date?: string; status: string; notes?: string; checkIn?: string; checkOut?: string }) =>
+    api.post('/attendance/override', data),
+  bulkMark: (data: { date?: string; records: Array<{ staffId: string; status: string; notes?: string; checkIn?: string; checkOut?: string }> }) =>
+    api.post('/attendance/bulk-mark', data),
+  delete: (id: string) => api.delete(`/attendance/${id}`),
 };
 
 export const ledgerApi = {
   list: (params?: object) => api.get('/ledger', { params }),
   create: (data: object) => api.post('/ledger', data),
+  getCustomers: () => api.get('/ledger/customers'),
+  createCustomer: (data: { name: string; phone?: string; address?: string; creditLimit?: number; category?: string }) =>
+    api.post('/ledger/customers', data),
   balance: (entityId: string) => api.get(`/ledger/balance/${entityId}`),
   statement: (entityId: string, params?: object) => api.get(`/ledger/statement/${entityId}`, { params }),
   sendReminder: (entityId: string) => api.post(`/ledger/send-reminder/${entityId}`),
+  deleteCustomer: (customerName: string) =>
+    api.delete(`/ledger/customer/${encodeURIComponent(customerName)}`),
+  updateCustomer: (customerName: string, data: object) =>
+    api.patch(`/ledger/customer/${encodeURIComponent(customerName)}`, data),
 };
 
 export const invoicesApi = {
@@ -116,6 +128,7 @@ export const usersApi = {
   update: (id: string, data: object) => api.patch(`/users/${id}`, data),
   resetPassword: (id: string) => api.post(`/users/${id}/reset-password`),
   deactivate: (id: string) => api.post(`/users/${id}/deactivate`),
+  delete: (id: string) => api.delete(`/users/${id}`),
 };
 
 export const payrollApi = {
@@ -154,24 +167,3 @@ export const permissionsApi = {
   bulkSet: (data: object) => api.put('/permissions/bulk', data),
 };
 
-// ─── Reports ────────────────────────────────────────────────
-export const reportsApi = {
-  list: (params?: object) => api.get('/reports', { params }),
-  generate: (type: string, params: object) => api.post('/reports/generate', { type, ...params }),
-  download: (id: string) => api.get(`/reports/${id}/download`),
-  schedule: (data: object) => api.post('/reports/schedule', data),
-};
-
-// ─── Suppliers ───────────────────────────────────────────────
-export const suppliersApi = {
-  list: (params?: object) => api.get('/suppliers', { params }),
-  create: (data: object) => api.post('/suppliers', data),
-  get: (id: string) => api.get(`/suppliers/${id}`),
-  update: (id: string, data: object) => api.patch(`/suppliers/${id}`, data),
-};
-
-// ─── Announcements ───────────────────────────────────────────
-export const announcementsApi = {
-  list: (params?: object) => api.get('/announcements', { params }),
-  create: (data: object) => api.post('/announcements', data),
-};

@@ -1,12 +1,6 @@
-# Buzcore — Unified Business Management Platform
+# Green Godavari — Business Management System
 
-> **KhataBook + FleetTrack + HR + Biometric Attendance + File Management** in one monorepo.
-
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Node.js](https://img.shields.io/badge/Node.js-20.x-green.svg)](https://nodejs.org/)
-[![React](https://img.shields.io/badge/React-18-blue.svg)](https://react.dev/)
-[![Prisma](https://img.shields.io/badge/Prisma-5.x-2D3748.svg)](https://www.prisma.io/)
-[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED.svg)](https://docs.docker.com/compose/)
+Comprehensive business operations system for Green Godavari, featuring customer ledger accounting, inventory control, and owner-managed attendance and payroll.
 
 ---
 
@@ -33,53 +27,28 @@ buzcore/
 ### 👥 Dual-Portal System
 | Feature | Owner Portal | Staff Portal |
 |---|---|---|
-| Color Theme | Deep Blue `#1A237E` | Teal `#00695C` |
+| Color Theme | Leaf Green `#3E781D` | Forest Green `#2E7D32` |
 | Full data access | ✅ | ❌ |
 | Manage staff accounts | ✅ | ❌ |
-| Mark biometric/face attendance | ✅ | ❌ |
+| Manual attendance marking | ✅ (Owner Only) | ❌ (View Only) |
 | View own profile/payslips | ✅ | ✅ |
 | Module access | Controlled | Owner-granted |
 
 ### 📍 Attendance System
-- **Facial Recognition**: face-api.js webcam + DeepFace server-side (liveness check)
-- **Biometric**: ZKTeco/Suprema/Mantra SDK via TCP-IP (webhook endpoint at `/api/v1/attendance/biometric-sync`)
-- **WebAuthn / Manual**: fallbacks
+- **Owner Manual Desk**: Dedicated attendance desk with date picker, hours & custom notes (marked exclusively by the Owner)
+- **1-Click Staff Roster**: Instant 1-click status toggling (Present, Half-Day, Leave, Absent) and bulk mark all-present
+- **Monthly Working Days Portal**: Configurable standard & custom working days per month
 - **GitHub-style heatmap**: 365-day attendance calendar
 - **Auto salary deductions**: absent/late/half-day calculated per payroll run
-- Stores: `staffId`, `timestamp`, `method`, `confidence`, `deviceId`, `livenessPassed`
+- Stores: `staffId`, `timestamp`, `method`, `confidence`, `deviceId`
 
-### 📒 KhataBook Module
-- Digital ledger with auto-running balance (credit/debit per customer/supplier)
-- GST-compliant PDF invoice generation (queued via Bull)
-- Inventory management with low-stock alerts
-- UPI payment link generation (Razorpay/UPI deep link)
-- SMS + WhatsApp payment reminders (Twilio, queued)
+### 📒 Customer Accounts & Ledger
+- Digital ledger with running balance (credit/debit per customer/hotel/shop)
+- PDF invoice generation and payment tracking
+- Inventory management with cost-price & low-stock alerts
+- WhatsApp & SMS payment reminders
 - Multi-business / multi-branch ledger isolation
-- Bank reconciliation with statement API
-- POS billing support
-- **Offline-first** via IndexedDB (Workbox service worker)
-- 5 Indian languages (via i18n JSON)
-
-### 🚗 FleetTrack Module
-- **Live GPS**: Socket.io updates every 10s + REST fallback
-- Speed color-coding (green < 40, yellow < 80, red > 80 km/h)
-- Geofence zones with entry/exit alerts
-- Trip history with playback coordinates
-- **Driver scorecard**: braking/acceleration/speeding events → score deductions
-- Fuel logs (OBD or manual entry)
-- Vehicle maintenance scheduler with due-date alerts
-- AI dashcam alert feed (COLLISION, DROWSINESS, DISTRACTION)
-- Fleet PDF/Excel reports
-
-### 📁 File Management
-- **S3 storage** with pre-signed download URLs (default 1hr expiry)
-- Max 50MB per file (PDF, DOCX, XLSX, images, video, ZIP)
-- **ClamAV** virus scanning on every upload (Bull queue)
-- Visibility control: `ONLY_ME | ALL_STAFF | SELECTED_STAFF | DEPARTMENT`
-- Google Drive-style folder structure
-- **Version history**: re-upload = new version, old versions preserved
-- Soft delete with **30-day restore** window
-- **Download audit log**: every download logged with userId, IP, timestamp
+- Offline-first via IndexedDB
 
 ### 💬 Real-Time
 - Socket.io: 1-to-1 messaging, broadcast announcements, typing indicators
@@ -93,7 +62,7 @@ buzcore/
 - **JWT + 2FA (TOTP)** authentication with refresh token rotation
 - Rate limiting: 100 req/min per IP
 - **Sentry.io** error monitoring (frontend + backend)
-- Docker Compose: postgres, redis, clamav, deepface, api, web
+- Docker Compose: postgres, redis, clamav, api, web
 - **Swagger/OpenAPI** docs at `/api/docs`
 - Health check at `/health`
 - Role-based access control enforced at API middleware layer
@@ -120,7 +89,7 @@ npm install
 ### 2. Start with Docker (Recommended)
 
 ```bash
-# Starts postgres, redis, clamav, deepface, api, web
+# Starts postgres, redis, clamav, api, web
 docker-compose up -d
 
 # Run migrations
@@ -159,9 +128,6 @@ See [`.env.example`](./.env.example) for all required variables. Key ones:
 | `REDIS_URL` | Redis connection string |
 | `JWT_SECRET` | Min 32-char JWT secret |
 | `AWS_S3_BUCKET` | S3 bucket for file storage |
-| `GOOGLE_MAPS_API_KEY` | For live fleet map |
-| `DEEPFACE_API_URL` | DeepFace server URL |
-| `TWILIO_ACCOUNT_SID` | For SMS/WhatsApp reminders |
 | `SENTRY_DSN` | Error monitoring |
 | `FIREBASE_PROJECT_ID` | For FCM push notifications |
 
@@ -179,10 +145,10 @@ npm run db:generate
 npm run db:migrate
 
 # Deploy migrations (production)
-npx prisma migrate deploy --prefix packages/prisma
+npx prisma migrate deploy
 
 # Open Prisma Studio
-npm run db:studio -- --workspace=packages/prisma
+npm run db:studio
 ```
 
 ### Schema Overview
@@ -190,23 +156,15 @@ npm run db:studio -- --workspace=packages/prisma
 | Model | Description |
 |---|---|
 | `Business` | Multi-branch business entity |
-| `User` | Owner + Staff with role/permissions |
-| `Attendance` | method, confidence, deviceId, liveness |
-| `PayrollRecord` | Auto-calculated from attendance |
-| `LedgerEntry` | Credit/debit with running balance |
-| `Invoice` + `InvoiceLineItem` | GST-compliant invoicing |
+| `User` | Owner + Staff with role/permissions & assigned vehicle |
+| `Attendance` | Owner manual entry, status, times, notes |
+| `PayrollRecord` | Auto-calculated from attendance & daily wage |
+| `LedgerEntry` | Customer accounts credit/debit with running balance |
+| `Invoice` + `InvoiceLineItem` | Invoicing and payments |
 | `Customer` / `Supplier` | Entity ledger |
 | `InventoryItem` + `StockMovement` | Inventory tracking |
-| `Vehicle` + `LocationHistory` | GPS fleet |
-| `Trip` | Trip logging with playback waypoints |
-| `Geofence` + `GeofenceEvent` | Zone alerts |
-| `DriverScorecard` | Behavior scoring |
-| `DashcamAlert` | AI dashcam events |
-| `File` + `FileVersion` | S3-backed versioned files |
 | `Message` / `Announcement` | Real-time messaging |
 | `Notification` | FCM + in-app |
-| `Task` + `TaskAssignment` | Task management |
-| `PayrollRecord` | Payslip generation |
 
 ---
 
@@ -224,35 +182,23 @@ POST   /api/v1/auth/2fa/setup             Initialize 2FA
 POST   /api/v1/auth/2fa/verify            Enable 2FA
 
 GET    /api/v1/attendance                 List attendance
+POST   /api/v1/attendance/override        Owner manual attendance override
+POST   /api/v1/attendance/bulk-mark       Bulk mark all active staff as present
 POST   /api/v1/attendance/mark            Mark attendance (Owner only)
-POST   /api/v1/attendance/face-verify     DeepFace facial verification
-POST   /api/v1/attendance/biometric-sync  ZKTeco webhook receiver
 GET    /api/v1/attendance/heatmap/:id     GitHub-style calendar data
+DELETE /api/v1/attendance/:id             Delete attendance record (Owner only)
 
 GET    /api/v1/ledger                     List entries with running balance
 POST   /api/v1/ledger                     Create credit/debit entry
-GET    /api/v1/ledger/statement/:id       Bank reconciliation statement
+GET    /api/v1/ledger/statement/:id       Statement API
 POST   /api/v1/ledger/send-reminder/:id   SMS + WhatsApp reminder
 
-POST   /api/v1/invoices                   Create GST invoice
+POST   /api/v1/invoices                   Create invoice
 GET    /api/v1/invoices/:id/upi-link      Generate UPI payment link
 POST   /api/v1/invoices/:id/payment       Record payment
 
-GET    /api/v1/vehicles                   List vehicles with live location
-PUT    /api/v1/vehicles/:id/location      Update GPS location
-GET    /api/v1/vehicles/:id/location-history  Trip playback data
-POST   /api/v1/vehicles/:id/driver-event  Record behavior event
-POST   /api/v1/vehicles/:id/dashcam-alert AI dashcam alert
-
-POST   /api/v1/files/upload               Upload to S3 (50MB max)
-GET    /api/v1/files/:id/download-url     Pre-signed download URL
-DELETE /api/v1/files/:id                  Soft delete
-POST   /api/v1/files/:id/restore          Restore (within 30 days)
-
 GET    /api/v1/dashboard/overview         Business overview stats
-GET    /api/v1/dashboard/attendance-trend 30-day attendance chart
 GET    /api/v1/dashboard/revenue-trend    6-month revenue vs expenses
-GET    /api/v1/dashboard/fleet-summary    Fleet utilization
 
 POST   /api/v1/payroll/calculate/:id      Calculate salary from attendance
 POST   /api/v1/payroll/bulk-calculate     Process all staff payroll
@@ -269,73 +215,8 @@ Built with **Bull + Redis**:
 |---|---|---|
 | `payslip-generation` | POST /payroll/:id/generate-payslip | PDF → email |
 | `invoice-pdf` | POST /invoices | PDF generation |
-| `sms-reminder` | Ledger debit / Send reminder | Twilio SMS |
-| `whatsapp-reminder` | Ledger debit / Invoice SENT | Twilio WhatsApp |
-| `virus-scan` | File upload | ClamAV scan → update DB |
-| `push-notification` | Attendance, files, tasks | FCM to device |
+| `push-notification` | Notifications | In-app screen alert |
 | `report-email` | Report schedule | PDF/Excel → email |
-
----
-
-## 🔐 Biometric Integration
-
-### ZKTeco / Suprema (TCP-IP Push)
-
-Configure your ZKTeco device to push attendance events to:
-```
-POST http://your-server:4000/api/v1/attendance/biometric-sync
-Content-Type: application/json
-
-{
-  "empCode": "EMP001",     // matches User.biometricId
-  "attTime": "2024-01-15T09:02:00",
-  "verifyType": 1,
-  "deviceSN": "ZKTECO-001"
-}
-```
-
-### Facial Recognition (DeepFace)
-
-1. Start the DeepFace container: `docker-compose up deepface`
-2. Register staff face: set `User.faceEmbedding` via admin
-3. Use the webcam capture on **Owner Portal → Attendance**
-4. Frame is sent to `POST /api/v1/attendance/face-verify` → DeepFace → confidence score
-
----
-
-## 🚗 Fleet GPS Integration
-
-### Real-time Socket Events
-
-```javascript
-// From GPS device / mobile app
-socket.emit('vehicle:location', {
-  vehicleId: 'clx...',
-  lat: 17.3850,
-  lng: 78.4867,
-  speed: 45,          // km/h
-  heading: 180        // degrees
-});
-
-// Listen for updates on frontend
-socket.on('vehicle:updated', (data) => {
-  // Update map marker position
-});
-```
-
-### Google Maps Integration
-
-In `apps/web/src/pages/owner/Fleet.tsx`, the `LiveMap` component has a `mapRef` ready:
-```typescript
-// Replace the demo visualization with:
-const map = new window.google.maps.Map(mapRef.current, {
-  center: { lat: 20.5937, lng: 78.9629 },
-  zoom: 12,
-  styles: darkMapStyle,  // custom dark theme
-});
-```
-
-Add `VITE_GOOGLE_MAPS_API_KEY` to `.env` and load the Maps JS API in `index.html`.
 
 ---
 

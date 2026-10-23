@@ -1,24 +1,25 @@
-import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
+import { Outlet, NavLink, Link, useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useAuthStore } from '@/stores/authStore';
+import { useAuthStore } from '@/stores';
 import {
-  LayoutDashboard, ClipboardCheck, BookOpen,
-  LogOut, Zap, Menu, ChevronDown, Hotel, ShoppingBag,
+  ClipboardCheck, BookOpen,
+  LogOut, Menu, ChevronDown, Hotel, ShoppingBag,
 } from 'lucide-react';
 import { useState } from 'react';
+import { MobileBottomNav, NotificationBellButton, ScreenPopups } from '@/components/ui';
 
 const NAV_ITEMS = [
-  { to: '/staff/dashboard',  icon: LayoutDashboard, label: 'Dashboard' },
-  { to: '/staff/attendance', icon: ClipboardCheck,  label: 'My Attendance' },
   {
     to: '/staff/customers',
     icon: BookOpen,
-    label: 'Khata Ledger',
+    label: 'Customer Accounts',
     children: [
+      { to: '/staff/customers',                icon: BookOpen,    label: 'All Accounts' },
       { to: '/staff/customers?category=HOTELS', icon: Hotel,       label: 'Hotels' },
       { to: '/staff/customers?category=SHOP',   icon: ShoppingBag, label: 'Shops' },
     ],
   },
+  { to: '/staff/attendance', icon: ClipboardCheck, label: 'Attendance' },
 ];
 
 export default function StaffLayout() {
@@ -31,7 +32,7 @@ export default function StaffLayout() {
   const Sidebar = ({ isMobile }: { isMobile?: boolean }) => (
     <aside className={`sidebar ${isMobile ? 'mobile-sidebar' : ''}`} style={{ borderRight: '1px solid var(--border)' }}>
         {/* Brand Logo */}
-        <div className="sidebar-logo" style={{ padding: '0.75rem 1rem 0.75rem', display: 'flex', alignItems: 'center' }}>
+        <div className="sidebar-logo" style={{ padding: '0.75rem 1rem 1rem', display: 'flex', alignItems: 'center' }}>
           <img
             src="/green_godavari_transparent.png"
             alt="Green Godavari"
@@ -39,23 +40,15 @@ export default function StaffLayout() {
           />
         </div>
 
-        {/* Staff badge */}
-        <div style={{ padding: '0 0.875rem 0.75rem' }}>
-          <span className="badge badge-green" style={{ fontSize: '0.65rem' }}>
-            <span className="presence-dot online" />
-            Staff Portal
-          </span>
-        </div>
-
         {/* User info */}
         <div style={{
-          margin: '0 0.5rem 1rem', padding: '0.75rem',
+          margin: '0 0.5rem 1.25rem', padding: '0.625rem 0.75rem',
           borderRadius: 10, background: 'var(--bg-overlay)',
           border: '1px solid var(--border)',
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
             <div style={{
-              width: 36, height: 36, borderRadius: '50%',
+              width: 34, height: 34, borderRadius: '50%',
               background: 'var(--accent)', color: '#fff',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               fontWeight: 700, fontSize: '0.8rem', flexShrink: 0,
@@ -63,18 +56,14 @@ export default function StaffLayout() {
               {user?.firstName?.[0]}{user?.lastName?.[0]}
             </div>
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontWeight: 600, fontSize: '0.875rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: 'var(--text-primary)' }}>
+              <div style={{ fontWeight: 600, fontSize: '0.85rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: 'var(--text-primary)' }}>
                 {user?.firstName} {user?.lastName}
-              </div>
-              <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                Staff Member
               </div>
             </div>
           </div>
         </div>
 
         {/* Nav items */}
-        <div className="nav-section-title">Navigation</div>
         {NAV_ITEMS.map((item: any) => {
           const Icon = item.icon;
           if (item.children) {
@@ -82,19 +71,24 @@ export default function StaffLayout() {
             return (
               <div key={item.label} style={{ marginBottom: 2 }}>
                 <div
-                  onClick={() => setLedgerOpen(!ledgerOpen)}
-                  className={`nav-item ${isParentActive ? 'active' : ''}`}
+                  onClick={() => {
+                    setLedgerOpen(!ledgerOpen);
+                    navigate(item.to);
+                  }}
+                  className="nav-item"
                   style={{
                     cursor: 'pointer',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     userSelect: 'none',
-                    ...(isParentActive ? { background: 'rgba(62,120,29,0.09)', color: '#2C5814' } : {}),
+                    background: 'transparent',
+                    color: isParentActive ? 'var(--text-primary)' : 'var(--text-secondary)',
+                    fontWeight: 600,
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
-                    <Icon size={16} strokeWidth={2} />
+                    <Icon size={16} strokeWidth={isParentActive ? 2.2 : 1.8} style={{ color: isParentActive ? '#2E7D32' : 'inherit' }} />
                     <span>{item.label}</span>
                   </div>
                   <ChevronDown
@@ -128,26 +122,36 @@ export default function StaffLayout() {
                         const SubIcon = sub.icon;
                         const isSubActive =
                           location.pathname === '/staff/customers' &&
-                          (location.search === sub.to.slice(sub.to.indexOf('?')) ||
-                           (!location.search && sub.to.includes('HOTELS')));
+                          (sub.to === '/staff/customers'
+                            ? !location.search
+                            : location.search === sub.to.slice(sub.to.indexOf('?')));
 
                         return (
-                          <NavLink
+                          <Link
                             key={sub.to}
                             to={sub.to}
                             onClick={() => setSidebarOpen(false)}
-                            className={`nav-item ${isSubActive ? 'active' : ''}`}
-                            style={{
-                              padding: '0.45rem 0.65rem',
-                              fontSize: '0.825rem',
-                              borderLeft: isSubActive ? '2px solid var(--accent)' : '2px solid transparent',
-                              borderRadius: '6px',
-                              ...(isSubActive ? { background: 'rgba(62,120,29,0.08)', color: '#2C5814' } : {}),
-                            }}
+                            className={`sub-nav-item ${isSubActive ? 'active-subitem' : ''}`}
                           >
-                            <SubIcon size={14} strokeWidth={2} style={{ opacity: isSubActive ? 1 : 0.75 }} />
-                            <span>{sub.label}</span>
-                          </NavLink>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+                              <SubIcon
+                                size={15}
+                                strokeWidth={isSubActive ? 2.2 : 1.7}
+                              />
+                              <span>{sub.label}</span>
+                            </div>
+                            {isSubActive && (
+                              <div
+                                style={{
+                                  width: 6,
+                                  height: 6,
+                                  borderRadius: '50%',
+                                  background: '#2E7D32',
+                                  boxShadow: '0 0 0 2px rgba(46,125,50,0.25)',
+                                }}
+                              />
+                            )}
+                          </Link>
                         );
                       })}
                     </motion.div>
@@ -184,8 +188,44 @@ export default function StaffLayout() {
       </aside>
   );
 
+  const mobileNavItems = [
+    {
+      id: 'customers',
+      label: 'Accounts',
+      icon: BookOpen,
+      to: '/staff/customers',
+    },
+    {
+      id: 'hotels',
+      label: 'Hotels',
+      icon: Hotel,
+      to: '/staff/customers?category=HOTELS',
+    },
+    {
+      id: 'shops',
+      label: 'Shops',
+      icon: ShoppingBag,
+      to: '/staff/customers?category=SHOP',
+    },
+    {
+      id: 'attendance',
+      label: 'Attendance',
+      icon: ClipboardCheck,
+      to: '/staff/attendance',
+    },
+    {
+      id: 'menu',
+      label: 'Menu',
+      icon: Menu,
+      onClick: () => setSidebarOpen(true),
+    },
+  ];
+
   return (
     <div className="page-layout">
+      {/* Floating On-Screen Popups */}
+      <ScreenPopups />
+
       <Sidebar />
 
       {/* Mobile sidebar overlay */}
@@ -224,6 +264,8 @@ export default function StaffLayout() {
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
+            {/* On-Screen Notifications Bell */}
+            <NotificationBellButton />
             <div style={{
               display: 'flex', alignItems: 'center', gap: '0.45rem',
               padding: '0.35rem 0.65rem', borderRadius: 8,
@@ -264,6 +306,9 @@ export default function StaffLayout() {
           </motion.div>
         </AnimatePresence>
       </div>
+
+      {/* Mobile Bottom Navigation with Hover */}
+      <MobileBottomNav items={mobileNavItems} portal="staff" />
     </div>
   );
 }

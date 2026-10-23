@@ -3,220 +3,74 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Users, Plus, Search, Phone, X, Loader2,
-  CheckCircle, XCircle, Calendar, IndianRupee,
-  ScanFace, Clock, TrendingUp, TrendingDown,
-  ChevronRight, Briefcase, Edit2, UserCheck,
+  Calendar, IndianRupee,
+  ChevronRight, Briefcase, Truck, Wallet,
 } from 'lucide-react';
-import { usersApi, attendanceApi, payrollApi } from '@/lib/api';
+import { usersApi, STANDARD_DEPARTMENTS } from '@/lib';
 import { useForm } from 'react-hook-form';
-
-// ── Status colours ─────────────────────────────────────────────
-const S_COLOR: Record<string, string> = {
-  PRESENT: '#4ADE80', ABSENT: '#FCA5A5', LEAVE: '#C084FC', HALF_DAY: '#60A5FA',
-};
-
-// ── Staff Detail Drawer ────────────────────────────────────────
-function StaffDrawer({ staff, onClose }: { staff: any; onClose: () => void }) {
-  const now = new Date();
-
-  const { data: attData } = useQuery({
-    queryKey: ['attendance', 'staff', staff.id],
-    queryFn: () => attendanceApi.list({ staffId: staff.id, limit: 30 }).then((r) => r.data),
-  });
-
-  const { data: summary } = useQuery({
-    queryKey: ['attendance', 'summary-drawer', staff.id],
-    queryFn: () =>
-      attendanceApi.summary(staff.id, now.getMonth() + 1, now.getFullYear()).then((r) => r.data),
-  });
-
-  const { data: payrollData } = useQuery({
-    queryKey: ['payroll', 'staff', staff.id],
-    queryFn: () => payrollApi.list({ staffId: staff.id, limit: 6 }).then((r) => r.data),
-  });
-
-  const records   = attData?.data  || [];
-  const payrolls  = payrollData?.data || [];
-  const initials  = `${staff.firstName?.[0] ?? ''}${staff.lastName?.[0] ?? ''}`;
-  const fullName  = `${staff.firstName} ${staff.lastName}`;
-
-  return (
-    <>
-      {/* Backdrop */}
-      <motion.div
-        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-        onClick={onClose}
-        style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 300, backdropFilter: 'blur(4px)' }}
-      />
-
-      {/* Drawer */}
-      <motion.div
-        initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }}
-        transition={{ type: 'spring', damping: 28, stiffness: 280 }}
-        style={{
-          position: 'fixed', top: 0, right: 0, bottom: 0,
-          width: 480, zIndex: 301, overflowY: 'auto',
-          background: 'var(--bg-raised)', borderLeft: '1px solid var(--border-strong)',
-          boxShadow: '-16px 0 48px rgba(0,0,0,0.35)',
-        }}
-      >
-        {/* Header */}
-        <div style={{ padding: '1.5rem', borderBottom: '1px solid var(--border)', position: 'sticky', top: 0, background: 'var(--bg-raised)', zIndex: 1 }}>
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '1rem' }}>
-            <div style={{
-              width: 52, height: 52, borderRadius: 14,
-              background: 'var(--accent)', flexShrink: 0,
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontWeight: 800, fontSize: '1.1rem', color: '#fff',
-            }}>
-              {initials}
-            </div>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontWeight: 800, fontSize: '1.1rem' }}>{fullName}</div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.15rem' }}>
-                {staff.designation || 'Staff'} · {staff.department?.name || 'No Department'}
-              </div>
-              <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem', flexWrap: 'wrap' }}>
-                <span className={`badge ${staff.isActive ? 'badge-green' : 'badge-red'}`}>
-                  {staff.isActive ? 'Active' : 'Inactive'}
-                </span>
-                {staff.employeeCode && (
-                  <span className="badge badge-blue" style={{ fontFamily: 'monospace', fontSize: '0.65rem' }}>
-                    {staff.employeeCode}
-                  </span>
-                )}
-              </div>
-            </div>
-            <button onClick={onClose} className="btn btn-ghost btn-icon btn-sm">
-              <X size={16} />
-            </button>
-          </div>
-        </div>
-
-        <div style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-
-          {/* Quick info */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.625rem' }}>
-            {[
-              { icon: Phone,       label: 'Phone',      value: staff.phone      || '—' },
-              { icon: IndianRupee, label: 'Daily Wage', value: staff.dailyWage  ? `₹${staff.dailyWage.toLocaleString('en-IN')}` : '—' },
-              { icon: IndianRupee, label: 'Base Salary',value: staff.baseSalary ? `₹${staff.baseSalary.toLocaleString('en-IN')}/mo` : '—' },
-              { icon: Briefcase,   label: 'Join Date',  value: staff.joiningDate ? new Date(staff.joiningDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—' },
-            ].map(({ icon: Icon, label, value }) => (
-              <div key={label} style={{ padding: '0.75rem', borderRadius: 10, background: 'var(--bg-overlay)', border: '1px solid var(--border)' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', marginBottom: '0.25rem' }}>
-                  <Icon size={12} style={{ color: 'var(--text-muted)' }} />
-                  <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.07em', fontWeight: 600 }}>{label}</span>
-                </div>
-                <div style={{ fontWeight: 600, fontSize: '0.875rem' }}>{value}</div>
-              </div>
-            ))}
-          </div>
-
-          {/* This month attendance summary */}
-          <div>
-            <div style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--text-muted)', marginBottom: '0.625rem' }}>
-              {now.toLocaleDateString('en-IN', { month: 'long' })} — Attendance
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
-              {[
-                { label: 'Present', value: summary?.present ?? '—', color: '#16A34A' },
-                { label: 'Absent',  value: summary?.absent  ?? '—', color: '#DC2626' },
-              ].map(({ label, value, color }) => (
-                <div key={label} style={{ padding: '0.75rem', borderRadius: 10, textAlign: 'center', background: `${color}0d`, border: `1px solid ${color}20` }}>
-                  <div style={{ fontSize: '1.5rem', fontWeight: 800, color, fontFamily: 'Outfit' }}>{value}</div>
-                  <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>{label}</div>
-                </div>
-              ))}
-            </div>
-            {typeof summary?.salaryDeduction === 'number' && summary.salaryDeduction > 0 && (
-              <div style={{ marginTop: '0.625rem', padding: '0.5rem 0.75rem', borderRadius: 8, background: 'rgba(252,165,165,0.07)', fontSize: '0.8rem', color: '#FCA5A5', border: '1px solid rgba(252,165,165,0.15)' }}>
-                Deduction this month: ₹{summary.salaryDeduction.toLocaleString('en-IN')}
-              </div>
-            )}
-          </div>
-
-          {/* Recent attendance records */}
-          <div>
-            <div style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--text-muted)', marginBottom: '0.625rem' }}>
-              Recent Attendance
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.375rem' }}>
-              {records.length === 0 ? (
-                <div style={{ padding: '1rem', textAlign: 'center', color: 'var(--text-disabled)', fontSize: '0.82rem' }}>No records yet</div>
-              ) : records.slice(0, 10).map((r: any) => (
-                <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', padding: '0.5rem 0.625rem', borderRadius: 8, background: 'var(--bg-overlay)' }}>
-                  <div style={{ width: 8, height: 8, borderRadius: '50%', background: S_COLOR[r.status] || 'var(--border)', flexShrink: 0 }} />
-                  <span style={{ fontSize: '0.82rem', flex: 1 }}>
-                    {new Date(r.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', weekday: 'short' })}
-                  </span>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontFamily: 'monospace' }}>
-                    {r.checkIn ? new Date(r.checkIn).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}
-                  </span>
-                  <span style={{
-                    fontSize: '0.65rem', padding: '0.1rem 0.45rem', borderRadius: 99, fontWeight: 700,
-                    background: `${S_COLOR[r.status] || 'var(--border)'}15`,
-                    color: S_COLOR[r.status] || 'var(--text-muted)',
-                    border: `1px solid ${S_COLOR[r.status] || 'var(--border)'}25`,
-                  }}>
-                    {r.status}
-                  </span>
-                  {r.method === 'FACE' && <ScanFace size={11} style={{ color: 'var(--text-disabled)' }} />}
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Payroll history */}
-          <div>
-            <div style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--text-muted)', marginBottom: '0.625rem' }}>
-              Payroll History
-            </div>
-            {payrolls.length === 0 ? (
-              <div style={{ padding: '1rem', textAlign: 'center', color: 'var(--text-disabled)', fontSize: '0.82rem' }}>No payroll records</div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.375rem' }}>
-                {payrolls.slice(0, 6).map((p: any) => (
-                  <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', padding: '0.625rem 0.75rem', borderRadius: 8, background: 'var(--bg-overlay)' }}>
-                    <Calendar size={13} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
-                    <span style={{ fontSize: '0.82rem', flex: 1 }}>
-                      {new Date(p.year, p.month - 1).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}
-                    </span>
-                    <span style={{ fontWeight: 700, fontSize: '0.875rem', color: '#4ADE80', fontFamily: 'Outfit' }}>
-                      ₹{(p.netSalary ?? p.amount ?? 0).toLocaleString('en-IN')}
-                    </span>
-                    <span className={`badge ${p.status === 'PAID' ? 'badge-green' : p.status === 'PROCESSING' ? 'badge-yellow' : 'badge-blue'}`} style={{ fontSize: '0.6rem' }}>
-                      {p.status}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      </motion.div>
-    </>
-  );
-}
+import { StaffDrawer } from '@/features/staff';
+import { useNotificationStore } from '@/stores';
 
 // ── Add Staff Modal ────────────────────────────────────────────
 function AddStaffModal({ onClose }: { onClose: () => void }) {
   const qc = useQueryClient();
+  const [salaryType, setSalaryType] = useState<'DAILY' | 'MONTHLY'>('DAILY');
+  const [selectedDept, setSelectedDept] = useState<string>('Delivery & Logistics');
+  const [customDept, setCustomDept] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [submitError, setSubmitError] = useState('');
+  const allDepts = STANDARD_DEPARTMENTS;
+
   const { register, handleSubmit, watch, formState: { errors } } = useForm<any>({
-    defaultValues: { dailyWage: '' },
+    defaultValues: { wageOrSalary: '', password: 'REDACTED_DEMO_STAFF_PW' },
   });
-  const dailyWage = watch('dailyWage');
+  const wageOrSalary = watch('wageOrSalary');
+  const enteredPhone = watch('phone');
+  const enteredEmail = watch('email');
 
   const createMutation = useMutation({
-    mutationFn: (d: any) => usersApi.create({
-      ...d,
-      dailyWage: parseFloat(d.dailyWage) || 0,
-      baseSalary: parseFloat(d.dailyWage) * 26 || 0,
-      role: 'STAFF',
-      password: 'Welcome@123',
-      email: `${d.firstName.toLowerCase()}.${d.lastName.toLowerCase()}@staff.local`,
-    }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['users'] }); onClose(); },
+    mutationFn: async (d: any) => {
+      setSubmitError('');
+      const phoneClean = d.phone?.trim() || '';
+      const emailClean = d.email?.trim() || '';
+
+      if (!phoneClean && !emailClean) {
+        throw new Error('Please provide either a mobile number or email address for the staff login account.');
+      }
+
+      const numVal = parseFloat(d.wageOrSalary) || 0;
+      const dailyWage = salaryType === 'DAILY' ? numVal : Math.round(numVal / 26);
+      const baseSalary = salaryType === 'DAILY' ? numVal * 26 : numVal;
+      const deptName = selectedDept === '__CUSTOM__' ? (customDept.trim() || 'General Staff') : selectedDept;
+
+      return usersApi.create({
+        firstName: d.firstName.trim(),
+        lastName: d.lastName.trim(),
+        phone: phoneClean || undefined,
+        email: emailClean || undefined,
+        password: d.password?.trim() || 'REDACTED_DEMO_STAFF_PW',
+        designation: d.designation?.trim() || deptName,
+        dailyWage,
+        baseSalary,
+        departmentName: deptName,
+        assignedVehicle: d.assignedVehicle?.trim() || undefined,
+        role: 'STAFF',
+      });
+    },
+    onSuccess: (_, d: any) => {
+      qc.invalidateQueries({ queryKey: ['users'] });
+      const loginId = d.phone?.trim() || d.email?.trim() || `${d.firstName} (Staff)`;
+      const pwd = d.password?.trim() || 'REDACTED_DEMO_STAFF_PW';
+      useNotificationStore.getState().triggerScreenPopup({
+        title: 'Staff Account Created',
+        message: `${d.firstName} ${d.lastName} is registered. Login ID: "${loginId}" | Password: "${pwd}"`,
+        type: 'success',
+      });
+      onClose();
+    },
+    onError: (err: any) => {
+      setSubmitError(err.response?.data?.error || err.message || 'Failed to add staff member');
+    },
   });
 
   return (
@@ -224,7 +78,7 @@ function AddStaffModal({ onClose }: { onClose: () => void }) {
       style={{
         position: 'fixed', inset: 0, zIndex: 500,
         display: 'flex', alignItems: 'center', justifyContent: 'center',
-        padding: '1rem',
+        padding: '0.75rem',
       }}
     >
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
@@ -235,56 +89,230 @@ function AddStaffModal({ onClose }: { onClose: () => void }) {
         transition={{ type: 'spring', damping: 26, stiffness: 320 }}
         onClick={(e) => e.stopPropagation()}
         style={{
-          position: 'relative', zIndex: 1, width: '100%', maxWidth: 440, maxHeight: '90vh',
+          position: 'relative', zIndex: 1, width: '100%', maxWidth: 440, maxHeight: '92vh',
           display: 'flex', flexDirection: 'column',
           background: 'var(--bg-raised)', border: '1px solid var(--border-strong)',
-          borderRadius: 'var(--radius-xl)', overflow: 'hidden', boxShadow: 'var(--shadow-xl)',
+          borderRadius: 'var(--radius-lg)', overflow: 'hidden', boxShadow: 'var(--shadow-xl)',
         }}
       >
-        <div style={{ padding: '1.25rem 1.5rem', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div style={{ fontWeight: 700, fontSize: '0.95rem' }}>Add New Staff</div>
+        <div style={{ padding: '0.875rem 1.125rem', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div>
+            <div style={{ fontWeight: 700, fontSize: '0.925rem' }}>Add New Staff</div>
+            <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Choose department and salary structure</div>
+          </div>
           <button onClick={onClose} className="btn btn-ghost btn-icon btn-sm"><X size={15} /></button>
         </div>
+
         <form onSubmit={handleSubmit((d) => createMutation.mutate(d))}
-          style={{ padding: '1.25rem 1.5rem 1.5rem', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+          style={{ padding: '1rem 1.125rem', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+          
+          {submitError && (
+            <div style={{
+              padding: '0.625rem 0.75rem', borderRadius: 8,
+              background: '#FEE2E2', border: '1px solid #FECACA',
+              color: '#DC2626', fontSize: '0.8rem',
+            }}>
+              {submitError}
+            </div>
+          )}
+
+          {/* First & Last Name */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.625rem' }}>
             <div className="form-group">
-              <label className="input-label">First Name *</label>
-              <input {...register('firstName', { required: true })} className="input" placeholder="Ravi" autoFocus />
+              <label className="input-label" style={{ fontSize: '0.75rem' }}>First Name *</label>
+              <input {...register('firstName', { required: true })} className="input" placeholder="e.g. Ravi" autoFocus style={{ height: 36, fontSize: '0.85rem' }} />
               {errors.firstName && <span className="input-error">Required</span>}
             </div>
             <div className="form-group">
-              <label className="input-label">Last Name *</label>
-              <input {...register('lastName', { required: true })} className="input" placeholder="Kumar" />
+              <label className="input-label" style={{ fontSize: '0.75rem' }}>Last Name *</label>
+              <input {...register('lastName', { required: true })} className="input" placeholder="e.g. Kumar" style={{ height: 36, fontSize: '0.85rem' }} />
               {errors.lastName && <span className="input-error">Required</span>}
             </div>
           </div>
-          <div className="form-group">
-            <label className="input-label">Designation</label>
-            <input {...register('designation')} className="input" placeholder="e.g. Waiter, Cook, Driver" />
-          </div>
-          <div className="form-group">
-            <label className="input-label">Phone</label>
-            <input {...register('phone')} className="input" type="tel" placeholder="+91 98765 43210" />
-          </div>
-          <div className="form-group">
-            <label className="input-label">Daily Wage (₹) *</label>
-            <div style={{ position: 'relative' }}>
-              <span style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', fontWeight: 600 }}>₹</span>
-              <input {...register('dailyWage', { required: true, min: 1 })} className="input" type="number" step="0.01" placeholder="500" style={{ paddingLeft: '1.75rem' }} />
+
+          {/* Account Login Credentials */}
+          <div style={{
+            background: 'var(--bg-overlay)',
+            border: '1px solid var(--border)',
+            borderRadius: 8,
+            padding: '0.75rem',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '0.625rem',
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#3E781D' }}>
+                🔑 Staff Sign-in Credentials
+              </span>
+              <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>
+                Mobile or Email required
+              </span>
             </div>
-            {dailyWage && !isNaN(parseFloat(dailyWage)) && (
-              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
-                ≈ ₹{(parseFloat(dailyWage) * 26).toLocaleString('en-IN')} / month
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.625rem' }}>
+              <div className="form-group">
+                <label className="input-label" style={{ fontSize: '0.72rem' }}>
+                  Mobile Number {!enteredEmail && <span style={{ color: '#DC2626' }}>*</span>}
+                </label>
+                <input
+                  {...register('phone')}
+                  className="input"
+                  type="tel"
+                  placeholder="e.g. 9876543210"
+                  style={{ height: 36, fontSize: '0.85rem' }}
+                />
+              </div>
+
+              <div className="form-group">
+                <label className="input-label" style={{ fontSize: '0.72rem' }}>
+                  Email Address {!enteredPhone && <span style={{ color: '#DC2626' }}>*</span>}
+                </label>
+                <input
+                  {...register('email')}
+                  className="input"
+                  type="email"
+                  placeholder="e.g. ravi@company.com"
+                  style={{ height: 36, fontSize: '0.85rem' }}
+                />
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label className="input-label" style={{ fontSize: '0.72rem' }}>
+                Initial Password
+              </label>
+              <div style={{ position: 'relative' }}>
+                <input
+                  {...register('password')}
+                  className="input"
+                  type={showPassword ? 'text' : 'password'}
+                  placeholder="REDACTED_DEMO_STAFF_PW"
+                  style={{ height: 36, fontSize: '0.85rem', paddingRight: '4.5rem' }}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  style={{
+                    position: 'absolute', right: '0.5rem', top: '50%', transform: 'translateY(-50%)',
+                    background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.7rem', color: 'var(--text-muted)',
+                  }}
+                >
+                  {showPassword ? 'Hide' : 'Show'}
+                </button>
+              </div>
+              <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
+                Staff can use this password with their mobile number or email to sign in.
+              </div>
+            </div>
+          </div>
+
+          {/* Department Selection */}
+          <div className="form-group">
+            <label className="input-label" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.75rem' }}>
+              <Briefcase size={12} style={{ color: '#3E781D' }} /> Department *
+            </label>
+            <select
+              value={selectedDept}
+              onChange={(e) => setSelectedDept(e.target.value)}
+              className="input"
+              style={{ height: 36, fontSize: '0.85rem' }}
+            >
+              {allDepts.map((d) => (
+                <option key={d} value={d}>{d}</option>
+              ))}
+              <option value="__CUSTOM__">+ Add Custom Department...</option>
+            </select>
+            {selectedDept === '__CUSTOM__' && (
+              <input
+                className="input"
+                placeholder="Enter new department name"
+                value={customDept}
+                onChange={(e) => setCustomDept(e.target.value)}
+                style={{ marginTop: '0.35rem', height: 36, fontSize: '0.85rem' }}
+                autoFocus
+              />
+            )}
+          </div>
+
+          {/* Designation */}
+          <div className="form-group">
+            <label className="input-label" style={{ fontSize: '0.75rem' }}>Role / Designation</label>
+            <input {...register('designation')} className="input" placeholder="e.g. Delivery Driver, Helper, Cook, Manager" style={{ height: 36, fontSize: '0.85rem' }} />
+          </div>
+
+          {/* Salary Structure Segmented Toggle */}
+          <div className="form-group">
+            <label className="input-label" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.75rem' }}>
+              <Wallet size={12} style={{ color: '#3E781D' }} /> Salary Type *
+            </label>
+            <div style={{
+              display: 'grid', gridTemplateColumns: '1fr 1fr',
+              background: 'var(--bg-overlay)', padding: '0.2rem',
+              borderRadius: 8, border: '1px solid var(--border)', gap: '0.25rem',
+            }}>
+              <button
+                type="button"
+                onClick={() => setSalaryType('DAILY')}
+                style={{
+                  padding: '0.4rem 0.5rem', borderRadius: 6, fontSize: '0.75rem', fontWeight: 600,
+                  border: 'none', cursor: 'pointer', transition: 'all 0.15s ease',
+                  background: salaryType === 'DAILY' ? 'var(--bg-raised)' : 'transparent',
+                  color: salaryType === 'DAILY' ? '#3E781D' : 'var(--text-muted)',
+                  boxShadow: salaryType === 'DAILY' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
+                }}
+              >
+                💰 Daily Wage (₹/day)
+              </button>
+              <button
+                type="button"
+                onClick={() => setSalaryType('MONTHLY')}
+                style={{
+                  padding: '0.4rem 0.5rem', borderRadius: 6, fontSize: '0.75rem', fontWeight: 600,
+                  border: 'none', cursor: 'pointer', transition: 'all 0.15s ease',
+                  background: salaryType === 'MONTHLY' ? 'var(--bg-raised)' : 'transparent',
+                  color: salaryType === 'MONTHLY' ? '#3E781D' : 'var(--text-muted)',
+                  boxShadow: salaryType === 'MONTHLY' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
+                }}
+              >
+                💼 Monthly Salary (₹/mo)
+              </button>
+            </div>
+          </div>
+
+          {/* Wage / Salary Amount Input */}
+          <div className="form-group">
+            <label className="input-label" style={{ fontSize: '0.75rem' }}>
+              {salaryType === 'DAILY' ? 'Daily Wage Amount (₹) *' : 'Monthly Fixed Salary (₹) *'}
+            </label>
+            <div style={{ position: 'relative' }}>
+              <span style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', fontWeight: 600, fontSize: '0.85rem' }}>₹</span>
+              <input
+                {...register('wageOrSalary', { required: true, min: 1 })}
+                className="input"
+                type="number"
+                step="0.01"
+                placeholder={salaryType === 'DAILY' ? '600' : '18000'}
+                style={{ paddingLeft: '1.75rem', height: 36, fontSize: '0.85rem' }}
+              />
+            </div>
+            {wageOrSalary && !isNaN(parseFloat(wageOrSalary)) && (
+              <div style={{ fontSize: '0.7rem', color: '#2E7D32', marginTop: '0.2rem', fontWeight: 500 }}>
+                {salaryType === 'DAILY'
+                  ? `≈ ₹${(parseFloat(wageOrSalary) * 26).toLocaleString('en-IN')} / month (calculated @ 26 working days)`
+                  : `≈ ₹${Math.round(parseFloat(wageOrSalary) / 26).toLocaleString('en-IN')} / day (standard 26-day basis)`}
               </div>
             )}
-            {errors.dailyWage && <span className="input-error">Required</span>}
+            {errors.wageOrSalary && <span className="input-error">Required</span>}
           </div>
-          <div style={{ padding: '0.5rem 0.75rem', borderRadius: 8, background: 'rgba(99,102,241,0.07)', border: '1px solid var(--accent-subtle)', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-            🔑 Temp password: <strong style={{ color: 'var(--accent-light)' }}>Welcome@123</strong>
+
+          {/* Optional Assigned Vehicle */}
+          <div className="form-group">
+            <label className="input-label" style={{ fontSize: '0.75rem' }}>Assigned Vehicle (Optional)</label>
+            <input {...register('assignedVehicle')} className="input" placeholder="e.g. AP-05-TG-4421, Tata Ace" style={{ height: 36, fontSize: '0.85rem' }} />
           </div>
-          <button type="submit" className="btn btn-primary-owner" style={{ justifyContent: 'center', marginTop: '0.25rem' }} disabled={createMutation.isPending}>
-            {createMutation.isPending ? <><Loader2 size={15} className="animate-spin" /> Adding...</> : <><Plus size={15} /> Add Staff</>}
+
+          <button type="submit" className="btn btn-primary-owner" style={{ justifyContent: 'center', marginTop: '0.25rem', height: 38 }} disabled={createMutation.isPending}>
+            {createMutation.isPending ? <><Loader2 size={15} className="animate-spin" /> Creating Account...</> : <><Plus size={15} /> Create Staff Account</>}
           </button>
         </form>
       </motion.div>
@@ -294,121 +322,232 @@ function AddStaffModal({ onClose }: { onClose: () => void }) {
 
 // ── Main Page ─────────────────────────────────────────────────
 export default function StaffPage() {
-  const [search, setSearch]           = useState('');
-  const [selectedStaff, setSelected]  = useState<any>(null);
-  const [showAdd, setShowAdd]         = useState(false);
+  const [search, setSearch]             = useState('');
+  const [deptFilter, setDeptFilter]     = useState('ALL');
+  const [salaryFilter, setSalaryFilter] = useState<'ALL' | 'DAILY' | 'MONTHLY'>('ALL');
+  const [selectedStaff, setSelected]    = useState<any>(null);
+  const [showAdd, setShowAdd]           = useState(false);
 
   const { data, isLoading } = useQuery({
     queryKey: ['users', 'list'],
-    queryFn: () => usersApi.list({ limit: 200 }).then((r) => r.data),
+    queryFn: () => usersApi.list({ limit: 200 }).then((r) => r.data).catch(() => ({ data: [] })),
   });
 
-  const staff = (data?.data || []).filter((u: any) =>
-    !search || `${u.firstName} ${u.lastName} ${u.phone} ${u.designation}`.toLowerCase().includes(search.toLowerCase())
-  );
+  // NEVER include OWNER in the staff directory
+  const allStaff: any[] = (data?.data || [])
+    .filter((s: any) => s.role !== 'OWNER')
+    .map((s: any) => ({
+      ...s,
+      salaryType: s.salaryType || (s.dailyWage && s.dailyWage > 0 ? 'DAILY' : 'MONTHLY'),
+      departmentName: s.departmentName || s.department?.name || 'General Staff',
+    }));
+
+  // Collect available departments with counts
+  const departmentCounts: Record<string, number> = {};
+  allStaff.forEach((s: any) => {
+    const d = s.departmentName || s.department?.name || 'General Staff';
+    departmentCounts[d] = (departmentCounts[d] || 0) + 1;
+  });
+  const availableDepts = Object.keys(departmentCounts);
+
+  const filteredStaff = allStaff.filter((u: any) => {
+    const matchesSearch = !search || `${u.firstName} ${u.lastName} ${u.phone || ''} ${u.designation || ''} ${u.assignedVehicle || ''} ${u.departmentName || u.department?.name || ''}`.toLowerCase().includes(search.toLowerCase());
+    const matchesDept = deptFilter === 'ALL' || (u.departmentName || u.department?.name) === deptFilter;
+    const matchesSalary = salaryFilter === 'ALL' || (u.salaryType || 'DAILY') === salaryFilter;
+    return matchesSearch && matchesDept && matchesSalary;
+  });
 
   return (
     <div>
-      <div className="page-header">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div>
-            <h1 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <Users size={24} style={{ color: 'var(--accent)' }} /> Staff
-            </h1>
+      <div className="page-body" style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
+        
+        {/* Controls Bar: Search & Add button */}
+        <div style={{ display: 'flex', gap: '0.625rem', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
+          <div style={{ position: 'relative', flex: 1, minWidth: 200, maxWidth: 360 }}>
+            <Search size={14} style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+            <input
+              className="input"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search by name, phone, dept, vehicle..."
+              style={{ paddingLeft: '2.25rem', height: 36, fontSize: '0.85rem' }}
+            />
           </div>
-          <button className="btn btn-primary-owner" onClick={() => setShowAdd(true)}>
-            <Plus size={16} /> Add Staff
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            {/* Salary Type quick toggle */}
+            <div style={{ display: 'flex', background: 'var(--bg-overlay)', border: '1px solid var(--border)', borderRadius: 8, padding: '0.15rem' }}>
+              {(['ALL', 'DAILY', 'MONTHLY'] as const).map((st) => (
+                <button
+                  key={st}
+                  onClick={() => setSalaryFilter(st)}
+                  style={{
+                    padding: '0.25rem 0.5rem', borderRadius: 6, fontSize: '0.7rem', fontWeight: 600,
+                    border: 'none', cursor: 'pointer',
+                    background: salaryFilter === st ? '#3E781D' : 'transparent',
+                    color: salaryFilter === st ? '#ffffff' : 'var(--text-muted)',
+                  }}
+                >
+                  {st === 'ALL' ? 'All' : st === 'DAILY' ? 'Daily' : 'Monthly'}
+                </button>
+              ))}
+            </div>
+
+            <button className="btn btn-primary-owner" onClick={() => setShowAdd(true)} style={{ height: 36, fontSize: '0.825rem', gap: '0.35rem' }}>
+              <Plus size={15} /> Add Staff
+            </button>
+          </div>
+        </div>
+
+        {/* Department Filter Pills (Horizontally Scrollable) */}
+        <div
+          className="scrollable-tabs-row"
+          style={{
+            display: 'flex',
+            gap: '0.35rem',
+            overflowX: 'auto',
+            paddingBottom: '0.125rem',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          <button
+            onClick={() => setDeptFilter('ALL')}
+            className={deptFilter === 'ALL' ? 'btn btn-primary-owner btn-sm' : 'btn btn-ghost btn-sm'}
+            style={{ fontSize: '0.72rem', height: 28, padding: '0 0.625rem', flexShrink: 0 }}
+          >
+            All Departments ({allStaff.length})
           </button>
+          {availableDepts.map((d) => (
+            <button
+              key={d}
+              onClick={() => setDeptFilter(d)}
+              className={deptFilter === d ? 'btn btn-primary-owner btn-sm' : 'btn btn-ghost btn-sm'}
+              style={{ fontSize: '0.72rem', height: 28, padding: '0 0.625rem', flexShrink: 0 }}
+            >
+              {d} ({departmentCounts[d]})
+            </button>
+          ))}
         </div>
-      </div>
 
-      <div className="page-body">
-        {/* Search */}
-        <div style={{ position: 'relative', marginBottom: '1.25rem', maxWidth: 380 }}>
-          <Search size={14} style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-          <input className="input" value={search} onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by name, phone, designation..." style={{ paddingLeft: '2.25rem' }} />
-        </div>
-
+        {/* Staff Grid */}
         {isLoading ? (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '0.75rem' }}>
-            {Array.from({ length: 6 }).map((_, i) => <div key={i} className="skeleton" style={{ height: 120, borderRadius: 12 }} />)}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '0.625rem' }}>
+            {Array.from({ length: 6 }).map((_, i) => <div key={i} className="skeleton" style={{ height: 110, borderRadius: 10 }} />)}
+          </div>
+        ) : filteredStaff.length === 0 ? (
+          <div className="glass" style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)', borderRadius: 10 }}>
+            No staff members match the selected filter.
           </div>
         ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '0.75rem' }}>
-            {staff.map((u: any) => (
-              <motion.div
-                key={u.id}
-                whileHover={{ scale: 1.02, y: -2 }}
-                whileTap={{ scale: 0.99 }}
-                onClick={() => setSelected(u)}
-                className="glass"
-                style={{ padding: '1.125rem', cursor: 'pointer', transition: 'border-color 0.15s', position: 'relative' }}
-              >
-                {/* Active dot */}
-                <div style={{
-                  position: 'absolute', top: 12, right: 12,
-                  width: 8, height: 8, borderRadius: '50%',
-                  background: u.isActive ? '#4ADE80' : '#FCA5A5',
-                  boxShadow: `0 0 0 2px ${u.isActive ? 'rgba(74,222,128,0.25)' : 'rgba(252,165,165,0.25)'}`,
-                }} />
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '0.625rem' }}>
+            {filteredStaff.map((u: any) => {
+              const dept = u.departmentName || u.department?.name || 'General Staff';
+              const isDaily = (u.salaryType || 'DAILY') === 'DAILY';
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.875rem' }}>
+              return (
+                <motion.div
+                  key={u.id}
+                  whileHover={{ y: -2 }}
+                  whileTap={{ scale: 0.99 }}
+                  onClick={() => setSelected(u)}
+                  className="glass"
+                  style={{
+                    padding: '0.875rem',
+                    cursor: 'pointer',
+                    transition: 'border-color 0.15s',
+                    position: 'relative',
+                    borderRadius: 10,
+                  }}
+                >
+                  {/* Status Indicator */}
                   <div style={{
-                    width: 44, height: 44, borderRadius: 12,
-                    background: 'var(--accent)', flexShrink: 0,
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    fontWeight: 800, fontSize: '0.95rem', color: '#fff',
+                    position: 'absolute', top: 10, right: 10,
+                    width: 7, height: 7, borderRadius: '50%',
+                    background: u.isActive ? '#16A34A' : '#EF4444',
+                    boxShadow: `0 0 0 2px ${u.isActive ? 'rgba(22,163,74,0.2)' : 'rgba(239,68,68,0.2)'}`,
+                  }} />
+
+                  {/* Header: Avatar, Name & Designation */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', marginBottom: '0.625rem' }}>
+                    <div style={{
+                      width: 38, height: 38, borderRadius: 10,
+                      background: 'linear-gradient(135deg, #3E781D 0%, #255010 100%)', flexShrink: 0,
+                      display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      fontWeight: 800, fontSize: '0.85rem', color: '#fff',
+                    }}>
+                      {u.firstName?.[0]}{u.lastName?.[0]}
+                    </div>
+                    <div style={{ minWidth: 0, flex: 1, paddingRight: '0.8rem' }}>
+                      <div style={{ fontWeight: 700, fontSize: '0.875rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {u.firstName} {u.lastName}
+                      </div>
+                      <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {u.designation || 'Staff'}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Badges: Department & Vehicle */}
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem', marginBottom: '0.625rem' }}>
+                    <span style={{
+                      display: 'inline-flex', alignItems: 'center', gap: '0.25rem',
+                      padding: '0.15rem 0.45rem', borderRadius: 6,
+                      background: 'rgba(62,120,29,0.08)', color: '#2E7D32',
+                      fontSize: '0.68rem', fontWeight: 600,
+                    }}>
+                      <Briefcase size={10} /> {dept}
+                    </span>
+
+                    {u.assignedVehicle && (
+                      <span style={{
+                        display: 'inline-flex', alignItems: 'center', gap: '0.25rem',
+                        padding: '0.15rem 0.45rem', borderRadius: 6,
+                        background: 'rgba(232,156,21,0.1)', color: '#C47E08',
+                        fontSize: '0.68rem', fontWeight: 600,
+                      }}>
+                        <Truck size={10} /> {u.assignedVehicle}
+                      </span>
+                    )}
+
+                    {u.phone && (
+                      <span style={{
+                        display: 'inline-flex', alignItems: 'center', gap: '0.25rem',
+                        padding: '0.15rem 0.45rem', borderRadius: 6,
+                        background: 'var(--bg-overlay)', color: 'var(--text-muted)',
+                        fontSize: '0.68rem',
+                      }}>
+                        <Phone size={9} /> {u.phone}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Salary Summary Pill */}
+                  <div style={{
+                    padding: '0.4rem 0.55rem',
+                    background: 'var(--bg-overlay)',
+                    borderRadius: 6,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    fontSize: '0.72rem',
                   }}>
-                    {u.firstName?.[0]}{u.lastName?.[0]}
-                  </div>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 700, fontSize: '0.9rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {u.firstName} {u.lastName}
-                    </div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                      {u.designation || 'Staff'}
-                    </div>
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', marginBottom: '0.875rem' }}>
-                  {u.phone && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                      <Phone size={11} /> {u.phone}
-                    </div>
-                  )}
-                  {u.department?.name && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                      <Briefcase size={11} /> {u.department.name}
-                    </div>
-                  )}
-                </div>
-
-                {/* Salary bar */}
-                <div style={{ padding: '0.5rem 0.625rem', background: 'var(--bg-overlay)', borderRadius: 8 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', marginBottom: '0.3rem' }}>
-                    <span style={{ color: 'var(--text-muted)' }}>Daily Wage</span>
-                    <span style={{ fontWeight: 700, color: 'var(--accent-light)' }}>
-                      ₹{(u.dailyWage || 0).toLocaleString('en-IN')} / day
+                    <span style={{ color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                      <Wallet size={11} /> {isDaily ? 'Daily Wage' : 'Monthly Salary'}
+                    </span>
+                    <span style={{ fontWeight: 700, color: '#3E781D', fontFamily: 'Outfit' }}>
+                      {isDaily
+                        ? `₹${(u.dailyWage || 0).toLocaleString('en-IN')}/day`
+                        : `₹${(u.baseSalary || 0).toLocaleString('en-IN')}/mo`}
                     </span>
                   </div>
-                  <div style={{ height: 3, background: 'var(--bg-subtle)', borderRadius: 99, overflow: 'hidden' }}>
-                    <motion.div
-                      initial={{ width: 0 }}
-                      animate={{ width: `${Math.min(((u.dailyWage || 0) / 2000) * 100, 100)}%` }}
-                      transition={{ duration: 0.8, ease: 'easeOut' }}
-                      style={{ height: '100%', background: 'var(--accent)', borderRadius: 99 }}
-                    />
-                  </div>
-                </div>
 
-                {/* View details hint */}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.25rem', marginTop: '0.625rem', fontSize: '0.72rem', color: 'var(--accent-light)', opacity: 0.7 }}>
-                  View details <ChevronRight size={12} />
-                </div>
-              </motion.div>
-            ))}
+                  {/* View Details hint */}
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.2rem', marginTop: '0.45rem', fontSize: '0.68rem', color: '#3E781D', opacity: 0.85 }}>
+                    Details <ChevronRight size={11} />
+                  </div>
+                </motion.div>
+              );
+            })}
           </div>
         )}
       </div>
@@ -416,7 +555,11 @@ export default function StaffPage() {
       {/* Staff Detail Drawer */}
       <AnimatePresence>
         {selectedStaff && (
-          <StaffDrawer staff={selectedStaff} onClose={() => setSelected(null)} />
+          <StaffDrawer
+            staff={selectedStaff}
+            onClose={() => setSelected(null)}
+            onStaffDeleted={() => setSelected(null)}
+          />
         )}
       </AnimatePresence>
 

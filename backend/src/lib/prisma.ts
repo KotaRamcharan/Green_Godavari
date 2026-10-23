@@ -20,5 +20,5 @@ if (process.env.NODE_ENV !== 'production') {
   global.__prisma = prisma;
 }
 
-prisma.$on('error', (e) => logger.error('Prisma error', e));
-prisma.$on('warn', (e) => logger.warn('Prisma warning', e));
+(prisma as any).$on('error', (e: any) => logger.error('Prisma error', e));
+(prisma as any).$on('warn', (e: any) => logger.warn('Prisma warning', e));

@@ -34,10 +34,20 @@ router.get('/low-stock', async (req: AuthRequest, res: Response) => {
 });
 
 router.post('/', requireOwner, async (req: AuthRequest, res: Response) => {
-  const { name, sku, barcode, description, category, unit, quantity, lowStockThreshold, costPrice, sellingPrice, gstRate, hsnCode } = req.body;
+  const { name, barcode, description, category, unit, quantity, lowStockThreshold, costPrice } = req.body;
   if (!name) return res.status(400).json({ error: 'name required' });
   const item = await prisma.inventoryItem.create({
-    data: { businessId: req.user!.businessId, name, sku, barcode, description, category, unit: unit || 'pcs', quantity: quantity || 0, lowStockThreshold: lowStockThreshold || 10, costPrice: costPrice || 0, sellingPrice: sellingPrice || 0, gstRate: gstRate || 18, hsnCode },
+    data: {
+      businessId: req.user!.businessId,
+      name,
+      barcode,
+      description,
+      category,
+      unit: unit || 'pcs',
+      quantity: quantity || 0,
+      lowStockThreshold: lowStockThreshold || 10,
+      costPrice: costPrice || 0,
+    },
   });
   return res.status(201).json(item);
 });

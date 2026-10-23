@@ -28,10 +28,6 @@ export function disconnectSocket() {
   socket = null;
 }
 
-export function onVehicleUpdate(callback: (data: any) => void) {
-  socket?.on('vehicle:updated', callback);
-  return () => socket?.off('vehicle:updated', callback);
-}
 
 export function onNewMessage(callback: (msg: any) => void) {
   socket?.on('message:new', callback);

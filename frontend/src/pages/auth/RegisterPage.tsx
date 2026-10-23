@@ -8,8 +8,8 @@ import {
   Eye, EyeOff, Zap, ArrowRight, Building2, User, Mail,
   Phone, Lock, CheckCircle2, Loader2, Shield,
 } from 'lucide-react';
-import { authApi } from '@/lib/api';
-import { useAuthStore } from '@/stores/authStore';
+import { authApi } from '@/lib';
+import { useAuthStore } from '@/stores';
 
 // ─── Validation Schema ────────────────────────────────────────
 const registerSchema = z.object({
@@ -105,19 +105,13 @@ export default function RegisterPage() {
         transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
         style={{ width: '100%', maxWidth: 480 }}
       >
-        {/* ── Logo ── */}
-        <div style={{ textAlign: 'center', marginBottom: '1.75rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '1rem' }}>
-            <img
-              src="/green_godavari_transparent.png"
-              alt="Green Godavari"
-              style={{ height: 64, maxWidth: 220, objectFit: 'contain' }}
-            />
-          </div>
-          <h1 style={{ fontSize: '1.6rem', color: 'var(--text-primary)', marginBottom: '0.2rem' }}>Green Godavari</h1>
-          <p style={{ color: 'var(--accent)', fontWeight: 700, fontSize: '0.8rem', letterSpacing: '0.08em' }}>
-            BUSINESS REGISTRATION
-          </p>
+        {/* ── Brand Logo ── */}
+        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '1.25rem' }}>
+          <img
+            src="/green_godavari_transparent.png"
+            alt="Green Godavari"
+            style={{ height: 44, width: 'auto', objectFit: 'contain' }}
+          />
         </div>
 
         {/* ── Card ── */}

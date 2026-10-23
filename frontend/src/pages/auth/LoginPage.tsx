@@ -5,12 +5,12 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Eye, EyeOff, Zap, ArrowRight, Shield, Loader2 } from 'lucide-react';
-import { authApi } from '@/lib/api';
-import { useAuthStore } from '@/stores/authStore';
+import { authApi } from '@/lib';
+import { useAuthStore } from '@/stores';
 
 const loginSchema = z.object({
-  email: z.string().email('Valid email required'),
-  password: z.string().min(1, 'Password required'),
+  email: z.string().min(1, 'Email or mobile number is required'),
+  password: z.string().min(1, 'Password is required'),
   totpCode: z.string().optional(),
   portal: z.enum(['owner', 'staff']),
 });
@@ -44,7 +44,7 @@ export default function LoginPage() {
       }
 
       setAuth(user, accessToken, refreshToken);
-      navigate(user.role === 'OWNER' ? '/owner/dashboard' : '/staff/dashboard');
+      navigate(user.role === 'OWNER' ? '/owner/dashboard' : '/staff/customers');
     } catch (err: any) {
       if (err.response?.data?.twoFARequired) {
         setTwoFARequired(true);
@@ -64,19 +64,13 @@ export default function LoginPage() {
         transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
         style={{ width: '100%', maxWidth: 420 }}
       >
-        {/* Logo */}
-        <div style={{ textAlign: 'center', marginBottom: '1.75rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '1rem' }}>
-            <img
-              src="/green_godavari_transparent.png"
-              alt="Green Godavari"
-              style={{ height: 64, maxWidth: 220, objectFit: 'contain' }}
-            />
-          </div>
-          <h1 style={{ fontSize: '1.6rem', color: 'var(--text-primary)', marginBottom: '0.2rem' }}>Green Godavari</h1>
-          <p style={{ color: 'var(--accent)', fontWeight: 700, fontSize: '0.8rem', letterSpacing: '0.08em' }}>
-            BUSINESS MANAGEMENT PORTAL
-          </p>
+        {/* Brand Logo */}
+        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '1.25rem' }}>
+          <img
+            src="/green_godavari_transparent.png"
+            alt="Green Godavari"
+            style={{ height: 44, width: 'auto', objectFit: 'contain' }}
+          />
         </div>
 
         {/* Portal selector */}
@@ -133,13 +127,15 @@ export default function LoginPage() {
 
           <form onSubmit={handleSubmit(onSubmit)} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             <div className="form-group">
-              <label className="input-label">Email</label>
+              <label className="input-label">
+                {isOwner ? 'Email or Mobile Number' : 'Mobile Number or Email'}
+              </label>
               <input
                 {...register('email')}
                 className="input"
-                type="email"
-                placeholder="you@company.com"
-                autoComplete="email"
+                type="text"
+                placeholder={isOwner ? "owner@company.com or 9876543210" : "9876543210 or staff@company.com"}
+                autoComplete="username"
               />
               {errors.email && <span className="input-error">{errors.email.message}</span>}
             </div>

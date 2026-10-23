@@ -6,18 +6,13 @@ const REDIS_URL = process.env.REDIS_URL || 'redis://localhost:6379';
 // ─── Queue Definitions ───────────────────────────────────────
 export const payslipQueue = new Bull('payslip-generation', REDIS_URL);
 export const reportEmailQueue = new Bull('report-email', REDIS_URL);
-export const smsReminderQueue = new Bull('sms-reminder', REDIS_URL);
-export const whatsappQueue = new Bull('whatsapp-reminder', REDIS_URL);
-export const attendanceSyncQueue = new Bull('attendance-sync', REDIS_URL);
 export const invoicePdfQueue = new Bull('invoice-pdf', REDIS_URL);
-export const virusScanQueue = new Bull('virus-scan', REDIS_URL);
 export const fcmQueue = new Bull('push-notification', REDIS_URL);
 
 // ─── Payslip Generation ──────────────────────────────────────
 payslipQueue.process(async (job) => {
   const { staffId, month, year } = job.data;
   logger.info(`Generating payslip for ${staffId} (${month}/${year})`);
-  // Dynamic import to avoid circular deps
   const { generatePayslipPdf } = await import('./processors/payslip');
   return generatePayslipPdf(staffId, month, year);
 });
@@ -30,36 +25,12 @@ reportEmailQueue.process(async (job) => {
   return sendReport(type, businessId, recipients, format);
 });
 
-// ─── SMS Reminder ────────────────────────────────────────────
-smsReminderQueue.process(async (job) => {
-  const { phone, message } = job.data;
-  logger.info(`Sending SMS to ${phone}`);
-  const { sendSms } = await import('./processors/sms');
-  return sendSms(phone, message);
-});
-
-// ─── WhatsApp Reminder ───────────────────────────────────────
-whatsappQueue.process(async (job) => {
-  const { phone, message } = job.data;
-  logger.info(`Sending WhatsApp to ${phone}`);
-  const { sendWhatsApp } = await import('./processors/sms');
-  return sendWhatsApp(phone, message);
-});
-
 // ─── Invoice PDF ─────────────────────────────────────────────
 invoicePdfQueue.process(async (job) => {
   const { invoiceId } = job.data;
   logger.info(`Generating invoice PDF: ${invoiceId}`);
   const { generateInvoicePdf } = await import('./processors/invoice');
   return generateInvoicePdf(invoiceId);
-});
-
-// ─── Virus Scan ──────────────────────────────────────────────
-virusScanQueue.process(async (job) => {
-  const { fileId, s3Key } = job.data;
-  logger.info(`Scanning file: ${fileId}`);
-  const { scanFile } = await import('./processors/virusScan');
-  return scanFile(fileId, s3Key);
 });
 
 // ─── FCM Push Notification ───────────────────────────────────
@@ -71,10 +42,9 @@ fcmQueue.process(async (job) => {
 });
 
 // ─── Global Error Handler ─────────────────────────────────────
-[payslipQueue, reportEmailQueue, smsReminderQueue, whatsappQueue,
-  invoicePdfQueue, virusScanQueue, fcmQueue, attendanceSyncQueue].forEach((q) => {
+[payslipQueue, reportEmailQueue, invoicePdfQueue, fcmQueue].forEach((q) => {
   q.on('failed', (job, err) => logger.error(`Queue ${q.name} job #${job.id} failed: ${err.message}`));
   q.on('completed', (job) => logger.debug(`Queue ${q.name} job #${job.id} completed`));
 });
 
-logger.info('📬 Bull queues initialized');
+logger.info('📬 Bull queues initialized (SMS and Twilio removed)');

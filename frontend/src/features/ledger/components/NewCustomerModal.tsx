@@ -1,0 +1,305 @@
+import React, { useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { X, UserPlus, Hotel, ShoppingBag, IndianRupee, Loader2 } from 'lucide-react';
+import { ledgerApi } from '@/lib';
+import { LedgerCategory } from '@/types';
+import { useNotificationStore } from '@/stores';
+
+export interface NewCustomerModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  defaultCategory?: LedgerCategory;
+  onSuccess?: (customerName: string) => void;
+}
+
+export const NewCustomerModal: React.FC<NewCustomerModalProps> = ({
+  isOpen,
+  onClose,
+  defaultCategory = 'HOTELS',
+  onSuccess,
+}) => {
+  const [name, setName] = useState('');
+  const [category, setCategory] = useState<LedgerCategory>(defaultCategory);
+  const [initialBalance, setInitialBalance] = useState('');
+  const [balanceType, setBalanceType] = useState<'CREDIT' | 'DEBIT'>('CREDIT');
+  const [note, setNote] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  // Reset when opened
+  React.useEffect(() => {
+    if (isOpen) {
+      setName('');
+      setCategory(defaultCategory);
+      setInitialBalance('');
+      setBalanceType('CREDIT');
+      setNote('');
+      setError('');
+    }
+  }, [isOpen, defaultCategory]);
+
+  if (!isOpen) return null;
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+
+    const trimmed = name.trim();
+    if (!trimmed) {
+      setError('Please enter a customer or business name');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const parsedAmount = parseFloat(initialBalance) || 0;
+
+      // 1. Create Customer in Supabase Cloud
+      await ledgerApi.createCustomer({
+        name: trimmed,
+        category,
+        creditLimit: 0,
+      });
+
+      // 2. If opening balance entered, record initial entry in Supabase Cloud
+      if (parsedAmount > 0) {
+        await ledgerApi.create({
+          customerName: trimmed,
+          category,
+          amount: parsedAmount,
+          type: balanceType,
+          description: note.trim() || 'Opening balance',
+          date: new Date().toISOString().split('T')[0],
+        });
+      }
+
+      if (onSuccess) onSuccess(trimmed);
+      useNotificationStore.getState().triggerScreenPopup({
+        title: 'Customer Added',
+        message: `${trimmed} (${category === 'SHOP' ? 'Shop' : 'Hotel'}) registered successfully.`,
+        type: 'success',
+      });
+      onClose();
+    } catch (err: any) {
+      setError(err.response?.data?.error || err.message || 'Failed to create customer account');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 500,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '1rem',
+      }}
+    >
+      {/* Backdrop */}
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        onClick={onClose}
+        style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)' }}
+      />
+
+      {/* Modal Card */}
+      <motion.div
+        initial={{ opacity: 0, scale: 0.95, y: 12 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.95, y: 12 }}
+        transition={{ type: 'spring', damping: 26, stiffness: 320 }}
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          position: 'relative',
+          zIndex: 1,
+          width: '100%',
+          maxWidth: 440,
+          maxHeight: 'calc(100vh - 2rem)',
+          overflowY: 'auto',
+          background: '#FFFFFF',
+          borderRadius: 14,
+          boxShadow: '0 20px 45px rgba(0,0,0,0.2)',
+          border: '1px solid var(--border)',
+        }}
+      >
+        <div
+          style={{
+            padding: '1.25rem 1.5rem',
+            borderBottom: '1px solid var(--border)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
+            <div
+              style={{
+                width: 36,
+                height: 36,
+                borderRadius: 8,
+                background: 'rgba(62,120,29,0.1)',
+                color: '#3E781D',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <UserPlus size={18} />
+            </div>
+            <div>
+              <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                Add New Customer
+              </h3>
+              <p style={{ margin: 0, fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                Authorized for Staff and Owner
+              </p>
+            </div>
+          </div>
+          <button onClick={onClose} className="btn btn-ghost btn-sm btn-icon">
+            <X size={16} />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} style={{ padding: '1.25rem 1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          {error && (
+            <div style={{ padding: '0.5rem 0.75rem', borderRadius: 6, background: '#FEE2E2', color: '#DC2626', fontSize: '0.8rem' }}>
+              {error}
+            </div>
+          )}
+
+          <div className="form-group">
+            <label className="input-label">Customer / Business Name *</label>
+            <input
+              className="input"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g. Hotel Grand Godavari"
+              autoFocus
+            />
+          </div>
+
+          <div className="form-group">
+            <label className="input-label">Business Category</label>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+              <button
+                type="button"
+                onClick={() => setCategory('HOTELS')}
+                style={{
+                  padding: '0.625rem',
+                  borderRadius: 8,
+                  border: `1.5px solid ${category === 'HOTELS' ? '#3E781D' : 'var(--border)'}`,
+                  background: category === 'HOTELS' ? 'rgba(62,120,29,0.08)' : 'transparent',
+                  color: category === 'HOTELS' ? '#3E781D' : 'var(--text-secondary)',
+                  fontWeight: 700,
+                  fontSize: '0.85rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '0.4rem',
+                  cursor: 'pointer',
+                }}
+              >
+                <Hotel size={16} /> Hotel
+              </button>
+              <button
+                type="button"
+                onClick={() => setCategory('SHOP')}
+                style={{
+                  padding: '0.625rem',
+                  borderRadius: 8,
+                  border: `1.5px solid ${category === 'SHOP' ? '#C47E08' : 'var(--border)'}`,
+                  background: category === 'SHOP' ? 'rgba(232,156,21,0.1)' : 'transparent',
+                  color: category === 'SHOP' ? '#C47E08' : 'var(--text-secondary)',
+                  fontWeight: 700,
+                  fontSize: '0.85rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '0.4rem',
+                  cursor: 'pointer',
+                }}
+              >
+                <ShoppingBag size={16} /> Shop
+              </button>
+            </div>
+          </div>
+
+          <div className="form-group">
+            <label className="input-label">Opening Balance (Optional)</label>
+            <div style={{ display: 'flex', gap: '0.5rem' }}>
+              <div style={{ position: 'relative', flex: 1 }}>
+                <span style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', fontWeight: 600 }}>₹</span>
+                <input
+                  type="number"
+                  step="0.01"
+                  className="input"
+                  value={initialBalance}
+                  onChange={(e) => setInitialBalance(e.target.value)}
+                  placeholder="0.00"
+                  style={{ paddingLeft: '1.75rem' }}
+                />
+              </div>
+              <div style={{ display: 'flex', borderRadius: 8, overflow: 'hidden', border: '1px solid var(--border)' }}>
+                <button
+                  type="button"
+                  onClick={() => setBalanceType('CREDIT')}
+                  style={{
+                    padding: '0.5rem 0.75rem',
+                    border: 'none',
+                    cursor: 'pointer',
+                    fontSize: '0.75rem',
+                    fontWeight: 700,
+                    background: balanceType === 'CREDIT' ? 'rgba(34,197,94,0.15)' : 'transparent',
+                    color: balanceType === 'CREDIT' ? '#16a34a' : 'var(--text-muted)',
+                  }}
+                >
+                  Credit
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBalanceType('DEBIT')}
+                  style={{
+                    padding: '0.5rem 0.75rem',
+                    border: 'none',
+                    cursor: 'pointer',
+                    fontSize: '0.75rem',
+                    fontWeight: 700,
+                    background: balanceType === 'DEBIT' ? 'rgba(239,68,68,0.15)' : 'transparent',
+                    color: balanceType === 'DEBIT' ? '#dc2626' : 'var(--text-muted)',
+                  }}
+                >
+                  Debit
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="form-group">
+            <label className="input-label">Contact / Account Note (Optional)</label>
+            <input
+              className="input"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="e.g. Phone number, owner name, or billing terms"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="btn btn-primary-owner"
+            style={{ width: '100%', justifyContent: 'center', marginTop: '0.5rem' }}
+          >
+            {loading ? <><Loader2 size={16} className="animate-spin" /> Adding Customer...</> : <><UserPlus size={16} /> Add Customer</>}
+          </button>
+        </form>
+      </motion.div>
+    </div>
+  );
+};

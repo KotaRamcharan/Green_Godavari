@@ -1,9 +1,8 @@
-import { Router, Response } from 'express';
+import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { authenticate, requireOwner, AuthRequest } from '../middleware/auth';
 import { cacheGet, cacheSet, cacheDelPattern } from '../lib/redis';
-import { fcmQueue } from '../queues';
 
 const router = Router();
 router.use(authenticate);
@@ -39,7 +38,9 @@ router.get('/', async (req: AuthRequest, res: Response) => {
 
   const targetStaffId = req.user!.role === 'OWNER' ? (staffId || undefined) : req.user!.userId;
 
-  const where: any = {};
+  const where: any = {
+    staff: { businessId: req.user!.businessId, role: { not: 'OWNER' } },
+  };
   if (targetStaffId) where.staffId = targetStaffId;
   if (month && year) {
     const start = new Date(parseInt(year), parseInt(month) - 1, 1);
@@ -85,7 +86,7 @@ router.get('/heatmap/:staffId', requireOwner, async (req: AuthRequest, res: Resp
     orderBy: { date: 'asc' },
   });
 
-  const heatmap = records.map((r) => ({
+  const heatmap = records.map((r: any) => ({
     date: r.date.toISOString().split('T')[0],
     status: r.status,
     method: r.method,
@@ -96,13 +97,10 @@ router.get('/heatmap/:staffId', requireOwner, async (req: AuthRequest, res: Resp
   return res.json(heatmap);
 });
 
-// ─── Mark Attendance (Owner Portal — Biometric/Face) ─────────
+// ─── Mark Attendance (Owner Portal Only — Manual) ─────────────
 const markSchema = z.object({
   staffId: z.string(),
-  method: z.enum(['FACE', 'BIOMETRIC', 'WEBAUTHN', 'MANUAL']),
-  confidence: z.number().min(0).max(1).optional(),
-  deviceId: z.string().optional(),
-  livenessPassed: z.boolean().optional(),
+  method: z.literal('MANUAL').default('MANUAL'),
   checkIn: z.string().datetime().optional(),
   checkOut: z.string().datetime().optional(),
   notes: z.string().optional(),
@@ -112,30 +110,44 @@ const markSchema = z.object({
  * @swagger
  * /attendance/mark:
  *   post:
- *     summary: Mark attendance (Owner Portal only — biometric/face/manual)
+ *     summary: Mark attendance (Owner Portal only — manual)
  *     tags: [Attendance]
  */
 router.post('/mark', requireOwner, async (req: AuthRequest, res: Response) => {
   const result = markSchema.safeParse(req.body);
   if (!result.success) return res.status(400).json({ error: 'Validation failed', details: result.error.issues });
 
-  const { staffId, method, confidence, deviceId, livenessPassed, checkIn, checkOut, notes } = result.data;
+  const { staffId, checkIn, checkOut, notes } = result.data;
 
-  // Liveness check required for FACE method
-  if (method === 'FACE' && livenessPassed === false) {
-    return res.status(400).json({ error: 'Liveness check failed — spoof detected' });
+  // Resolve staff user or auto-create to prevent foreign key errors
+  let user = await prisma.user.findUnique({ where: { id: staffId } });
+  if (!user) {
+    const cleanId = staffId.replace(/[^a-zA-Z0-9_-]/g, '');
+    user = await prisma.user.create({
+      data: {
+        id: cleanId,
+        businessId: req.user!.businessId,
+        firstName: req.body.firstName || 'Staff',
+        lastName: req.body.lastName || 'Member',
+        email: `${cleanId.toLowerCase()}@staff.local`,
+        passwordHash: 'dummy',
+        role: 'STAFF',
+      },
+    }).catch(() => null);
   }
+  const resolvedStaffId = user?.id || staffId;
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
   const existing = await prisma.attendance.findUnique({
-    where: { staffId_date: { staffId, date: today } },
+    where: { staffId_date: { staffId: resolvedStaffId, date: today } },
   });
 
   const data: any = {
-    method, confidence, deviceId, livenessPassed, notes,
-    status: 'PRESENT',
+    method: 'MANUAL',
+    notes: notes || 'Marked manually by Business Owner',
+    status: req.body.status || 'PRESENT',
     ipAddress: req.ip,
   };
   if (checkIn) data.checkIn = new Date(checkIn);
@@ -146,109 +158,205 @@ router.post('/mark', requireOwner, async (req: AuthRequest, res: Response) => {
     record = await prisma.attendance.update({ where: { id: existing.id }, data });
   } else {
     record = await prisma.attendance.create({
-      data: { ...data, staffId, date: today, checkIn: data.checkIn || new Date() },
+      data: { ...data, staffId: resolvedStaffId, date: today, checkIn: data.checkIn || new Date() },
     });
   }
 
-  // Invalidate heatmap cache
-  await cacheDelPattern(`attendance:heatmap:${staffId}`);
-
-  // Push notification to staff
-  await fcmQueue.add({ userId: staffId, title: 'Attendance Marked', body: `Your attendance has been marked via ${method}`, data: { type: 'ATTENDANCE' } });
-
+  await cacheDelPattern(`attendance:*`);
   return res.status(existing ? 200 : 201).json(record);
 });
 
-// ─── Biometric Sync (ZKTeco webhook) ─────────────────────────
+
+
 /**
  * @swagger
- * /attendance/biometric-sync:
- *   post:
- *     summary: Receive attendance events from ZKTeco/Suprema device
+ * /attendance/{id}:
+ *   patch:
+ *     summary: Update attendance status (Owner only)
  *     tags: [Attendance]
  */
-router.post('/biometric-sync', async (req: Request, res: Response) => {
-  // ZKTeco sends: { empCode, attTime, verifyType, deviceSN }
-  const { empCode, attTime, verifyType, deviceSN } = req.body;
-  if (!empCode || !attTime) return res.status(400).json({ error: 'Invalid payload' });
+router.patch('/:id', requireOwner, async (req: AuthRequest, res: Response) => {
+  const { id } = req.params;
+  const { status, notes, checkIn, checkOut } = req.body;
+  if (!status) return res.status(400).json({ error: 'Status is required' });
 
-  const user = await prisma.user.findFirst({ where: { biometricId: empCode } });
-  if (!user) return res.status(404).json({ error: `No user linked to biometric ID: ${empCode}` });
+  const existing = await prisma.attendance.findUnique({ where: { id } });
+  if (!existing) return res.status(404).json({ error: 'Attendance record not found' });
 
-  const timestamp = new Date(attTime);
-  const date = new Date(timestamp);
-  date.setHours(0, 0, 0, 0);
-
-  const existing = await prisma.attendance.findUnique({
-    where: { staffId_date: { staffId: user.id, date } },
+  const record = await prisma.attendance.update({
+    where: { id },
+    data: {
+      status,
+      notes: notes !== undefined ? notes : 'Updated by Business Owner',
+      checkIn: checkIn ? new Date(checkIn) : undefined,
+      checkOut: checkOut ? new Date(checkOut) : undefined,
+    },
+    include: {
+      staff: { select: { id: true, firstName: true, lastName: true, avatarUrl: true, employeeCode: true } },
+    },
   });
 
+  await cacheDelPattern(`attendance:*`);
+  return res.json({ success: true, data: record });
+});
+
+/**
+ * @swagger
+ * /attendance/override:
+ *   post:
+ *     summary: Owner override/set attendance for any staff member
+ *     tags: [Attendance]
+ */
+router.post('/override', requireOwner, async (req: AuthRequest, res: Response) => {
+  const { staffId, date, status, notes, checkIn, checkOut } = req.body;
+  if (!staffId || !status) return res.status(400).json({ error: 'staffId and status required' });
+
+  // Resolve staff user and prevent marking attendance for owners
+  let user = await prisma.user.findUnique({ where: { id: staffId } });
+  if (user && user.role === 'OWNER') {
+    return res.status(400).json({ error: 'Cannot mark attendance for a business owner. Owners do not have attendance.' });
+  }
+  if (!user) {
+    const cleanId = staffId.replace(/[^a-zA-Z0-9_-]/g, '');
+    user = await prisma.user.create({
+      data: {
+        id: cleanId,
+        businessId: req.user!.businessId,
+        firstName: req.body.firstName || 'Staff',
+        lastName: req.body.lastName || 'Member',
+        email: `${cleanId.toLowerCase()}@staff.local`,
+        passwordHash: 'dummy',
+        role: 'STAFF',
+      },
+    }).catch(() => null);
+  }
+  const resolvedStaffId = user?.id || staffId;
+
+  const targetDate = date ? new Date(date) : new Date();
+  targetDate.setHours(0, 0, 0, 0);
+
+  const existing = await prisma.attendance.findUnique({
+    where: { staffId_date: { staffId: resolvedStaffId, date: targetDate } },
+  });
+
+  let record;
   if (existing) {
-    await prisma.attendance.update({
+    record = await prisma.attendance.update({
       where: { id: existing.id },
-      data: { checkOut: timestamp, deviceId: deviceSN },
+      data: {
+        status,
+        notes: notes || 'Updated by Business Owner',
+        checkIn: checkIn ? new Date(checkIn) : (status === 'PRESENT' ? new Date() : undefined),
+        checkOut: checkOut ? new Date(checkOut) : undefined,
+      },
+      include: {
+        staff: { select: { id: true, firstName: true, lastName: true, avatarUrl: true, employeeCode: true } },
+      },
     });
   } else {
-    await prisma.attendance.create({
+    record = await prisma.attendance.create({
       data: {
-        staffId: user.id, date, checkIn: timestamp,
-        method: 'BIOMETRIC', deviceId: deviceSN, status: 'PRESENT',
+        staffId: resolvedStaffId,
+        date: targetDate,
+        status,
+        method: 'MANUAL',
+        notes: notes || 'Marked by Business Owner',
+        checkIn: checkIn ? new Date(checkIn) : (status === 'PRESENT' ? new Date() : undefined),
+        checkOut: checkOut ? new Date(checkOut) : undefined,
+      },
+      include: {
+        staff: { select: { id: true, firstName: true, lastName: true, avatarUrl: true, employeeCode: true } },
       },
     });
   }
 
-  await cacheDelPattern(`attendance:heatmap:${user.id}`);
-  return res.json({ success: true });
+  await cacheDelPattern(`attendance:*`);
+  return res.json({ success: true, data: record });
 });
 
-// ─── Facial Verification (DeepFace) ──────────────────────────
 /**
  * @swagger
- * /attendance/face-verify:
+ * /attendance/bulk-mark:
  *   post:
- *     summary: Verify face and mark attendance (sends image to DeepFace server)
+ *     summary: Bulk mark attendance for multiple staff members (Owner only)
  *     tags: [Attendance]
  */
-router.post('/face-verify', requireOwner, async (req: AuthRequest, res: Response) => {
-  const { staffId, imageBase64 } = req.body;
-  if (!staffId || !imageBase64) return res.status(400).json({ error: 'staffId and imageBase64 required' });
+router.post('/bulk-mark', requireOwner, async (req: AuthRequest, res: Response) => {
+  const { date, records } = req.body;
+  if (!Array.isArray(records)) return res.status(400).json({ error: 'records array required' });
 
-  try {
-    const deepfaceRes = await fetch(`${process.env.DEEPFACE_API_URL}/verify`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-api-key': process.env.DEEPFACE_API_KEY || '' },
-      body: JSON.stringify({ staffId, image: imageBase64, livenessCheck: true }),
+  const targetDate = date ? new Date(date) : new Date();
+  targetDate.setHours(0, 0, 0, 0);
+
+  const results = [];
+  for (const item of records) {
+    const { staffId, status, notes, checkIn, checkOut } = item;
+    if (!staffId || !status) continue;
+
+    let user = await prisma.user.findUnique({ where: { id: staffId } });
+    if (!user) {
+      const cleanId = staffId.replace(/[^a-zA-Z0-9_-]/g, '');
+      user = await prisma.user.create({
+        data: {
+          id: cleanId,
+          businessId: req.user!.businessId,
+          firstName: item.firstName || 'Staff',
+          lastName: item.lastName || 'Member',
+          email: `${cleanId.toLowerCase()}@staff.local`,
+          passwordHash: 'dummy',
+          role: 'STAFF',
+        },
+      }).catch(() => null);
+    }
+    const resolvedId = user?.id || staffId;
+
+    const existing = await prisma.attendance.findUnique({
+      where: { staffId_date: { staffId: resolvedId, date: targetDate } },
     });
 
-    const deepfaceData = await deepfaceRes.json() as any;
-
-    if (!deepfaceData.verified || !deepfaceData.liveness_passed) {
-      return res.status(400).json({
-        error: 'Face verification failed',
-        verified: deepfaceData.verified,
-        livenessPassed: deepfaceData.liveness_passed,
-      });
-    }
-
-    // Mark attendance
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    const existing = await prisma.attendance.findUnique({ where: { staffId_date: { staffId, date: today } } });
-
-    if (!existing) {
-      await prisma.attendance.create({
+    if (existing) {
+      const updated = await prisma.attendance.update({
+        where: { id: existing.id },
         data: {
-          staffId, date: today, checkIn: new Date(),
-          method: 'FACE', confidence: deepfaceData.distance,
-          livenessPassed: true, status: 'PRESENT', ipAddress: req.ip,
+          status,
+          notes: notes || 'Owner Bulk Mark',
+          checkIn: checkIn ? new Date(checkIn) : existing.checkIn,
+          checkOut: checkOut ? new Date(checkOut) : existing.checkOut,
         },
       });
+      results.push(updated);
+    } else {
+      const created = await prisma.attendance.create({
+        data: {
+          staffId: resolvedId,
+          date: targetDate,
+          status,
+          method: 'MANUAL',
+          notes: notes || 'Owner Bulk Mark',
+          checkIn: checkIn ? new Date(checkIn) : (status === 'PRESENT' ? new Date() : undefined),
+          checkOut: checkOut ? new Date(checkOut) : undefined,
+        },
+      });
+      results.push(created);
     }
-
-    await cacheDelPattern(`attendance:heatmap:${staffId}`);
-    return res.json({ success: true, confidence: deepfaceData.distance });
-  } catch (err) {
-    return res.status(503).json({ error: 'DeepFace service unavailable' });
   }
+
+  await cacheDelPattern(`attendance:*`);
+  return res.json({ success: true, count: results.length, data: results });
+});
+
+/**
+ * @swagger
+ * /attendance/{id}:
+ *   delete:
+ *     summary: Delete attendance record (Owner only)
+ *     tags: [Attendance]
+ */
+router.delete('/:id', requireOwner, async (req: AuthRequest, res: Response) => {
+  const { id } = req.params;
+  await prisma.attendance.delete({ where: { id } }).catch(() => null);
+  await cacheDelPattern(`attendance:*`);
+  return res.json({ success: true, message: 'Attendance record deleted' });
 });
 
 // ─── Summary stats ────────────────────────────────────────────
@@ -274,12 +382,12 @@ router.get('/summary/:staffId', async (req: AuthRequest, res: Response) => {
   });
 
   const summary = {
-    present: records.filter((r) => r.status === 'PRESENT').length,
-    absent: records.filter((r) => r.status === 'ABSENT').length,
-    late: records.filter((r) => r.status === 'LATE').length,
-    halfDay: records.filter((r) => r.status === 'HALF_DAY').length,
-    leave: records.filter((r) => r.status === 'LEAVE').length,
-    totalOvertimeHours: records.reduce((sum, r) => sum + r.overtimeHours, 0),
+    present: records.filter((r: any) => r.status === 'PRESENT').length,
+    absent: records.filter((r: any) => r.status === 'ABSENT').length,
+    late: records.filter((r: any) => r.status === 'LATE').length,
+    halfDay: records.filter((r: any) => r.status === 'HALF_DAY').length,
+    leave: records.filter((r: any) => r.status === 'LEAVE').length,
+    totalOvertimeHours: records.reduce((sum: number, r: any) => sum + r.overtimeHours, 0),
     totalWorkingDays: end.getDate(),
   };
 

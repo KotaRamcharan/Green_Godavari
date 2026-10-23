@@ -10,6 +10,7 @@ import {
 } from '../lib/jwt';
 import { authenticate, AuthRequest } from '../middleware/auth';
 import { cacheSet, cacheDel } from '../lib/redis';
+import { logger } from '../lib/logger';
 
 const router = Router();
 
@@ -24,8 +25,8 @@ const registerSchema = z.object({
 });
 
 const loginSchema = z.object({
-  email: z.string().email(),
-  password: z.string(),
+  email: z.string().min(1, 'Email or mobile number is required'),
+  password: z.string().min(1, 'Password is required'),
   totpCode: z.string().optional(),
 });
 
@@ -58,41 +59,60 @@ const refreshSchema = z.object({ refreshToken: z.string() });
  *       409: { description: Email already in use }
  */
 router.post('/register', async (req: Request, res: Response) => {
-  const result = registerSchema.safeParse(req.body);
-  if (!result.success) return res.status(400).json({ error: 'Validation failed', details: result.error.issues });
+  try {
+    const result = registerSchema.safeParse(req.body);
+    if (!result.success) return res.status(400).json({ error: 'Validation failed', details: result.error.issues });
 
-  const { businessName, firstName, lastName, email, phone, password } = result.data;
+    const { businessName, firstName, lastName, email, phone, password } = result.data;
 
-  const existing = await prisma.user.findUnique({ where: { email } });
-  if (existing) return res.status(409).json({ error: 'Email already registered' });
+    const existing = await prisma.user.findUnique({ where: { email } });
+    if (existing) return res.status(409).json({ error: 'Email already registered' });
 
-  const passwordHash = await bcrypt.hash(password, 12);
+    const passwordHash = await bcrypt.hash(password, 12);
 
-  const [business, user] = await prisma.$transaction(async (tx) => {
-    const biz = await tx.business.create({
-      data: { name: businessName, email },
-    });
-    const u = await tx.user.create({
+    const business = await prisma.business.create({
       data: {
-        businessId: biz.id, firstName, lastName,
-        email, phone, passwordHash, role: 'OWNER',
+        name: businessName,
+        email,
+        users: {
+          create: {
+            firstName,
+            lastName,
+            email,
+            phone,
+            passwordHash,
+            role: 'OWNER',
+          },
+        },
+        branches: {
+          create: {
+            name: 'Head Office',
+            isHead: true,
+          },
+        },
+      },
+      include: {
+        users: true,
       },
     });
-    await tx.branch.create({ data: { businessId: biz.id, name: 'Head Office', isHead: true } });
-    return [biz, u];
-  });
 
-  const payload = { userId: user.id, businessId: business.id, role: user.role, email: user.email };
-  const accessToken = signAccessToken(payload);
-  const refreshToken = signRefreshToken(payload);
-  await saveRefreshToken(user.id, refreshToken);
+    const user = business.users[0];
 
-  return res.status(201).json({
-    message: 'Registration successful',
-    accessToken,
-    refreshToken,
-    user: { id: user.id, email: user.email, firstName: user.firstName, role: user.role, businessId: business.id },
-  });
+    const payload = { userId: user.id, businessId: business.id, role: user.role, email: user.email };
+    const accessToken = signAccessToken(payload);
+    const refreshToken = signRefreshToken(payload);
+    await saveRefreshToken(user.id, refreshToken);
+
+    return res.status(201).json({
+      message: 'Registration successful',
+      accessToken,
+      refreshToken,
+      user: { id: user.id, email: user.email, firstName: user.firstName, role: user.role, businessId: business.id },
+    });
+  } catch (err: any) {
+    logger.error('Registration failed:', err);
+    return res.status(500).json({ error: err.message || 'Registration failed' });
+  }
 });
 
 /**
@@ -122,10 +142,21 @@ router.post('/login', async (req: Request, res: Response) => {
   const result = loginSchema.safeParse(req.body);
   if (!result.success) return res.status(400).json({ error: 'Validation failed', details: result.error.issues });
 
-  const { email, password, totpCode } = result.data;
+  const { email: rawIdentifier, password, totpCode } = result.data;
+  const trimmed = rawIdentifier.trim();
+  const cleanDigits = trimmed.replace(/[^0-9]/g, '');
 
-  const user = await prisma.user.findUnique({
-    where: { email },
+  const phoneCandidates = cleanDigits.length >= 10
+    ? [trimmed, cleanDigits, cleanDigits.slice(-10), `+91${cleanDigits.slice(-10)}`, `+91 ${cleanDigits.slice(-10)}`]
+    : (cleanDigits.length > 0 ? [trimmed, cleanDigits] : []);
+
+  const user = await prisma.user.findFirst({
+    where: {
+      OR: [
+        { email: { equals: trimmed, mode: 'insensitive' } },
+        ...(phoneCandidates.length > 0 ? [{ phone: { in: phoneCandidates } }] : []),
+      ],
+    },
     include: { business: { select: { id: true, name: true } } },
   });
 

@@ -4,455 +4,23 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   TrendingUp, TrendingDown, Plus, X, Loader2,
-  Hotel, ShoppingBag, Calendar, Search, User2,
+  Hotel, ShoppingBag, Calendar as CalendarIcon, Search, User2, UserPlus,
   BookOpen, LayoutGrid, List, ArrowUpRight, ArrowDownLeft,
-  BarChart3, ChevronDown, ChevronUp, Activity,
 } from 'lucide-react';
-import {
-  ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip,
-  CartesianGrid, AreaChart, Area, Legend,
-} from 'recharts';
-import { ledgerApi } from '@/lib/api';
-import { addStoredLedgerEntry, mergeLedgerEntries } from '@/lib/ledgerStorage';
+import { type DateRange } from 'react-day-picker';
+import { Calendar as CalendarUI } from '@/components/ui/calendar';
+import { ledgerApi } from '@/lib';
+import { EntryModal, CustomerDrawer, NewCustomerModal } from '@/features/ledger';
 
 // ── Types ─────────────────────────────────────────────────────
 type Category = 'ALL' | 'HOTELS' | 'SHOP';
-type ViewMode = 'CARDS' | 'TABLE';
+type ViewMode = 'CARDS' | 'TABLE' | 'CALENDAR';
 
 const CATEGORIES: { key: Category; label: string; icon: any; color: string; bg: string }[] = [
-  { key: 'ALL',    label: 'All Khata', icon: BookOpen,    color: '#3E781D', bg: 'rgba(62,120,29,0.08)'  },
-  { key: 'HOTELS', label: 'Hotels',    icon: Hotel,       color: '#3E781D', bg: 'rgba(62,120,29,0.08)'  },
-  { key: 'SHOP',   label: 'Shop',      icon: ShoppingBag, color: '#C47E08', bg: 'rgba(232,156,21,0.1)'  },
+  { key: 'ALL',    label: 'All',    icon: BookOpen,    color: '#3E781D', bg: 'rgba(62,120,29,0.08)'  },
+  { key: 'HOTELS', label: 'Hotels', icon: Hotel,       color: '#3E781D', bg: 'rgba(62,120,29,0.08)'  },
+  { key: 'SHOP',   label: 'Shops',  icon: ShoppingBag, color: '#C47E08', bg: 'rgba(232,156,21,0.1)'  },
 ];
-
-// ── Customer Detail Drawer ─────────────────────────────────────
-function CustomerDrawer({
-  name, entries, onClose, onAddEntry,
-}: { name: string; entries: any[]; onClose: () => void; onAddEntry: () => void }) {
-  const totalCredit = entries.filter((e) => e.type === 'CREDIT').reduce((s, e) => s + e.amount, 0);
-  const totalDebit  = entries.filter((e) => e.type === 'DEBIT').reduce((s, e) => s + e.amount, 0);
-  const balance     = totalCredit - totalDebit;
-  const fmt = (n: number) => `₹${Math.abs(n).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
-
-  // Running balance in chronological order
-  const sorted = [...entries].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-  let running = 0;
-  const withBal = sorted.map((e) => {
-    running += e.type === 'CREDIT' ? e.amount : -e.amount;
-    return { ...e, runningBalance: running };
-  }).reverse();
-
-  return (
-    <>
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        onClick={onClose}
-        style={{
-          position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)',
-          zIndex: 300, backdropFilter: 'blur(3px)',
-        }}
-      />
-      <motion.div
-        initial={{ x: '100%' }}
-        animate={{ x: 0 }}
-        exit={{ x: '100%' }}
-        transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-        style={{
-          position: 'fixed', right: 0, top: 0, bottom: 0, width: '100%', maxWidth: 460,
-          background: '#FFFFFF', borderLeft: '1px solid var(--border)',
-          zIndex: 301, display: 'flex', flexDirection: 'column',
-          boxShadow: 'var(--shadow-xl)',
-        }}
-      >
-        {/* Drawer Header */}
-        <div style={{
-          padding: '1.25rem 1.5rem', borderBottom: '1px solid var(--border)',
-          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <div style={{
-              width: 42, height: 42, borderRadius: 12,
-              background: 'linear-gradient(135deg, #3E781D 0%, #2A5413 100%)',
-              color: '#FFFFFF', display: 'flex', alignItems: 'center',
-              justifyContent: 'center', fontWeight: 800, fontSize: '1.1rem',
-              boxShadow: '0 4px 10px rgba(62,120,29,0.25)',
-            }}>
-              {name ? name[0].toUpperCase() : 'C'}
-            </div>
-            <div>
-              <div style={{ fontWeight: 800, fontSize: '1.05rem', color: 'var(--text-primary)' }}>{name}</div>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                {entries.length} recorded transaction{entries.length !== 1 ? 's' : ''}
-              </div>
-            </div>
-          </div>
-          <button onClick={onClose} className="btn btn-ghost btn-icon btn-sm">
-            <X size={16} />
-          </button>
-        </div>
-
-        {/* Drawer Summary Balance */}
-        <div style={{
-          padding: '1.25rem 1.5rem', background: 'var(--bg-overlay)',
-          borderBottom: '1px solid var(--border)', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.75rem',
-        }}>
-          <div style={{ background: '#FFFFFF', padding: '0.75rem', borderRadius: 8, border: '1px solid var(--border)' }}>
-            <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Credit</div>
-            <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#16A34A', marginTop: '0.2rem' }}>+{fmt(totalCredit)}</div>
-          </div>
-          <div style={{ background: '#FFFFFF', padding: '0.75rem', borderRadius: 8, border: '1px solid var(--border)' }}>
-            <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Debit</div>
-            <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#DC2626', marginTop: '0.2rem' }}>−{fmt(totalDebit)}</div>
-          </div>
-          <div style={{ background: '#FFFFFF', padding: '0.75rem', borderRadius: 8, border: '1px solid var(--border)' }}>
-            <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Balance</div>
-            <div style={{ fontSize: '0.95rem', fontWeight: 800, color: balance >= 0 ? '#16A34A' : '#DC2626', marginTop: '0.2rem' }}>
-              {balance < 0 ? '−' : ''}{fmt(balance)}
-            </div>
-          </div>
-        </div>
-
-        {/* Action button */}
-        <div style={{ padding: '0.875rem 1.5rem', borderBottom: '1px solid var(--border)' }}>
-          <button
-            onClick={onAddEntry}
-            className="btn btn-primary-owner"
-            style={{ width: '100%', justifyContent: 'center' }}
-          >
-            <Plus size={15} /> Add Entry for {name}
-          </button>
-        </div>
-
-        {/* Transactions list */}
-        <div style={{ flex: 1, overflowY: 'auto', padding: '1rem 1.5rem', display: 'flex', flexDirection: 'column', gap: '0.625rem' }}>
-          <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            Transaction History
-          </div>
-          {withBal.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '2.5rem 0', color: 'var(--text-disabled)' }}>
-              No transactions recorded yet
-            </div>
-          ) : (
-            withBal.map((e, i) => (
-              <div
-                key={e.id || i}
-                style={{
-                  display: 'flex', alignItems: 'center', gap: '0.75rem',
-                  padding: '0.75rem', background: '#FFFFFF', borderRadius: 8,
-                  border: '1px solid var(--border)',
-                }}
-              >
-                <div style={{
-                  width: 32, height: 32, borderRadius: 8,
-                  background: e.type === 'CREDIT' ? 'rgba(22,163,74,0.1)' : 'rgba(220,38,38,0.1)',
-                  color: e.type === 'CREDIT' ? '#16A34A' : '#DC2626',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-                }}>
-                  {e.type === 'CREDIT' ? <ArrowDownLeft size={16} /> : <ArrowUpRight size={16} />}
-                </div>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontWeight: 600, fontSize: '0.85rem' }}>
-                    {new Date(e.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
-                  </div>
-                  <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                    {e.category === 'SHOP' ? 'Shop Khata' : 'Hotels Khata'}
-                  </div>
-                </div>
-                <div style={{ textAlign: 'right' }}>
-                  <div style={{
-                    fontWeight: 700, fontSize: '0.9rem',
-                    color: e.type === 'CREDIT' ? '#16A34A' : '#DC2626',
-                    fontFamily: 'Outfit',
-                  }}>
-                    {e.type === 'CREDIT' ? '+' : '−'} {fmt(e.amount)}
-                  </div>
-                  <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
-                    bal: {e.runningBalance < 0 ? '−' : ''}{fmt(e.runningBalance)}
-                  </div>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-      </motion.div>
-    </>
-  );
-}
-
-// ── New Entry Modal ────────────────────────────────────────────
-function EntryModal({
-  defaultCategory, defaultCustomer, onClose, onSuccess, existingCustomers,
-}: {
-  defaultCategory: 'HOTELS' | 'SHOP';
-  defaultCustomer?: string;
-  onClose: () => void;
-  onSuccess: () => void;
-  existingCustomers: string[];
-}) {
-  const [type, setType] = useState<'CREDIT' | 'DEBIT'>('CREDIT');
-  const [category, setCategory] = useState<'HOTELS' | 'SHOP'>(defaultCategory);
-  const [customerName, setCustomerName] = useState(defaultCustomer || '');
-  const [amount, setAmount] = useState('');
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
-  const [error, setError] = useState('');
-  const queryClient = useQueryClient();
-
-  const mutation = useMutation({
-    mutationFn: async () => {
-      try {
-        return await ledgerApi.create({
-          type,
-          customerName: customerName.trim(),
-          amount: parseFloat(amount),
-          date,
-          category,
-        });
-      } catch (err: any) {
-        // Fallback to storing locally so entries work seamlessly even if offline/dev mode
-        const localEntry = addStoredLedgerEntry({
-          type,
-          customerName: customerName.trim(),
-          amount: parseFloat(amount),
-          date,
-          category,
-        });
-        return { data: localEntry };
-      }
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['ledger'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      onSuccess();
-      onClose();
-    },
-    onError: (e: any) => setError(e.response?.data?.error || 'Failed to save entry'),
-  });
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    if (!defaultCustomer && !customerName.trim()) {
-      setError('Please enter a customer name');
-      return;
-    }
-    if (!amount || parseFloat(amount) <= 0) {
-      setError('Please enter a valid amount');
-      return;
-    }
-    mutation.mutate();
-  };
-
-  return (
-    <AnimatePresence>
-      <motion.div
-        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-        onClick={onClose}
-        style={{
-          position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 400,
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          padding: '1rem', backdropFilter: 'blur(4px)',
-        }}
-      >
-        <motion.div
-          initial={{ scale: 0.96, y: 16 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.96 }}
-          onClick={(e) => e.stopPropagation()}
-          style={{
-            width: '100%', maxWidth: 440, maxHeight: '90vh',
-            display: 'flex', flexDirection: 'column',
-            background: '#FFFFFF', border: '1px solid var(--border)',
-            borderRadius: 'var(--radius-xl)', overflow: 'hidden', boxShadow: 'var(--shadow-xl)',
-          }}
-        >
-          {/* Header */}
-          <div style={{
-            padding: '1.25rem 1.5rem', borderBottom: '1px solid var(--border)',
-            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            flexShrink: 0,
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
-              <div style={{
-                width: 34, height: 34, borderRadius: 8,
-                background: category === 'HOTELS' ? 'rgba(62,120,29,0.1)' : 'rgba(232,156,21,0.12)',
-                color: category === 'HOTELS' ? '#3E781D' : '#C47E08',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-              }}>
-                {category === 'HOTELS' ? <Hotel size={17} /> : <ShoppingBag size={17} />}
-              </div>
-              <div>
-                <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary)' }}>
-                  {defaultCustomer ? `New Entry — ${defaultCustomer}` : 'New Khata Entry'}
-                </div>
-                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                  Record a credit or debit entry
-                </div>
-              </div>
-            </div>
-            <button onClick={onClose} className="btn btn-ghost btn-icon btn-sm">
-              <X size={15} />
-            </button>
-          </div>
-
-          {/* Form */}
-          <form onSubmit={handleSubmit} style={{ padding: '1.25rem 1.5rem 1.5rem', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-            {/* Credit / Debit toggle */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
-              {(['CREDIT', 'DEBIT'] as const).map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => setType(t)}
-                  style={{
-                    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem',
-                    padding: '0.85rem', borderRadius: 8, cursor: 'pointer',
-                    border: `1px solid ${type === t
-                      ? (t === 'CREDIT' ? 'rgba(22,163,74,0.4)' : 'rgba(220,38,38,0.4)')
-                      : 'var(--border)'}`,
-                    background: type === t
-                      ? (t === 'CREDIT' ? 'rgba(22,163,74,0.08)' : 'rgba(220,38,38,0.08)')
-                      : '#FFFFFF',
-                    color: type === t
-                      ? (t === 'CREDIT' ? '#16A34A' : '#DC2626')
-                      : 'var(--text-secondary)',
-                    fontWeight: 700, fontSize: '0.9rem', transition: 'all 0.15s',
-                  }}
-                >
-                  {t === 'CREDIT' ? <TrendingUp size={15} /> : <TrendingDown size={15} />}
-                  {t}
-                </button>
-              ))}
-            </div>
-
-            {/* Category Toggle */}
-            <div>
-              <label className="input-label" style={{ marginBottom: '0.35rem' }}>Category</label>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
-                {[
-                  { key: 'HOTELS', label: 'Hotels', icon: Hotel, color: '#3E781D', bg: 'rgba(62,120,29,0.08)' },
-                  { key: 'SHOP',   label: 'Shop',   icon: ShoppingBag, color: '#C47E08', bg: 'rgba(232,156,21,0.1)' },
-                ].map(({ key, label, icon: Icon, color, bg }) => {
-                  const isSel = category === key;
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => setCategory(key as any)}
-                      style={{
-                        display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem',
-                        padding: '0.625rem', borderRadius: 8, cursor: 'pointer',
-                        border: `1px solid ${isSel ? color : 'var(--border)'}`,
-                        background: isSel ? bg : '#FFFFFF',
-                        color: isSel ? color : 'var(--text-secondary)',
-                        fontWeight: isSel ? 700 : 500, fontSize: '0.85rem',
-                      }}
-                    >
-                      <Icon size={14} /> {label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Customer Name */}
-            {!defaultCustomer && (
-              <div className="form-group">
-                <label className="input-label">
-                  <User2 size={11} style={{ display: 'inline', marginRight: 4 }} />
-                  Customer Name
-                </label>
-                <input
-                  value={customerName}
-                  onChange={(e) => setCustomerName(e.target.value)}
-                  className="input"
-                  placeholder="e.g. Ravi Hotel, Sharma Traders..."
-                  autoFocus
-                  list="owner-customer-suggestions"
-                />
-                <datalist id="owner-customer-suggestions">
-                  {existingCustomers.map((c) => (
-                    <option key={c} value={c} />
-                  ))}
-                </datalist>
-              </div>
-            )}
-
-            {/* Amount */}
-            <div className="form-group">
-              <label className="input-label">Amount (₹)</label>
-              <div style={{ position: 'relative' }}>
-                <span style={{
-                  position: 'absolute', left: '0.75rem', top: '50%',
-                  transform: 'translateY(-50%)', color: 'var(--text-muted)', fontWeight: 600,
-                }}>₹</span>
-                <input
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  className="input"
-                  type="number"
-                  step="0.01"
-                  min="0.01"
-                  placeholder="0"
-                  style={{ paddingLeft: '1.75rem', fontSize: '1.1rem', fontWeight: 700 }}
-                  autoFocus={!!defaultCustomer}
-                />
-              </div>
-            </div>
-
-            {/* Date */}
-            <div className="form-group">
-              <label className="input-label">
-                <Calendar size={11} style={{ display: 'inline', marginRight: 4 }} />
-                Date
-              </label>
-              <input
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="input"
-                type="date"
-              />
-            </div>
-
-            {error && (
-              <div style={{
-                padding: '0.5rem 0.75rem', borderRadius: 8,
-                background: 'rgba(220,38,38,0.08)', color: '#DC2626',
-                fontSize: '0.8rem', border: '1px solid rgba(220,38,38,0.2)',
-              }}>
-                {error}
-              </div>
-            )}
-
-            {/* Actions */}
-            <div style={{ display: 'flex', gap: '0.625rem', marginTop: '0.25rem' }}>
-              <button
-                type="button"
-                className="btn btn-ghost"
-                onClick={onClose}
-                style={{ flex: 1 }}
-                disabled={mutation.isPending}
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="btn btn-primary-owner"
-                style={{ flex: 2, justifyContent: 'center' }}
-                disabled={mutation.isPending}
-              >
-                {mutation.isPending ? (
-                  <><Loader2 size={15} className="animate-spin" /> Saving...</>
-                ) : (
-                  <><Plus size={15} /> Save Entry</>
-                )}
-              </button>
-            </div>
-          </form>
-        </motion.div>
-      </motion.div>
-    </AnimatePresence>
-  );
-}
 
 // ── Main Ledger Page ───────────────────────────────────────────
 export default function LedgerPage() {
@@ -468,32 +36,39 @@ export default function LedgerPage() {
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<'ALL' | 'CREDIT' | 'DEBIT'>('ALL');
 
-  // Day-to-Day Graph Controls
-  const [timeRange, setTimeRange] = useState<'7D' | '14D' | '30D' | 'ALL'>('14D');
-  const [graphType, setGraphType] = useState<'BAR' | 'AREA'>('BAR');
-  const [showGraph, setShowGraph] = useState(true);
+  // Date Range state for Calendar View
+  const [dateRange, setDateRange] = useState<DateRange | undefined>(() => {
+    const to = new Date();
+    const from = new Date();
+    from.setDate(to.getDate() - 30);
+    return { from, to };
+  });
 
   // Modals & Drawers
   const [showEntryModal, setShowEntryModal] = useState(false);
+  const [showNewCustomerModal, setShowNewCustomerModal] = useState(false);
   const [entryForCustomer, setEntryForCustomer] = useState<string | undefined>(undefined);
   const [selectedCustomer, setSelectedCustomer] = useState<string | null>(null);
 
-  // Fetch all ledger entries
+  // Fetch all cloud ledger entries from Supabase
   const { data, isLoading } = useQuery({
     queryKey: ['ledger', 'owner-all-entries'],
     queryFn: () => ledgerApi.list({ limit: 1000 }).then((r) => r.data).catch(() => ({ data: [] })),
   });
 
-  const [localVersion, setLocalVersion] = useState(0);
-  useEffect(() => {
-    const handler = () => setLocalVersion((v) => v + 1);
-    window.addEventListener('buzcore-ledger-updated', handler);
-    return () => window.removeEventListener('buzcore-ledger-updated', handler);
-  }, []);
+  // Fetch cloud customers from Supabase
+  const { data: customerData } = useQuery({
+    queryKey: ['customers'],
+    queryFn: () => ledgerApi.getCustomers().then((r) => r.data).catch(() => ({ data: [] })),
+  });
 
   const allEntries: any[] = useMemo(() => {
-    return mergeLedgerEntries(data?.data);
-  }, [data, localVersion]);
+    return (data?.data || []).map((e: any) => ({
+      ...e,
+      customerName: e.customer?.name || e.customerName || 'General Customer',
+      category: e.customer?.notes === 'SHOP' ? 'SHOP' : (e.category || 'HOTELS'),
+    }));
+  }, [data]);
 
   // Filter entries based on active Category
   const categoryEntries = useMemo(() => {
@@ -503,74 +78,69 @@ export default function LedgerPage() {
     });
   }, [allEntries, activeCategory]);
 
-  // Daily grouped data for Day-to-Day History Graph
-  const dailyChartData = useMemo(() => {
-    const dayMap: Record<string, {
-      date: string;
-      label: string;
-      credit: number;
-      debit: number;
-      net: number;
-      count: number;
-    }> = {};
-
-    categoryEntries.forEach((e: any) => {
-      if (!e.date) return;
-      const key = e.date.split('T')[0];
-      if (!dayMap[key]) {
-        const d = new Date(key);
-        const label = isNaN(d.getTime()) ? key : d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
-        dayMap[key] = { date: key, label, credit: 0, debit: 0, net: 0, count: 0 };
-      }
-      if (e.type === 'CREDIT') {
-        dayMap[key].credit += e.amount;
-      } else {
-        dayMap[key].debit += e.amount;
-      }
-      dayMap[key].net = dayMap[key].credit - dayMap[key].debit;
-      dayMap[key].count += 1;
-    });
-
-    const sortedDays = Object.values(dayMap).sort(
-      (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
-    );
-
-    if (timeRange === '7D') return sortedDays.slice(-7);
-    if (timeRange === '14D') return sortedDays.slice(-14);
-    if (timeRange === '30D') return sortedDays.slice(-30);
-    return sortedDays;
-  }, [categoryEntries, timeRange]);
-
-  // Highlights for Graph Strip
-  const todayStr = new Date().toISOString().split('T')[0];
-  const todayEntry = dailyChartData.find((d) => d.date === todayStr);
-  const todayCredit = todayEntry?.credit || 0;
-  const todayDebit = todayEntry?.debit || 0;
-
-  const peakDay = useMemo(() => {
-    if (!dailyChartData.length) return null;
-    return dailyChartData.reduce((max, d) => (d.credit + d.debit > max.credit + max.debit ? d : max), dailyChartData[0]);
-  }, [dailyChartData]);
-
   // Unique customer names for autocomplete / pills
   const existingCustomers = useMemo(() => {
-    return [...new Set(allEntries.map((e) => e.customerName).filter(Boolean))];
-  }, [allEntries]);
+    const fromEntries = allEntries.map((e) => e.customerName).filter(Boolean);
+    const fromCustomers = (customerData?.data || []).map((c: any) => c.name).filter(Boolean);
+    return [...new Set([...fromEntries, ...fromCustomers])];
+  }, [allEntries, customerData]);
 
   // Group by customer
   const customerMap = useMemo(() => {
     const map: Record<string, { credit: number; debit: number; entries: any[]; category: string }> = {};
+
+    // 1. Populate registered customers directly from Supabase Cloud
+    const serverCustomers: any[] = customerData?.data || [];
+    serverCustomers.forEach((c: any) => {
+      const name = c.name?.trim();
+      if (!name) return;
+      const cat = c.notes === 'SHOP' ? 'SHOP' : 'HOTELS';
+      if (activeCategory !== 'ALL' && cat !== activeCategory) return;
+      map[name] = { credit: 0, debit: 0, entries: [], category: cat };
+    });
+
+    // 2. Aggregate transactions
     categoryEntries.forEach((e: any) => {
       const name = e.customerName?.trim() || 'General Customer';
       if (!map[name]) {
-        map[name] = { credit: 0, debit: 0, entries: [], category: e.category };
+        map[name] = { credit: 0, debit: 0, entries: [], category: e.category || 'HOTELS' };
       }
       if (e.type === 'CREDIT') map[name].credit += e.amount;
       else map[name].debit += e.amount;
       map[name].entries.push(e);
+      if (e.category) {
+        map[name].category = e.category;
+      }
     });
     return map;
-  }, [categoryEntries]);
+  }, [categoryEntries, customerData, activeCategory]);
+
+  const counts = useMemo(() => {
+    const hotelCustomers = new Set<string>();
+    const shopCustomers = new Set<string>();
+    const allCustomers = new Set<string>();
+
+    (customerData?.data || []).forEach((c: any) => {
+      const name = c.name?.trim();
+      if (!name) return;
+      allCustomers.add(name);
+      if (c.notes === 'SHOP') shopCustomers.add(name);
+      else hotelCustomers.add(name);
+    });
+
+    allEntries.forEach((e: any) => {
+      const name = e.customerName?.trim() || 'General Customer';
+      allCustomers.add(name);
+      if (e.category === 'SHOP') shopCustomers.add(name);
+      else hotelCustomers.add(name);
+    });
+
+    return {
+      all: allCustomers.size,
+      hotels: hotelCustomers.size,
+      shops: shopCustomers.size,
+    };
+  }, [allEntries, customerData]);
 
   // Filtered customer cards
   const filteredCustomers = useMemo(() => {
@@ -601,6 +171,34 @@ export default function LedgerPage() {
     }, []).reverse();
   }, [filteredEntries]);
 
+  // Filtered transactions for Calendar Date Range view
+  const rangeEntries = useMemo(() => {
+    return categoryEntries.filter((e: any) => {
+      if (!e.date) return false;
+      const entryTime = new Date(e.date).getTime();
+      if (dateRange?.from) {
+        const fromTime = new Date(dateRange.from).setHours(0, 0, 0, 0);
+        if (entryTime < fromTime) return false;
+      }
+      if (dateRange?.to) {
+        const toTime = new Date(dateRange.to).setHours(23, 59, 59, 999);
+        if (entryTime > toTime) return false;
+      }
+      if (search.trim()) {
+        const q = search.toLowerCase();
+        const matchCustomer = (e.customerName || '').toLowerCase().includes(q);
+        const matchNotes = (e.notes || '').toLowerCase().includes(q);
+        if (!matchCustomer && !matchNotes) return false;
+      }
+      if (typeFilter !== 'ALL' && e.type !== typeFilter) return false;
+      return true;
+    });
+  }, [categoryEntries, dateRange, search, typeFilter]);
+
+  const rangeCredit = useMemo(() => rangeEntries.filter((e) => e.type === 'CREDIT').reduce((s, e) => s + e.amount, 0), [rangeEntries]);
+  const rangeDebit = useMemo(() => rangeEntries.filter((e) => e.type === 'DEBIT').reduce((s, e) => s + e.amount, 0), [rangeEntries]);
+  const rangeNet = rangeCredit - rangeDebit;
+
   // Summary Metrics
   const totalCredit = categoryEntries.filter((e) => e.type === 'CREDIT').reduce((s, e) => s + e.amount, 0);
   const totalDebit  = categoryEntries.filter((e) => e.type === 'DEBIT').reduce((s, e) => s + e.amount, 0);
@@ -618,57 +216,85 @@ export default function LedgerPage() {
   };
 
   return (
-    <div>
-      {/* ── Page Header ───────────────────────────────── */}
-      <div className="page-header">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <div style={{
-              width: 40, height: 40, borderRadius: 10,
-              background: activeCategory === 'SHOP' ? 'rgba(232,156,21,0.12)' : 'rgba(62,120,29,0.1)',
-              border: `1px solid ${activeCategory === 'SHOP' ? '#E89C1540' : '#3E781D30'}`,
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-            }}>
-              {activeCategory === 'SHOP' ? (
-                <ShoppingBag size={20} style={{ color: '#C47E08' }} />
-              ) : activeCategory === 'HOTELS' ? (
-                <Hotel size={20} style={{ color: '#3E781D' }} />
-              ) : (
-                <BookOpen size={20} style={{ color: '#3E781D' }} />
-              )}
-            </div>
-            <div>
-              <h1 style={{ fontSize: '1.25rem', fontWeight: 800 }}>
-                Khata Ledger {activeCategory === 'HOTELS' ? '— Hotels' : activeCategory === 'SHOP' ? '— Shop' : ''}
-              </h1>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <button
-              onClick={() => {
-                setEntryForCustomer(undefined);
-                setShowEntryModal(true);
-              }}
-              className="btn btn-primary-owner"
-            >
-              <Plus size={16} /> New Entry
-            </button>
-          </div>
-        </div>
-      </div>
-
+    <div style={{ paddingBottom: '5.5rem' }}>
       {/* ── Page Body ─────────────────────────────────── */}
-      <div className="page-body" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+      <div className="page-body" style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
 
-        {/* ── Top Category Switcher Tabs ─────────────── */}
+        {/* ── Top Search & Quick Action Bar (Easy Top Search) ── */}
+        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+          <div style={{ position: 'relative', flex: 1 }}>
+            <Search size={15} style={{
+              position: 'absolute', left: '0.85rem', top: '50%',
+              transform: 'translateY(-50%)', color: 'var(--text-muted)',
+            }} />
+            <input
+              className="input"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search customer, hotel, shop..."
+              style={{
+                paddingLeft: '2.4rem',
+                paddingRight: search ? '2.2rem' : '0.75rem',
+                height: '42px',
+                borderRadius: '12px',
+                background: '#FFFFFF',
+                fontSize: '0.875rem',
+                boxShadow: 'var(--shadow-xs)',
+              }}
+            />
+            {search && (
+              <button
+                onClick={() => setSearch('')}
+                style={{
+                  position: 'absolute', right: '0.75rem', top: '50%',
+                  transform: 'translateY(-50%)', background: 'none', border: 'none',
+                  cursor: 'pointer', color: 'var(--text-muted)', display: 'flex',
+                }}
+              >
+                <X size={14} />
+              </button>
+            )}
+          </div>
+
+          <button
+            onClick={() => setShowNewCustomerModal(true)}
+            className="btn btn-primary-owner"
+            id="add-customer-btn"
+            style={{
+              height: '42px',
+              padding: '0 1rem',
+              borderRadius: '12px',
+              flexShrink: 0,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.45rem',
+              fontWeight: 700,
+              fontSize: '0.85rem',
+              background: '#3E781D',
+              color: '#FFFFFF',
+              border: 'none',
+              boxShadow: '0 3px 12px rgba(62, 120, 29, 0.32)',
+              cursor: 'pointer',
+              transition: 'all 0.15s ease',
+            }}
+          >
+            <UserPlus size={16} strokeWidth={2.4} />
+            <span>+ Customer</span>
+          </button>
+        </div>
+
+        {/* ── Top Category Switcher & View Switcher ── */}
         <div style={{
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          flexWrap: 'wrap', gap: '0.75rem',
+          flexWrap: 'wrap', gap: '0.5rem',
         }}>
           {/* Category Tabs */}
-          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-            {CATEGORIES.map(({ key, label, icon: Icon, color, bg }) => {
+          <div className="scrollable-tabs-row" style={{ display: 'flex', gap: '0.375rem' }}>
+            {[
+              { key: 'ALL' as Category,    label: 'All Customers', icon: BookOpen,    color: '#3E781D', bg: 'rgba(62,120,29,0.12)',  count: counts.all },
+              { key: 'HOTELS' as Category, label: 'Hotels',        icon: Hotel,       color: '#3E781D', bg: 'rgba(62,120,29,0.12)',  count: counts.hotels },
+              { key: 'SHOP' as Category,   label: 'Shops',         icon: ShoppingBag, color: '#C47E08', bg: 'rgba(232,156,21,0.14)', count: counts.shops },
+            ].map(({ key, label, icon: Icon, color, bg, count }) => {
               const isActive = activeCategory === key;
               return (
                 <button
@@ -677,8 +303,8 @@ export default function LedgerPage() {
                   onClick={() => handleCategoryChange(key)}
                   style={{
                     display: 'flex', alignItems: 'center', gap: '0.45rem',
-                    padding: '0.5rem 0.95rem', borderRadius: 8, cursor: 'pointer',
-                    fontSize: '0.85rem', fontWeight: isActive ? 700 : 500,
+                    padding: '0.42rem 0.85rem', borderRadius: 8, cursor: 'pointer',
+                    fontSize: '0.8125rem', fontWeight: isActive ? 700 : 500,
                     border: `1px solid ${isActive ? color : 'var(--border)'}`,
                     background: isActive ? bg : '#FFFFFF',
                     color: isActive ? color : 'var(--text-secondary)',
@@ -686,8 +312,18 @@ export default function LedgerPage() {
                     transition: 'all 0.15s ease',
                   }}
                 >
-                  <Icon size={15} />
+                  <Icon size={14} style={{ opacity: isActive ? 1 : 0.7 }} />
                   <span>{label}</span>
+                  <span style={{
+                    fontSize: '0.7rem',
+                    padding: '0.1rem 0.45rem',
+                    borderRadius: 99,
+                    background: isActive ? `${color}25` : 'var(--bg-overlay)',
+                    color: isActive ? color : 'var(--text-muted)',
+                    fontWeight: 700,
+                  }}>
+                    {count}
+                  </span>
                 </button>
               );
             })}
@@ -702,7 +338,7 @@ export default function LedgerPage() {
               onClick={() => setViewMode('CARDS')}
               style={{
                 display: 'flex', alignItems: 'center', gap: '0.35rem',
-                padding: '0.35rem 0.75rem', borderRadius: 6, border: 'none',
+                padding: '0.35rem 0.65rem', borderRadius: 6, border: 'none',
                 cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600,
                 background: viewMode === 'CARDS' ? '#FFFFFF' : 'transparent',
                 color: viewMode === 'CARDS' ? '#3E781D' : 'var(--text-muted)',
@@ -715,34 +351,47 @@ export default function LedgerPage() {
               onClick={() => setViewMode('TABLE')}
               style={{
                 display: 'flex', alignItems: 'center', gap: '0.35rem',
-                padding: '0.35rem 0.75rem', borderRadius: 6, border: 'none',
+                padding: '0.35rem 0.65rem', borderRadius: 6, border: 'none',
                 cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600,
                 background: viewMode === 'TABLE' ? '#FFFFFF' : 'transparent',
                 color: viewMode === 'TABLE' ? '#3E781D' : 'var(--text-muted)',
                 boxShadow: viewMode === 'TABLE' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
               }}
             >
-              <List size={13} /> Ledger Table
+              <List size={13} /> Table
+            </button>
+            <button
+              onClick={() => setViewMode('CALENDAR')}
+              style={{
+                display: 'flex', alignItems: 'center', gap: '0.35rem',
+                padding: '0.35rem 0.65rem', borderRadius: 6, border: 'none',
+                cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600,
+                background: viewMode === 'CALENDAR' ? '#FFFFFF' : 'transparent',
+                color: viewMode === 'CALENDAR' ? '#3E781D' : 'var(--text-muted)',
+                boxShadow: viewMode === 'CALENDAR' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+              }}
+            >
+              <CalendarIcon size={13} /> Calendar
             </button>
           </div>
         </div>
 
-        {/* ── KPI Summary Cards ───────────────────────── */}
+        {/* ── KPI Summary Cards (Compact 3-Column on Mobile) ── */}
         <div className="responsive-stat-3">
           {[
             {
-              label: 'Total Credit',
+              label: 'Credit',
               value: totalCredit,
               color: '#16A34A',
-              bg: 'rgba(22,163,74,0.06)',
+              bg: 'rgba(22,163,74,0.08)',
               icon: TrendingUp,
               badge: `${categoryEntries.filter((e) => e.type === 'CREDIT').length} entries`,
             },
             {
-              label: 'Total Debit',
+              label: 'Debit',
               value: totalDebit,
               color: '#DC2626',
-              bg: 'rgba(220,38,38,0.06)',
+              bg: 'rgba(220,38,38,0.08)',
               icon: TrendingDown,
               badge: `${categoryEntries.filter((e) => e.type === 'DEBIT').length} entries`,
             },
@@ -750,7 +399,7 @@ export default function LedgerPage() {
               label: 'Net Balance',
               value: netBalance,
               color: netBalance >= 0 ? '#16A34A' : '#DC2626',
-              bg: netBalance >= 0 ? 'rgba(22,163,74,0.06)' : 'rgba(220,38,38,0.06)',
+              bg: netBalance >= 0 ? 'rgba(22,163,74,0.08)' : 'rgba(220,38,38,0.08)',
               icon: netBalance >= 0 ? TrendingUp : TrendingDown,
               badge: netBalance >= 0 ? 'Surplus' : 'Receivable',
             },
@@ -759,353 +408,57 @@ export default function LedgerPage() {
               key={label}
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
-              className="glass"
-              style={{
-                padding: '1.125rem 1.25rem',
-                background: '#FFFFFF',
-                border: '1px solid var(--border)',
-                borderRadius: 'var(--radius-lg)',
-                boxShadow: 'var(--shadow-sm)',
-              }}
+              className="compact-stat-card"
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <div>
-                  <div style={{
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div className="stat-card-title" style={{
                     fontSize: '0.68rem', fontWeight: 700, color: 'var(--text-muted)',
-                    textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.35rem',
+                    textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.25rem',
                   }}>
                     {label}
                   </div>
-                  <div style={{
-                    fontSize: '1.45rem', fontWeight: 800,
+                  <div className="stat-card-val" style={{
+                    fontSize: '1.35rem', fontWeight: 800,
                     fontFamily: 'Outfit', color, letterSpacing: '-0.02em',
                   }}>
                     {value < 0 ? '−' : ''}{fmt(value)}
                   </div>
-                  <div style={{ fontSize: '0.72rem', color: 'var(--text-disabled)', marginTop: '0.3rem' }}>
+                  <div className="stat-card-badge" style={{ fontSize: '0.72rem', color: 'var(--text-disabled)', marginTop: '0.25rem' }}>
                     {badge}
                   </div>
                 </div>
-                <div style={{
-                  width: 36, height: 36, borderRadius: 9, background: bg,
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                <div className="stat-card-icon" style={{
+                  width: 34, height: 34, borderRadius: 8, background: bg,
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
                 }}>
-                  <Icon size={18} style={{ color }} />
+                  <Icon size={17} style={{ color }} />
                 </div>
               </div>
             </motion.div>
           ))}
         </div>
 
-        {/* ── Day-to-Day Credit & Debit History Graph ─────── */}
-        <div style={{
-          background: '#FFFFFF',
-          border: '1px solid var(--border)',
-          borderRadius: 'var(--radius-lg)',
-          boxShadow: 'var(--shadow-sm)',
-          overflow: 'hidden',
-        }}>
-          {/* Header of Graph */}
-          <div style={{
-            padding: '1rem 1.25rem',
-            borderBottom: showGraph ? '1px solid var(--border)' : 'none',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '0.75rem',
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
-              <div style={{
-                width: 36, height: 36, borderRadius: 9,
-                background: 'rgba(62,120,29,0.08)', color: '#3E781D',
-                border: '1px solid rgba(62,120,29,0.18)',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-              }}>
-                <BarChart3 size={18} />
-              </div>
-              <div>
-                <div style={{ fontWeight: 800, fontSize: '0.975rem', color: 'var(--text-primary)' }}>
-                  Day-to-Day Credit & Debit History
-                </div>
-                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                  Timeline based on that day's recorded entries ({activeCategory === 'ALL' ? 'All Khata' : activeCategory === 'HOTELS' ? 'Hotels' : 'Shop'})
-                </div>
-              </div>
-            </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-              {/* Range Selector */}
-              <div style={{
-                display: 'flex', background: 'var(--bg-overlay)', padding: '2px',
-                borderRadius: 6, border: '1px solid var(--border)',
-              }}>
-                {(['7D', '14D', '30D', 'ALL'] as const).map((r) => (
-                  <button
-                    key={r}
-                    onClick={() => setTimeRange(r)}
-                    style={{
-                      padding: '0.25rem 0.55rem', borderRadius: 4, border: 'none',
-                      cursor: 'pointer', fontSize: '0.72rem', fontWeight: timeRange === r ? 700 : 500,
-                      background: timeRange === r ? '#FFFFFF' : 'transparent',
-                      color: timeRange === r ? '#3E781D' : 'var(--text-muted)',
-                      boxShadow: timeRange === r ? '0 1px 2px rgba(0,0,0,0.08)' : 'none',
-                    }}
-                  >
-                    {r === 'ALL' ? 'All' : r}
-                  </button>
-                ))}
-              </div>
-
-              {/* Chart Type Toggle */}
-              <div style={{
-                display: 'flex', background: 'var(--bg-overlay)', padding: '2px',
-                borderRadius: 6, border: '1px solid var(--border)',
-              }}>
-                <button
-                  onClick={() => setGraphType('BAR')}
-                  style={{
-                    padding: '0.25rem 0.55rem', borderRadius: 4, border: 'none',
-                    cursor: 'pointer', fontSize: '0.72rem', fontWeight: graphType === 'BAR' ? 700 : 500,
-                    background: graphType === 'BAR' ? '#FFFFFF' : 'transparent',
-                    color: graphType === 'BAR' ? '#3E781D' : 'var(--text-muted)',
-                    boxShadow: graphType === 'BAR' ? '0 1px 2px rgba(0,0,0,0.08)' : 'none',
-                  }}
-                  title="Credit & Debit Bars"
-                >
-                  Bars
-                </button>
-                <button
-                  onClick={() => setGraphType('AREA')}
-                  style={{
-                    padding: '0.25rem 0.55rem', borderRadius: 4, border: 'none',
-                    cursor: 'pointer', fontSize: '0.72rem', fontWeight: graphType === 'AREA' ? 700 : 500,
-                    background: graphType === 'AREA' ? '#FFFFFF' : 'transparent',
-                    color: graphType === 'AREA' ? '#3E781D' : 'var(--text-muted)',
-                    boxShadow: graphType === 'AREA' ? '0 1px 2px rgba(0,0,0,0.08)' : 'none',
-                  }}
-                  title="Net Flow Trend"
-                >
-                  Trend
-                </button>
-              </div>
-
-              {/* Toggle visibility */}
+        {/* Type filter for Table view */}
+        {viewMode === 'TABLE' && (
+          <div style={{ display: 'flex', gap: '0.375rem', alignItems: 'center' }}>
+            {(['ALL', 'CREDIT', 'DEBIT'] as const).map((t) => (
               <button
-                onClick={() => setShowGraph(!showGraph)}
-                className="btn btn-ghost btn-icon btn-sm"
-                title={showGraph ? 'Collapse Graph' : 'Expand Graph'}
+                key={t}
+                onClick={() => setTypeFilter(t)}
+                className={`btn btn-sm ${typeFilter === t ? 'btn-primary-owner' : 'btn-ghost'}`}
+                style={
+                  typeFilter === t && t === 'CREDIT' ? { background: 'rgba(22,163,74,0.1)', color: '#16A34A', border: '1px solid rgba(22,163,74,0.3)' } :
+                  typeFilter === t && t === 'DEBIT'  ? { background: 'rgba(220,38,38,0.1)', color: '#DC2626', border: '1px solid rgba(220,38,38,0.3)' } : {}
+                }
               >
-                {showGraph ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                {t === 'CREDIT' ? <TrendingUp size={12} /> : t === 'DEBIT' ? <TrendingDown size={12} /> : null}
+                {t}
               </button>
-            </div>
+            ))}
           </div>
-
-          {/* Graph Body */}
-          {showGraph && (
-            <div style={{ padding: '1.125rem 1.25rem' }}>
-              {/* Highlight metrics strip */}
-              <div style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
-                gap: '0.625rem',
-                marginBottom: '1rem',
-                background: 'var(--bg-overlay)',
-                padding: '0.75rem 1rem',
-                borderRadius: 8,
-                border: '1px solid var(--border)',
-              }}>
-                <div>
-                  <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                    Today's Credit
-                  </div>
-                  <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#16A34A', marginTop: '0.1rem', fontFamily: 'Outfit' }}>
-                    +{fmt(todayCredit)}
-                  </div>
-                </div>
-                <div>
-                  <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                    Today's Debit
-                  </div>
-                  <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#DC2626', marginTop: '0.1rem', fontFamily: 'Outfit' }}>
-                    −{fmt(todayDebit)}
-                  </div>
-                </div>
-                <div>
-                  <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                    Peak Entry Day
-                  </div>
-                  <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)', marginTop: '0.15rem' }}>
-                    {peakDay ? `${peakDay.label} (${fmt(peakDay.credit + peakDay.debit)})` : '—'}
-                  </div>
-                </div>
-                <div>
-                  <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                    Recorded Days
-                  </div>
-                  <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#3E781D', marginTop: '0.1rem', fontFamily: 'Outfit' }}>
-                    {dailyChartData.length} days
-                  </div>
-                </div>
-              </div>
-
-              {/* Chart container */}
-              {dailyChartData.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '2.5rem 1rem', color: 'var(--text-disabled)' }}>
-                  <Activity size={32} style={{ margin: '0 auto 0.5rem', opacity: 0.35, color: '#3E781D' }} />
-                  <div style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                    No day-to-day entries recorded yet
-                  </div>
-                  <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
-                    Click "+ New Entry" to record daily credits and debits. Your day-to-day activity graph will dynamically plot here.
-                  </p>
-                </div>
-              ) : (
-                <div style={{ width: '100%', height: 230 }}>
-                  <ResponsiveContainer width="100%" height="100%">
-                    {graphType === 'BAR' ? (
-                      <BarChart data={dailyChartData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
-                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
-                        <XAxis
-                          dataKey="label"
-                          tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
-                          axisLine={{ stroke: 'var(--border)' }}
-                          tickLine={false}
-                        />
-                        <YAxis
-                          tick={{ fontSize: 10, fill: 'var(--text-muted)' }}
-                          axisLine={false}
-                          tickLine={false}
-                          tickFormatter={(v) => v >= 1000 ? `₹${(v / 1000).toFixed(0)}K` : `₹${v}`}
-                        />
-                        <Tooltip
-                          contentStyle={{
-                            background: '#FFFFFF',
-                            border: '1px solid var(--border)',
-                            borderRadius: 10,
-                            boxShadow: 'var(--shadow-md)',
-                            fontSize: '0.8rem',
-                            padding: '0.625rem 0.875rem',
-                          }}
-                          formatter={(val: any, name: string) => [
-                            `₹${Number(val).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`,
-                            name === 'credit' ? 'Credit (+)' : name === 'debit' ? 'Debit (−)' : name
-                          ]}
-                          labelFormatter={(l: any) => `Date: ${l}`}
-                        />
-                        <Legend
-                          wrapperStyle={{ fontSize: '0.75rem', paddingTop: '0.5rem' }}
-                          formatter={(value) => (
-                            <span style={{ color: 'var(--text-secondary)', fontWeight: 600, fontSize: '0.78rem' }}>
-                              {value}
-                            </span>
-                          )}
-                        />
-                        <Bar dataKey="credit" name="Credit (+)" fill="#16A34A" radius={[4, 4, 0, 0]} maxBarSize={32} />
-                        <Bar dataKey="debit" name="Debit (−)" fill="#DC2626" radius={[4, 4, 0, 0]} maxBarSize={32} />
-                      </BarChart>
-                    ) : (
-                      <AreaChart data={dailyChartData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
-                        <defs>
-                          <linearGradient id="ledgerNetGrad" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#16A34A" stopOpacity={0.35} />
-                            <stop offset="95%" stopColor="#16A34A" stopOpacity={0.0} />
-                          </linearGradient>
-                        </defs>
-                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
-                        <XAxis
-                          dataKey="label"
-                          tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
-                          axisLine={{ stroke: 'var(--border)' }}
-                          tickLine={false}
-                        />
-                        <YAxis
-                          tick={{ fontSize: 10, fill: 'var(--text-muted)' }}
-                          axisLine={false}
-                          tickLine={false}
-                          tickFormatter={(v) => v >= 1000 ? `₹${(v / 1000).toFixed(0)}K` : `₹${v}`}
-                        />
-                        <Tooltip
-                          contentStyle={{
-                            background: '#FFFFFF',
-                            border: '1px solid var(--border)',
-                            borderRadius: 10,
-                            boxShadow: 'var(--shadow-md)',
-                            fontSize: '0.8rem',
-                            padding: '0.625rem 0.875rem',
-                          }}
-                          formatter={(val: any) => [
-                            `₹${Number(val).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`,
-                            'Net Cashflow'
-                          ]}
-                          labelFormatter={(l: any) => `Date: ${l}`}
-                        />
-                        <Area
-                          type="monotone"
-                          dataKey="net"
-                          name="Net Cashflow"
-                          stroke="#16A34A"
-                          strokeWidth={2.5}
-                          fill="url(#ledgerNetGrad)"
-                        />
-                      </AreaChart>
-                    )}
-                  </ResponsiveContainer>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* ── Search & Filter Controls ────────────────── */}
-        <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
-          {/* Search box */}
-          <div style={{ position: 'relative', flex: 1, minWidth: 240, maxWidth: 420 }}>
-            <Search size={14} style={{
-              position: 'absolute', left: '0.85rem', top: '50%',
-              transform: 'translateY(-50%)', color: 'var(--text-muted)',
-            }} />
-            <input
-              className="input"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search customer name..."
-              style={{ paddingLeft: '2.4rem', paddingRight: search ? '2rem' : undefined }}
-            />
-            {search && (
-              <button
-                onClick={() => setSearch('')}
-                style={{
-                  position: 'absolute', right: '0.75rem', top: '50%',
-                  transform: 'translateY(-50%)', background: 'none', border: 'none',
-                  cursor: 'pointer', color: 'var(--text-muted)', display: 'flex',
-                }}
-              >
-                <X size={13} />
-              </button>
-            )}
-          </div>
-
-          {/* Type filter for Table view */}
-          {viewMode === 'TABLE' && (
-            <div style={{ display: 'flex', gap: '0.375rem' }}>
-              {(['ALL', 'CREDIT', 'DEBIT'] as const).map((t) => (
-                <button
-                  key={t}
-                  onClick={() => setTypeFilter(t)}
-                  className={`btn btn-sm ${typeFilter === t ? 'btn-primary-owner' : 'btn-ghost'}`}
-                  style={
-                    typeFilter === t && t === 'CREDIT' ? { background: 'rgba(22,163,74,0.1)', color: '#16A34A', border: '1px solid rgba(22,163,74,0.3)' } :
-                    typeFilter === t && t === 'DEBIT'  ? { background: 'rgba(220,38,38,0.1)', color: '#DC2626', border: '1px solid rgba(220,38,38,0.3)' } : {}
-                  }
-                >
-                  {t === 'CREDIT' ? <TrendingUp size={12} /> : t === 'DEBIT' ? <TrendingDown size={12} /> : null}
-                  {t}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        )}
 
         {/* ── View 1: Customer Cards ──────────────────── */}
         {viewMode === 'CARDS' && (
@@ -1126,13 +479,14 @@ export default function LedgerPage() {
                 {search ? `No customer found matching "${search}"` : 'No customers yet in this folder'}
               </div>
               <p style={{ fontSize: '0.8rem', marginTop: '0.25rem', color: 'var(--text-muted)' }}>
-                Click "+ New Entry" to create a customer transaction
+                Click "+ Customer" to add a new customer account
               </p>
             </div>
           ) : (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: '0.875rem' }}>
               {filteredCustomers.map(([name, data]) => {
                 const balance = data.credit - data.debit;
+                const isShop = data.category === 'SHOP';
                 return (
                   <motion.div
                     key={name}
@@ -1142,28 +496,62 @@ export default function LedgerPage() {
                     style={{
                       background: '#FFFFFF',
                       borderRadius: 'var(--radius-lg)',
-                      border: '1px solid var(--border)',
+                      border: isShop ? '1px solid rgba(217, 119, 6, 0.25)' : '1px solid rgba(62, 120, 29, 0.22)',
                       padding: '1.25rem',
                       cursor: 'pointer',
                       transition: 'border-color 0.15s ease, box-shadow 0.15s ease',
                       boxShadow: 'var(--shadow-sm)',
+                      position: 'relative',
+                      overflow: 'hidden',
                     }}
                   >
+                    {/* Category Accent top indicator bar */}
+                    <div style={{
+                      position: 'absolute',
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      height: 3,
+                      background: isShop
+                        ? 'linear-gradient(90deg, #D97706, #F59E0B)'
+                        : 'linear-gradient(90deg, #3E781D, #4ADE80)',
+                    }} />
+
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.875rem' }}>
                       <div style={{
                         width: 42, height: 42, borderRadius: 12,
-                        background: 'linear-gradient(135deg, #3E781D 0%, #2A5413 100%)',
+                        background: isShop
+                          ? 'linear-gradient(135deg, #D97706 0%, #B45309 100%)'
+                          : 'linear-gradient(135deg, #3E781D 0%, #2A5413 100%)',
                         flexShrink: 0, display: 'flex', alignItems: 'center',
                         justifyContent: 'center', fontWeight: 800, fontSize: '1.05rem', color: '#fff',
-                        boxShadow: '0 3px 8px rgba(62,120,29,0.2)',
+                        boxShadow: isShop ? '0 3px 8px rgba(217,119,6,0.2)' : '0 3px 8px rgba(62,120,29,0.2)',
                       }}>
                         {name[0].toUpperCase()}
                       </div>
                       <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontWeight: 700, fontSize: '0.925rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text-primary)' }}>
-                          {name}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                          <span style={{ fontWeight: 700, fontSize: '0.925rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text-primary)' }}>
+                            {name}
+                          </span>
+                          <span style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.25rem',
+                            padding: '0.15rem 0.45rem',
+                            borderRadius: '6px',
+                            fontSize: '0.66rem',
+                            fontWeight: 700,
+                            letterSpacing: '0.02em',
+                            background: isShop ? 'rgba(217,119,6,0.12)' : 'rgba(62,120,29,0.12)',
+                            color: isShop ? '#B45309' : '#3E781D',
+                            border: `1px solid ${isShop ? 'rgba(217,119,6,0.25)' : 'rgba(62,120,29,0.25)'}`,
+                          }}>
+                            {isShop ? <ShoppingBag size={10} /> : <Hotel size={10} />}
+                            {isShop ? 'Shop' : 'Hotel'}
+                          </span>
                         </div>
-                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '2px' }}>
                           {data.entries.length} recorded entries
                         </div>
                       </div>
@@ -1283,9 +671,16 @@ export default function LedgerPage() {
                             }}>
                               {e.customerName[0].toUpperCase()}
                             </div>
-                            <span style={{ fontWeight: 600, fontSize: '0.85rem', color: '#3E781D' }}>
-                              {e.customerName}
-                            </span>
+                            <div style={{ display: 'flex', flexDirection: 'column' }}>
+                              <span style={{ fontWeight: 600, fontSize: '0.85rem', color: '#3E781D' }}>
+                                {e.customerName}
+                              </span>
+                              {e.totalPieces ? (
+                                <span style={{ fontSize: '0.65rem', color: '#3E781D', fontWeight: 700 }}>
+                                  📦 {e.totalPieces} pcs {e.items && e.items.length > 0 ? `(${e.items.map((i: any) => i.name).join(', ')})` : ''}
+                                </span>
+                              ) : null}
+                            </div>
                           </div>
                         ) : (
                           <span style={{ color: 'var(--text-disabled)', fontSize: '0.8rem' }}>—</span>
@@ -1338,6 +733,293 @@ export default function LedgerPage() {
             </table>
           </div>
         )}
+
+        {/* ── View 3: Date Range & Timeline View ─────── */}
+        {viewMode === 'CALENDAR' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+            {/* Quick Presets Bar */}
+            <div className="glass" style={{
+              padding: '0.75rem 1rem', background: '#FFFFFF',
+              border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)',
+              display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+              flexWrap: 'wrap', gap: '0.75rem',
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                  Quick Range:
+                </span>
+                {[
+                  { label: 'Today', getRange: () => ({ from: new Date(), to: new Date() }) },
+                  {
+                    label: 'Last 7 Days',
+                    getRange: () => {
+                      const to = new Date();
+                      const from = new Date();
+                      from.setDate(to.getDate() - 7);
+                      return { from, to };
+                    },
+                  },
+                  {
+                    label: 'Last 30 Days',
+                    getRange: () => {
+                      const to = new Date();
+                      const from = new Date();
+                      from.setDate(to.getDate() - 30);
+                      return { from, to };
+                    },
+                  },
+                  {
+                    label: 'This Month',
+                    getRange: () => {
+                      const now = new Date();
+                      const from = new Date(now.getFullYear(), now.getMonth(), 1);
+                      const to = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+                      return { from, to };
+                    },
+                  },
+                  {
+                    label: 'All Time',
+                    getRange: () => undefined,
+                  },
+                ].map((preset) => (
+                  <button
+                    key={preset.label}
+                    onClick={() => setDateRange(preset.getRange())}
+                    className="btn btn-ghost btn-sm"
+                    style={{ fontSize: '0.75rem', padding: '0.25rem 0.6rem' }}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+
+              <div style={{
+                display: 'flex', alignItems: 'center', gap: '0.5rem',
+                fontSize: '0.8rem', fontWeight: 600, color: '#3E781D',
+                background: 'rgba(62,120,29,0.08)', padding: '0.35rem 0.75rem',
+                borderRadius: 6, border: '1px solid rgba(62,120,29,0.2)',
+              }}>
+                <CalendarIcon size={14} />
+                <span>
+                  {dateRange?.from ? dateRange.from.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'All Start'}
+                  {' → '}
+                  {dateRange?.to ? dateRange.to.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : (dateRange?.from ? dateRange.from.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'All Time')}
+                </span>
+              </div>
+            </div>
+
+            {/* Split layout: Calendar picker + Summary on Left, Entries list on Right */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(300px, 340px) 1fr', gap: '1.25rem', alignItems: 'start' }}>
+              {/* Left Column: Calendar Component & Range KPIs */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                <div style={{
+                  background: '#FFFFFF',
+                  border: '1px solid var(--border)',
+                  borderRadius: 'var(--radius-lg)',
+                  boxShadow: 'var(--shadow-sm)',
+                  overflow: 'hidden',
+                  padding: '0.5rem',
+                }}>
+                  <CalendarUI
+                    mode="range"
+                    selected={dateRange}
+                    onSelect={setDateRange}
+                    className="rounded-md border-0 w-full"
+                  />
+                  <div style={{ textAlign: 'center', padding: '0.4rem', borderTop: '1px solid var(--border)', fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                    Select start & end dates on the calendar
+                  </div>
+                </div>
+
+                {/* Range KPI card */}
+                <div style={{
+                  background: '#FFFFFF',
+                  border: '1px solid var(--border)',
+                  borderRadius: 'var(--radius-lg)',
+                  boxShadow: 'var(--shadow-sm)',
+                  padding: '1rem',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '0.75rem',
+                }}>
+                  <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                    Performance In Selected Range
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                    <div style={{ background: 'rgba(22,163,74,0.06)', padding: '0.625rem', borderRadius: 8, border: '1px solid rgba(22,163,74,0.15)' }}>
+                      <div style={{ fontSize: '0.65rem', color: '#16A34A', fontWeight: 600 }}>Credit Received</div>
+                      <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#16A34A', fontFamily: 'Outfit', marginTop: '0.15rem' }}>
+                        +{fmt(rangeCredit)}
+                      </div>
+                    </div>
+                    <div style={{ background: 'rgba(220,38,38,0.06)', padding: '0.625rem', borderRadius: 8, border: '1px solid rgba(220,38,38,0.15)' }}>
+                      <div style={{ fontSize: '0.65rem', color: '#DC2626', fontWeight: 600 }}>Debit Given</div>
+                      <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#DC2626', fontFamily: 'Outfit', marginTop: '0.15rem' }}>
+                        −{fmt(rangeDebit)}
+                      </div>
+                    </div>
+                  </div>
+                  <div style={{
+                    padding: '0.625rem', borderRadius: 8,
+                    background: rangeNet >= 0 ? 'rgba(22,163,74,0.06)' : 'rgba(220,38,38,0.06)',
+                    border: `1px solid ${rangeNet >= 0 ? 'rgba(22,163,74,0.2)' : 'rgba(220,38,38,0.2)'}`,
+                    display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                  }}>
+                    <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Net Cashflow:</span>
+                    <span style={{
+                      fontSize: '1.05rem', fontWeight: 800, fontFamily: 'Outfit',
+                      color: rangeNet >= 0 ? '#16A34A' : '#DC2626',
+                    }}>
+                      {rangeNet < 0 ? '−' : '+'}{fmt(rangeNet)}
+                    </span>
+                  </div>
+                  <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', display: 'flex', justifyContent: 'space-between' }}>
+                    <span>Entries in Range:</span>
+                    <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{rangeEntries.length} recorded</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Right Column: Filtered Entries Timeline */}
+              <div style={{
+                background: '#FFFFFF',
+                border: '1px solid var(--border)',
+                borderRadius: 'var(--radius-lg)',
+                boxShadow: 'var(--shadow-sm)',
+                overflow: 'hidden',
+                display: 'flex',
+                flexDirection: 'column',
+              }}>
+                <div style={{
+                  padding: '1rem 1.25rem',
+                  borderBottom: '1px solid var(--border)',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: '0.5rem',
+                }}>
+                  <div>
+                    <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
+                      Transactions in Selected Range
+                    </h3>
+                    <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', margin: 0 }}>
+                      Showing {rangeEntries.length} customer {rangeEntries.length === 1 ? 'entry' : 'entries'}
+                    </p>
+                  </div>
+
+                  <div style={{ display: 'flex', gap: '0.35rem' }}>
+                    {(['ALL', 'CREDIT', 'DEBIT'] as const).map((t) => (
+                      <button
+                        key={t}
+                        onClick={() => setTypeFilter(t)}
+                        className={`btn btn-sm ${typeFilter === t ? 'btn-primary-owner' : 'btn-ghost'}`}
+                        style={{ fontSize: '0.72rem', padding: '0.2rem 0.5rem' }}
+                      >
+                        {t}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div style={{ maxHeight: 600, overflowY: 'auto' }}>
+                  {rangeEntries.length === 0 ? (
+                    <div style={{ textAlign: 'center', padding: '3.5rem 1rem', color: 'var(--text-disabled)' }}>
+                      <CalendarIcon size={36} style={{ margin: '0 auto 0.75rem', opacity: 0.3, color: '#3E781D' }} />
+                      <div style={{ fontWeight: 600, fontSize: '0.925rem', color: 'var(--text-secondary)' }}>
+                        No transactions found in this date range
+                      </div>
+                      <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
+                        Try picking a broader date range or select "Last 30 Days" above
+                      </p>
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column' }}>
+                      {rangeEntries.map((e, idx) => (
+                        <div
+                          key={e.id || idx}
+                          style={{
+                            padding: '0.875rem 1.25rem',
+                            borderBottom: '1px solid var(--border)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '0.75rem',
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                            <div style={{
+                              width: 38, height: 38, borderRadius: 10,
+                              background: e.category === 'SHOP' ? 'rgba(232,156,21,0.1)' : 'rgba(62,120,29,0.08)',
+                              color: e.category === 'SHOP' ? '#C47E08' : '#3E781D',
+                              border: `1px solid ${e.category === 'SHOP' ? 'rgba(232,156,21,0.2)' : 'rgba(62,120,29,0.2)'}`,
+                              display: 'flex', alignItems: 'center', justifyContent: 'center',
+                              fontWeight: 800, fontSize: '0.85rem', flexShrink: 0,
+                            }}>
+                              {(e.customerName || 'G')[0].toUpperCase()}
+                            </div>
+                            <div>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                <span
+                                  onClick={() => setSelectedCustomer(e.customerName)}
+                                  style={{ fontWeight: 700, fontSize: '0.875rem', color: '#3E781D', cursor: 'pointer' }}
+                                >
+                                  {e.customerName || 'General Customer'}
+                                </span>
+                                <span style={{
+                                  fontSize: '0.65rem', fontWeight: 600, padding: '1px 6px', borderRadius: 4,
+                                  background: e.category === 'SHOP' ? 'rgba(232,156,21,0.12)' : 'rgba(62,120,29,0.08)',
+                                  color: e.category === 'SHOP' ? '#C47E08' : '#3E781D',
+                                }}>
+                                  {e.category === 'SHOP' ? 'Shop' : 'Hotels'}
+                                </span>
+                              </div>
+                              <div style={{ display: 'flex', gap: '0.4rem', fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.15rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                                <span>{new Date(e.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</span>
+                                {e.totalPieces ? (
+                                  <span style={{ fontWeight: 700, color: '#3E781D', background: 'rgba(62,120,29,0.1)', padding: '1px 5px', borderRadius: 4 }}>
+                                    📦 {e.totalPieces} pcs
+                                  </span>
+                                ) : null}
+                                {(e.note || e.notes) && <span>• {e.note || e.notes}</span>}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                            <div style={{ textAlign: 'right' }}>
+                              <div style={{
+                                fontFamily: 'Outfit', fontWeight: 800, fontSize: '1rem',
+                                color: e.type === 'CREDIT' ? '#16A34A' : '#DC2626',
+                              }}>
+                                {e.type === 'CREDIT' ? '+' : '−'}{fmt(e.amount)}
+                              </div>
+                              <div style={{ fontSize: '0.65rem', fontWeight: 700, textTransform: 'uppercase', color: e.type === 'CREDIT' ? '#16A34A' : '#DC2626' }}>
+                                {e.type}
+                              </div>
+                            </div>
+
+                            <button
+                              onClick={() => {
+                                setEntryForCustomer(e.customerName);
+                                setShowEntryModal(true);
+                              }}
+                              className="btn btn-ghost btn-sm"
+                              style={{ padding: '0.25rem 0.5rem', fontSize: '0.72rem' }}
+                              title="Add entry for this customer"
+                            >
+                              <Plus size={13} />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* ── Customer Detail Drawer ─────────────────────── */}
@@ -1346,11 +1028,29 @@ export default function LedgerPage() {
           <CustomerDrawer
             name={selectedCustomer}
             entries={customerMap[selectedCustomer].entries}
+            isOwner={true}
             onClose={() => setSelectedCustomer(null)}
             onAddEntry={() => {
               setEntryForCustomer(selectedCustomer);
               setShowEntryModal(true);
               setSelectedCustomer(null);
+            }}
+            onCustomerDeleted={() => setSelectedCustomer(null)}
+            onCustomerUpdated={(_oldName, newName) => setSelectedCustomer(newName)}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* ── New Customer Modal ──────────────────────────── */}
+      <AnimatePresence>
+        {showNewCustomerModal && (
+          <NewCustomerModal
+            isOpen={showNewCustomerModal}
+            defaultCategory={activeCategory === 'SHOP' ? 'SHOP' : 'HOTELS'}
+            onClose={() => setShowNewCustomerModal(false)}
+            onSuccess={(newName) => {
+              setSelectedCustomer(newName);
+              qc.invalidateQueries({ queryKey: ['ledger'] });
             }}
           />
         )}
@@ -1359,12 +1059,21 @@ export default function LedgerPage() {
       {/* ── New Entry Modal ────────────────────────────── */}
       {showEntryModal && (
         <EntryModal
-          defaultCategory={activeCategory === 'SHOP' ? 'SHOP' : 'HOTELS'}
+          customer={entryForCustomer}
           defaultCustomer={entryForCustomer}
+          defaultCategory={
+            entryForCustomer && customerMap[entryForCustomer]?.category
+              ? (customerMap[entryForCustomer].category as any)
+              : (activeCategory === 'SHOP' ? 'SHOP' : 'HOTELS')
+          }
           existingCustomers={existingCustomers}
-          onClose={() => setShowEntryModal(false)}
+          onClose={() => {
+            setShowEntryModal(false);
+            setEntryForCustomer(undefined);
+          }}
           onSuccess={() => {
             qc.invalidateQueries({ queryKey: ['ledger'] });
+            setEntryForCustomer(undefined);
           }}
         />
       )}

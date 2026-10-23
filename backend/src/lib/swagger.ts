@@ -4,18 +4,15 @@ const options: swaggerJsdoc.Options = {
   definition: {
     openapi: '3.0.0',
     info: {
-      title: 'Buzcore API',
+      title: 'Green Godavari API',
       version: '1.0.0',
       description: `
-## Buzcore — Unified Business Management Platform API
-
-Combines:
-- 📒 KhataBook-style accounting & ledger
-- 🚗 FleetTrack GPS fleet management
-- 👥 Dual-portal HR (Owner + Staff)
-- 🧑‍💻 Biometric + Facial attendance
-- 📁 File management (S3-backed)
-- 💬 Real-time messaging & notifications
+API for Green Godavari Business Management System:
+- Customer Ledger Accounts & Invoices
+- Owner & Staff Portal Operations
+- Owner Manual Attendance Desk & Payroll
+- Inventory Management & Stock Tracking
+- Real-time Messaging & Notifications
 
 ### Authentication
 All protected endpoints require a Bearer JWT token in the \`Authorization\` header.

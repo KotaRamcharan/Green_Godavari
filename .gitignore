@@ -1,4 +1,18 @@
+# Environment & Secrets (Never commit or expose)
 .env
+.env.*
+.env.local
+.env.production
+.env.development
+!.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+
+# Dependencies & Builds
 node_modules/
 dist/
 build/
@@ -10,3 +24,4 @@ coverage/
 .nyc_output/
 *.local
 prisma/migrations/dev.db
+

@@ -34,12 +34,12 @@ router.post('/calculate/:staffId', async (req: AuthRequest, res: Response) => {
     select: { status: true, overtimeHours: true },
   });
 
-  const present = attendance.filter((a) => a.status === 'PRESENT').length;
-  const absent = attendance.filter((a) => a.status === 'ABSENT').length;
-  const late = attendance.filter((a) => a.status === 'LATE').length;
-  const halfDay = attendance.filter((a) => a.status === 'HALF_DAY').length;
-  const leave = attendance.filter((a) => a.status === 'LEAVE').length;
-  const overtime = attendance.reduce((s, a) => s + a.overtimeHours, 0);
+  const present = attendance.filter((a: any) => a.status === 'PRESENT').length;
+  const absent = attendance.filter((a: any) => a.status === 'ABSENT').length;
+  const late = attendance.filter((a: any) => a.status === 'LATE').length;
+  const halfDay = attendance.filter((a: any) => a.status === 'HALF_DAY').length;
+  const leave = attendance.filter((a: any) => a.status === 'LEAVE').length;
+  const overtime = attendance.reduce((s: number, a: any) => s + a.overtimeHours, 0);
 
   // Calculate deductions
   const dailyRate = staff.baseSalary / totalWorkingDays;

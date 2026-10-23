@@ -3,11 +3,11 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Building2, Users, Lock, Bell, Key, Globe, Plus, X, Loader2,
-  Save, Trash2, ShieldCheck, ChevronRight, Check,
+  Save, Trash2, ShieldCheck, ChevronRight, Check, Sparkles,
 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
-import { businessApi, usersApi, permissionsApi } from '@/lib/api';
-import { useAuthStore } from '@/stores/authStore';
+import { businessApi, usersApi, permissionsApi, authApi } from '@/lib';
+import { useAuthStore, useNotificationStore } from '@/stores';
 
 const SECTIONS = [
   { key: 'business', label: 'Business Profile', icon: Building2 },
@@ -20,10 +20,10 @@ type Section = (typeof SECTIONS)[number]['key'];
 
 // ── All available modules permission can be toggled for ────────
 const MODULES = [
-  { key: 'ledger',     label: 'Khata Ledger',     desc: 'View/create ledger entries' },
+  { key: 'ledger',     label: 'Customer Accounts',  desc: 'View/create ledger entries' },
   { key: 'invoices',   label: 'Invoices',          desc: 'Create and view invoices' },
   { key: 'inventory',  label: 'Inventory',         desc: 'View and update stock' },
-  { key: 'customers',  label: 'Customers',         desc: 'View customer ledger' },
+  { key: 'customers',  label: 'Customers',         desc: 'View customer accounts and history' },
   { key: 'reports',    label: 'Reports',           desc: 'Download reports' },
   { key: 'attendance', label: 'Attendance History','desc': 'View own attendance' },
 ] as const;
@@ -122,18 +122,16 @@ function BusinessProfile() {
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.875rem' }}>
         {[
           { name: 'name', label: 'Business Name', def: data?.name, full: true },
-          { name: 'gstin', label: 'GSTIN', def: data?.gstin, mono: true },
           { name: 'phone', label: 'Phone', def: data?.phone },
           { name: 'address', label: 'Registered Address', def: data?.address, full: true },
           { name: 'city', label: 'City', def: data?.city },
           { name: 'state', label: 'State', def: data?.state },
           { name: 'pincode', label: 'Pincode', def: data?.pincode },
           { name: 'businessType', label: 'Business Type', def: data?.businessType },
-        ].map(({ name, label, def, full, mono }) => (
+        ].map(({ name, label, def, full }) => (
           <div key={name} className="form-group" style={{ gridColumn: full ? 'span 2' : undefined, marginBottom: 0 }}>
             <label className="input-label">{label}</label>
-            <input {...register(name)} className="input" defaultValue={def || ''} type="text"
-              style={mono ? { fontFamily: 'monospace', letterSpacing: '0.04em', textTransform: 'uppercase' } : {}} />
+            <input {...register(name)} className="input" defaultValue={def || ''} type="text" />
           </div>
         ))}
       </div>
@@ -181,11 +179,14 @@ function SecuritySection() {
   const [show2FASetup, setShow2FASetup] = useState(false);
   const { data: qrData } = useQuery({
     queryKey: ['2fa-setup'],
-    queryFn: () => import('@/lib/api').then((m) => m.authApi.setup2FA().then((r) => r.data)),
+    queryFn: () => authApi.setup2FA().then((r) => r.data),
     enabled: show2FASetup,
   });
   const [totp, setTotp] = useState('');
-  const verifyMutation = useMutation({ mutationFn: (code: string) => import('@/lib/api').then((m) => m.authApi.verify2FA(code)), onSuccess: () => setShow2FASetup(false) });
+  const verifyMutation = useMutation({
+    mutationFn: (code: string) => authApi.verify2FA(code),
+    onSuccess: () => setShow2FASetup(false),
+  });
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
@@ -243,6 +244,132 @@ function SecuritySection() {
   );
 }
 
+// ── Notifications Section (On-Screen Popups & In-App Alerts) ──
+function NotificationsSection() {
+  const { preferences, updatePreferences, triggerScreenPopup } = useNotificationStore();
+  const [localPrefs, setLocalPrefs] = useState(preferences);
+
+  const handleToggle = (key: keyof typeof preferences) => {
+    setLocalPrefs((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const handleSave = () => {
+    updatePreferences(localPrefs);
+    triggerScreenPopup({
+      title: 'Preferences Saved',
+      message: 'On-screen notification preferences updated successfully.',
+      type: 'success',
+    });
+  };
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+
+      {/* Primary Channel Toggles */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.75rem' }}>
+        <div style={{ padding: '0.875rem', borderRadius: 8, background: 'var(--bg-overlay)', border: '1px solid var(--border)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+            <span style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-primary)' }}>Screen Pop-ups</span>
+            <input
+              type="checkbox"
+              checked={localPrefs.screenPopups}
+              onChange={() => handleToggle('screenPopups')}
+              style={{ accentColor: 'var(--accent)', width: 16, height: 16, cursor: 'pointer' }}
+            />
+          </div>
+          <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--text-muted)' }}>Show floating pop-up banners on screen</p>
+        </div>
+
+        <div style={{ padding: '0.875rem', borderRadius: 8, background: 'var(--bg-overlay)', border: '1px solid var(--border)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+            <span style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-primary)' }}>Chime Sound</span>
+            <input
+              type="checkbox"
+              checked={localPrefs.soundEnabled}
+              onChange={() => handleToggle('soundEnabled')}
+              style={{ accentColor: 'var(--accent)', width: 16, height: 16, cursor: 'pointer' }}
+            />
+          </div>
+          <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--text-muted)' }}>Play subtle audio chime when alerts pop</p>
+        </div>
+
+        <div style={{ padding: '0.875rem', borderRadius: 8, background: 'var(--bg-overlay)', border: '1px solid var(--border)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+            <span style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-primary)' }}>Bell Notification Center</span>
+            <input
+              type="checkbox"
+              checked={localPrefs.bellCenter}
+              onChange={() => handleToggle('bellCenter')}
+              style={{ accentColor: 'var(--accent)', width: 16, height: 16, cursor: 'pointer' }}
+            />
+          </div>
+          <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--text-muted)' }}>Log alerts in top-bar bell dropdown</p>
+        </div>
+      </div>
+
+      {/* Event Triggers */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+        <h4 style={{ margin: '0.5rem 0 0.25rem', fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+          Event Alerts
+        </h4>
+        {[
+          { key: 'ledgerAlerts', label: 'Ledger transactions & customer debts', desc: 'Pop alert when customer accounts or opening balances change' },
+          { key: 'attendanceAlerts', label: 'Staff attendance check-ins & overtime', desc: 'Pop alert when staff mark present or late' },
+          { key: 'invoiceAlerts', label: 'Invoices created or paid', desc: 'Pop alert on billing changes' },
+          { key: 'stockAlerts', label: 'Inventory stock threshold warning', desc: 'Pop alert when stock is running low' },
+        ].map((item) => (
+          <div
+            key={item.key}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '0.625rem 0.875rem',
+              borderRadius: 8,
+              background: 'var(--bg-overlay)',
+              border: '1px solid var(--border)',
+            }}
+          >
+            <div>
+              <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)' }}>{item.label}</div>
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{item.desc}</div>
+            </div>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', cursor: 'pointer', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+              <input
+                type="checkbox"
+                checked={!!localPrefs[item.key as keyof typeof preferences]}
+                onChange={() => handleToggle(item.key as keyof typeof preferences)}
+                style={{ accentColor: 'var(--accent)', width: 16, height: 16, cursor: 'pointer' }}
+              />
+              Pop on screen
+            </label>
+          </div>
+        ))}
+      </div>
+
+      {/* Action Buttons */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginTop: '0.5rem' }}>
+        <button onClick={handleSave} className="btn btn-primary-owner btn-sm">
+          <Save size={13} /> Save Preferences
+        </button>
+
+        <button
+          onClick={() =>
+            triggerScreenPopup({
+              title: 'On-Screen Alert Test',
+              message: 'This notification popped directly to your screen with zero Twilio or SMS dependencies!',
+              type: 'success',
+            })
+          }
+          className="btn btn-secondary btn-sm"
+        >
+          <Sparkles size={13} /> Trigger Test Pop-up
+        </button>
+      </div>
+    </div>
+  );
+}
+
 // ── MAIN ─────────────────────────────────────────────────────
 export default function SettingsPage() {
   const [active, setActive] = useState<Section>('business');
@@ -254,10 +381,6 @@ export default function SettingsPage() {
 
   return (
     <div>
-      <div className="page-header">
-        <h1>⚙️ Settings</h1>
-      </div>
-
       <div className="page-body">
         <div className="responsive-settings-grid">
 
@@ -308,31 +431,7 @@ export default function SettingsPage() {
 
               {active === 'security' && <SecuritySection />}
 
-              {active === 'notifications' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                  <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginBottom: '0.5rem' }}>Configure when to receive notifications and through which channels.</p>
-                  {[
-                    { label: 'Staff marks attendance',   sms: true,  push: true,  email: false },
-                    { label: 'Late attendance alert',    sms: true,  push: true,  email: false },
-                    { label: 'New invoice paid',         sms: false, push: true,  email: true  },
-                    { label: 'Low stock alert',          sms: false, push: true,  email: false },
-                    { label: 'Vehicle overspeed alert',  sms: true,  push: true,  email: false },
-                    { label: 'File shared with staff',   sms: false, push: true,  email: false },
-                    { label: 'Payroll processed',        sms: false, push: true,  email: true  },
-                    { label: 'Payment reminder sent',    sms: true,  push: false, email: true  },
-                  ].map(({ label, sms, push, email }) => (
-                    <div key={label} style={{ display: 'flex', alignItems: 'center', gap: '1rem', padding: '0.625rem 0.875rem', borderRadius: 8, background: 'var(--bg-overlay)', border: '1px solid var(--border)' }}>
-                      <div style={{ flex: 1, fontSize: '0.875rem', color: 'var(--text-primary)' }}>{label}</div>
-                      {[{ l: 'SMS', v: sms }, { l: 'Push', v: push }, { l: 'Email', v: email }].map(({ l, v }) => (
-                        <label key={l} style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', cursor: 'pointer', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                          <input type="checkbox" defaultChecked={v} style={{ accentColor: 'var(--accent)', width: 14, height: 14, cursor: 'pointer' }} />{l}
-                        </label>
-                      ))}
-                    </div>
-                  ))}
-                  <button className="btn btn-primary-owner btn-sm" style={{ alignSelf: 'flex-start', marginTop: '0.5rem' }}><Save size={13} /> Save Preferences</button>
-                </div>
-              )}
+              {active === 'notifications' && <NotificationsSection />}
             </motion.div>
           </AnimatePresence>
         </div>

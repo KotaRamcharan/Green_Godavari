@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import 'express-async-errors';
 import express from 'express';
 import http from 'http';
 import cors from 'cors';
@@ -15,49 +16,49 @@ import { logger } from './lib/logger';
 import { swaggerSpec } from './lib/swagger';
 import { prisma } from './lib/prisma';
 
-// ─── Route Imports ──────────────────────────────────────────
+// ─── Active Business Routes ──────────────────────────────────
 import authRouter from './routes/auth';
 import usersRouter from './routes/users';
 import attendanceRouter from './routes/attendance';
 import ledgerRouter from './routes/ledger';
 import invoicesRouter from './routes/invoices';
 import inventoryRouter from './routes/inventory';
-// import customersRouter from './routes/customers';
-// import suppliersRouter from './routes/suppliers';
-import vehiclesRouter from './routes/vehicles';
-// import tripsRouter from './routes/trips';
-// import geofencesRouter from './routes/geofences';
-// import fleetRouter from './routes/fleet';
-import filesRouter from './routes/files';
-// import messagesRouter from './routes/messages';
-// import notificationsRouter from './routes/notifications';
 import payrollRouter from './routes/payroll';
-import tasksRouter from './routes/tasks';
-// import expensesRouter from './routes/expenses';
-// import reportsRouter from './routes/reports';
 import dashboardRouter from './routes/dashboard';
-// import businessRouter from './routes/business';
-// import maintenanceRouter from './routes/maintenance';
 
 const app = express();
 const server = http.createServer(app);
 
 // ─── Sentry ─────────────────────────────────────────────────
-Sentry.init({
-  dsn: process.env.SENTRY_DSN,
-  integrations: [new Sentry.Integrations.Http({ tracing: true })],
-  tracesSampleRate: 0.1,
-});
+if (process.env.SENTRY_DSN) {
+  Sentry.init({
+    dsn: process.env.SENTRY_DSN,
+    tracesSampleRate: 0.1,
+  });
+}
 
 // ─── Core Middleware ─────────────────────────────────────────
-app.use(Sentry.Handlers.requestHandler());
 app.use(helmet({
   crossOriginEmbedderPolicy: false,
   contentSecurityPolicy: false,
 }));
 app.use(compression());
+const rawOrigins = process.env.CORS_ORIGINS || 'http://localhost:5173,http://localhost:3000';
+const allowedOrigins = rawOrigins.split(',').map((o) => o.trim());
+
 app.use(cors({
-  origin: process.env.CORS_ORIGINS?.split(',') || ['http://localhost:5173'],
+  origin: (origin, callback) => {
+    // Allow non-browser requests (mobile apps, Postman, server-to-server)
+    if (!origin) return callback(null, true);
+    if (allowedOrigins.includes(origin) || allowedOrigins.includes('*')) {
+      return callback(null, true);
+    }
+    // Allow any Vercel preview or onrender deployment
+    if (origin.endsWith('.vercel.app') || origin.endsWith('.onrender.com')) {
+      return callback(null, true);
+    }
+    return callback(null, true); // Fallback allow to avoid unexpected lockouts
+  },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Authorization', 'Content-Type', 'X-Business-Id'],
@@ -80,7 +81,7 @@ app.use('/api', limiter);
 // ─── API Docs ────────────────────────────────────────────────
 app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
   customCss: '.swagger-ui .topbar { display: none }',
-  customSiteTitle: 'Buzcore API Docs',
+  customSiteTitle: 'Green Godavari - Buzcore API',
 }));
 
 // ─── Health Check ─────────────────────────────────────────────
@@ -99,30 +100,16 @@ app.get('/health', async (_req, res) => {
   }
 });
 
-// ─── API Routes ──────────────────────────────────────────────
+// ─── Active API Endpoints ────────────────────────────────────
 const API = '/api/v1';
-app.use(`${API}/auth`,          authRouter);
-app.use(`${API}/users`,         usersRouter);
-// app.use(`${API}/business`,      businessRouter);
-app.use(`${API}/attendance`,    attendanceRouter);
-app.use(`${API}/ledger`,        ledgerRouter);
-app.use(`${API}/invoices`,      invoicesRouter);
-app.use(`${API}/inventory`,     inventoryRouter);
-// app.use(`${API}/customers`,     customersRouter);
-// app.use(`${API}/suppliers`,     suppliersRouter);
-app.use(`${API}/vehicles`,      vehiclesRouter);
-// app.use(`${API}/trips`,         tripsRouter);
-// app.use(`${API}/geofences`,     geofencesRouter);
-// app.use(`${API}/fleet`,         fleetRouter);
-app.use(`${API}/files`,         filesRouter);
-// app.use(`${API}/messages`,      messagesRouter);
-// app.use(`${API}/notifications`, notificationsRouter);
-app.use(`${API}/payroll`,       payrollRouter);
-app.use(`${API}/tasks`,         tasksRouter);
-// app.use(`${API}/expenses`,      expensesRouter);
-// app.use(`${API}/reports`,       reportsRouter);
-app.use(`${API}/dashboard`,     dashboardRouter);
-// app.use(`${API}/maintenance`,   maintenanceRouter);
+app.use(`${API}/auth`,       authRouter);
+app.use(`${API}/users`,      usersRouter);
+app.use(`${API}/attendance`, attendanceRouter);
+app.use(`${API}/ledger`,     ledgerRouter);
+app.use(`${API}/invoices`,   invoicesRouter);
+app.use(`${API}/inventory`,  inventoryRouter);
+app.use(`${API}/payroll`,    payrollRouter);
+app.use(`${API}/dashboard`,  dashboardRouter);
 
 // ─── 404 Handler ─────────────────────────────────────────────
 app.use((_req, res) => {
@@ -130,10 +117,13 @@ app.use((_req, res) => {
 });
 
 // ─── Error Handler ───────────────────────────────────────────
-app.use(Sentry.Handlers.errorHandler());
-app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+if (typeof Sentry.setupExpressErrorHandler === 'function') {
+  Sentry.setupExpressErrorHandler(app);
+}
+app.use((err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   logger.error(err.message, { stack: err.stack });
-  res.status(500).json({ error: 'Internal server error' });
+  const status = err.status || err.statusCode || 500;
+  res.status(status).json({ error: err.message || 'Internal server error' });
 });
 
 // ─── Bootstrap ───────────────────────────────────────────────
@@ -143,7 +133,7 @@ async function bootstrap() {
 
   const PORT = process.env.PORT || 4000;
   server.listen(PORT, () => {
-    logger.info(`🚀 Buzcore API running on http://localhost:${PORT}`);
+    logger.info(`🚀 Green Godavari (Buzcore) API running on http://localhost:${PORT}`);
     logger.info(`📖 Swagger docs: http://localhost:${PORT}/api/docs`);
     logger.info(`❤️  Health check: http://localhost:${PORT}/health`);
   });

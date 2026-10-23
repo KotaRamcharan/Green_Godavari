@@ -4,256 +4,14 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Plus, Search, X, Loader2, Phone, Building2, TrendingUp, TrendingDown,
-  IndianRupee, Calendar, User2, Hotel, ShoppingBag, BookOpen,
+  IndianRupee, Calendar as CalendarIcon, User2, UserPlus, Hotel, ShoppingBag, BookOpen,
   LayoutGrid, List,
 } from 'lucide-react';
-import { ledgerApi } from '@/lib/api';
-import { addStoredLedgerEntry, mergeLedgerEntries } from '@/lib/ledgerStorage';
+import { type DateRange } from 'react-day-picker';
+import { Calendar as CalendarUI } from '@/components/ui/calendar';
+import { ledgerApi } from '@/lib';
+import { EntryModal, CustomerDrawer, NewCustomerModal } from '@/features/ledger';
 
-// ── New Entry Modal ────────────────────────────────────────────
-function EntryModal({
-  customer, defaultCategory, onClose, onSuccess,
-}: { customer?: string; defaultCategory?: string; onClose: () => void; onSuccess: () => void }) {
-  const [type, setType] = useState<'CREDIT' | 'DEBIT'>('CREDIT');
-  const [category, setCategory] = useState<'HOTELS' | 'SHOP'>(defaultCategory === 'HOTELS' ? 'HOTELS' : 'SHOP');
-  const [customerName, setCustomerName] = useState(customer || '');
-  const [amount, setAmount] = useState('');
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
-  const [error, setError] = useState('');
-  const queryClient = useQueryClient();
-
-  const mutation = useMutation({
-    mutationFn: async () => {
-      try {
-        return await ledgerApi.create({
-          type, customerName: customerName.trim(), amount: parseFloat(amount), date, category,
-        });
-      } catch (err: any) {
-        // Fallback to storing locally so entries work seamlessly even if offline/dev mode
-        const localEntry = addStoredLedgerEntry({
-          type,
-          customerName: customerName.trim(),
-          amount: parseFloat(amount),
-          date,
-          category,
-        });
-        return { data: localEntry };
-      }
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['ledger'] });
-      onSuccess();
-      onClose();
-    },
-    onError: (e: any) => setError(e.response?.data?.error || 'Failed to save entry'),
-  });
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    if (!customer && !customerName.trim()) return setError('Please enter a customer name');
-    if (!amount || parseFloat(amount) <= 0) return setError('Enter a valid amount');
-    mutation.mutate();
-  };
-
-  return (
-    <div
-      style={{
-        position: 'fixed', inset: 0, zIndex: 500,
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        padding: '1rem',
-      }}
-    >
-      <motion.div
-        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-        onClick={onClose}
-        style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)' }}
-      />
-      <motion.div
-        initial={{ scale: 0.95, opacity: 0, y: 12 }}
-        animate={{ scale: 1, opacity: 1, y: 0 }}
-        exit={{ scale: 0.95, opacity: 0, y: 12 }}
-        transition={{ type: 'spring', damping: 26, stiffness: 320 }}
-        onClick={(e) => e.stopPropagation()}
-        style={{
-          position: 'relative', zIndex: 1,
-          width: '100%', maxWidth: 440, maxHeight: '90vh',
-          display: 'flex', flexDirection: 'column',
-          background: 'var(--bg-raised)', border: '1px solid var(--border-strong)',
-          borderRadius: 'var(--radius-xl, 16px)', boxShadow: '0 20px 60px rgba(0,0,0,0.3)',
-          overflow: 'hidden',
-        }}
-      >
-        <div style={{ padding: '1.25rem 1.5rem', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
-          <div style={{ fontWeight: 700, fontSize: '0.95rem' }}>
-            {customer ? `New Entry — ${customer}` : 'New Khata Entry'}
-          </div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}><X size={16} /></button>
-        </div>
-        <form onSubmit={handleSubmit} style={{ padding: '1.25rem 1.5rem 1.5rem', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          {/* Credit / Debit */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
-            {(['CREDIT', 'DEBIT'] as const).map((t) => (
-              <button key={t} type="button" onClick={() => setType(t)} style={{
-                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem',
-                padding: '0.875rem', borderRadius: 10, cursor: 'pointer', fontWeight: 700, fontSize: '0.9rem',
-                border: `1px solid ${type === t ? (t === 'CREDIT' ? 'rgba(22,163,74,0.4)' : 'rgba(220,38,38,0.4)') : 'var(--border)'}`,
-                background: type === t ? (t === 'CREDIT' ? 'rgba(22,163,74,0.08)' : 'rgba(220,38,38,0.08)') : 'var(--bg-overlay)',
-                color: type === t ? (t === 'CREDIT' ? '#16A34A' : '#DC2626') : 'var(--text-secondary)',
-                transition: 'all 0.15s',
-              }}>
-                {t === 'CREDIT' ? <TrendingUp size={16} /> : <TrendingDown size={16} />} {t}
-              </button>
-            ))}
-          </div>
-          {/* Category */}
-          <div>
-            <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.35rem', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Category</label>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
-              {[
-                { key: 'HOTELS', label: 'Hotel', icon: Hotel },
-                { key: 'SHOP',   label: 'Shop',  icon: ShoppingBag },
-              ].map(({ key, label, icon: Icon }) => (
-                <button key={key} type="button" onClick={() => setCategory(key as any)} style={{
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.375rem',
-                  padding: '0.625rem', borderRadius: 8, cursor: 'pointer', fontWeight: 600, fontSize: '0.85rem',
-                  border: `1px solid ${category === key ? 'var(--accent)' : 'var(--border)'}`,
-                  background: category === key ? 'rgba(62,120,29,0.1)' : 'var(--bg-overlay)',
-                  color: category === key ? 'var(--accent)' : 'var(--text-secondary)',
-                }}>
-                  <Icon size={14} /> {label}
-                </button>
-              ))}
-            </div>
-          </div>
-          {/* Customer Name */}
-          {!customer && (
-            <div>
-              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.35rem', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Customer Name</label>
-              <input value={customerName} onChange={(e) => setCustomerName(e.target.value)}
-                className="input" placeholder="e.g. Ravi Hotel, Sharma Ji..." autoFocus />
-            </div>
-          )}
-          {/* Amount */}
-          <div>
-            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.35rem', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Amount (₹)</label>
-            <div style={{ position: 'relative' }}>
-              <span style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', fontWeight: 600 }}>₹</span>
-              <input value={amount} onChange={(e) => setAmount(e.target.value)}
-                className="input" type="number" step="0.01" min="0.01" placeholder="0"
-                style={{ paddingLeft: '1.75rem', fontSize: '1.1rem', fontWeight: 700 }} autoFocus={!!customer} />
-            </div>
-          </div>
-          {/* Date */}
-          <div>
-            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.35rem', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Date</label>
-            <input value={date} onChange={(e) => setDate(e.target.value)} className="input" type="date" />
-          </div>
-          {error && <div style={{ padding: '0.5rem 0.75rem', borderRadius: 8, background: 'rgba(252,165,165,0.1)', color: '#DC2626', fontSize: '0.82rem', border: '1px solid rgba(252,165,165,0.2)' }}>{error}</div>}
-          <div style={{ display: 'flex', gap: '0.625rem', marginTop: '0.25rem' }}>
-            <button type="button" onClick={onClose} disabled={mutation.isPending}
-              style={{ flex: 1, padding: '0.625rem', borderRadius: 8, cursor: 'pointer', background: 'var(--bg-overlay)', border: '1px solid var(--border)', color: 'var(--text-muted)', fontWeight: 600 }}>Cancel</button>
-            <button type="submit" disabled={mutation.isPending}
-              style={{ flex: 2, padding: '0.625rem', borderRadius: 8, cursor: 'pointer', background: 'var(--accent, #6366f1)', border: 'none', color: '#fff', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.375rem' }}>
-              {mutation.isPending ? <><Loader2 size={15} className="animate-spin" /> Saving...</> : <><Plus size={15} /> Save Entry</>}
-            </button>
-          </div>
-        </form>
-      </motion.div>
-    </div>
-  );
-}
-
-// ── Customer Detail Drawer ─────────────────────────────────────
-function CustomerDrawer({ name, entries, onClose, onAddEntry }: { name: string; entries: any[]; onClose: () => void; onAddEntry: () => void }) {
-  const totalCredit = entries.filter((e) => e.type === 'CREDIT').reduce((s, e) => s + e.amount, 0);
-  const totalDebit  = entries.filter((e) => e.type === 'DEBIT').reduce((s, e) => s + e.amount, 0);
-  const balance     = totalCredit - totalDebit;
-  const fmt = (n: number) => `₹${Math.abs(n).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
-
-  // Running balance
-  const sorted = [...entries].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-  let rb = 0;
-  const withBal = sorted.map((e) => {
-    rb += e.type === 'CREDIT' ? e.amount : -e.amount;
-    return { ...e, rb };
-  }).reverse();
-
-  return (
-    <>
-      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-        onClick={onClose}
-        style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 300, backdropFilter: 'blur(4px)' }} />
-      <motion.div
-        initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }}
-        transition={{ type: 'spring', damping: 28, stiffness: 280 }}
-        style={{
-          position: 'fixed', top: 0, right: 0, bottom: 0, width: 'min(460px, 100vw)', zIndex: 301, overflowY: 'auto',
-          background: 'var(--bg-raised)', borderLeft: '1px solid var(--border-strong)', boxShadow: '-16px 0 48px rgba(0,0,0,0.35)',
-        }}
-      >
-        {/* Header */}
-        <div style={{ padding: '1.5rem', borderBottom: '1px solid var(--border)', position: 'sticky', top: 0, background: 'var(--bg-raised)', zIndex: 1 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.875rem' }}>
-            <div style={{ width: 48, height: 48, borderRadius: 14, background: 'var(--accent, #6366f1)', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '1.1rem', color: '#fff' }}>
-              {name[0].toUpperCase()}
-            </div>
-            <div style={{ flex: 1 }}>
-              <div style={{ fontWeight: 800, fontSize: '1.1rem' }}>{name}</div>
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{entries.length} entries</div>
-            </div>
-            <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}><X size={18} /></button>
-          </div>
-
-          {/* Summary */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.5rem', marginTop: '1rem' }}>
-            <div style={{ padding: '0.625rem', borderRadius: 8, background: 'rgba(74,222,128,0.08)', border: '1px solid rgba(74,222,128,0.2)', textAlign: 'center' }}>
-              <div style={{ fontSize: '1.125rem', fontWeight: 800, color: '#4ADE80', fontFamily: 'Outfit' }}>+{fmt(totalCredit)}</div>
-              <div style={{ fontSize: '0.62rem', color: 'var(--text-muted)' }}>CREDIT</div>
-            </div>
-            <div style={{ padding: '0.625rem', borderRadius: 8, background: 'rgba(252,165,165,0.08)', border: '1px solid rgba(252,165,165,0.2)', textAlign: 'center' }}>
-              <div style={{ fontSize: '1.125rem', fontWeight: 800, color: '#FCA5A5', fontFamily: 'Outfit' }}>−{fmt(totalDebit)}</div>
-              <div style={{ fontSize: '0.62rem', color: 'var(--text-muted)' }}>DEBIT</div>
-            </div>
-            <div style={{ padding: '0.625rem', borderRadius: 8, background: balance >= 0 ? 'rgba(74,222,128,0.08)' : 'rgba(252,165,165,0.08)', border: `1px solid ${balance >= 0 ? 'rgba(74,222,128,0.2)' : 'rgba(252,165,165,0.2)'}`, textAlign: 'center' }}>
-              <div style={{ fontSize: '1.125rem', fontWeight: 800, color: balance >= 0 ? '#4ADE80' : '#FCA5A5', fontFamily: 'Outfit' }}>
-                {balance < 0 ? '−' : ''}{fmt(balance)}
-              </div>
-              <div style={{ fontSize: '0.62rem', color: 'var(--text-muted)' }}>BALANCE</div>
-            </div>
-          </div>
-
-          <button onClick={onAddEntry}
-            style={{ marginTop: '0.875rem', width: '100%', padding: '0.625rem', borderRadius: 8, cursor: 'pointer', background: 'var(--accent, #6366f1)', border: 'none', color: '#fff', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.375rem', fontSize: '0.85rem' }}>
-            <Plus size={15} /> Add Entry for {name}
-          </button>
-        </div>
-
-        {/* Entry list */}
-        <div style={{ padding: '0.75rem 1.25rem' }}>
-          {withBal.map((e: any, i: number) => (
-            <div key={e.id || i} style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.625rem 0', borderBottom: '1px solid var(--border)' }}>
-              <div style={{ width: 8, height: 8, borderRadius: '50%', background: e.type === 'CREDIT' ? '#4ADE80' : '#FCA5A5', flexShrink: 0 }} />
-              <div style={{ flex: 1 }}>
-                <div style={{ fontSize: '0.82rem', fontWeight: 500 }}>
-                  {new Date(e.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', weekday: 'short' })}
-                </div>
-              </div>
-              <div style={{ textAlign: 'right' }}>
-                <div style={{ fontWeight: 700, fontSize: '0.9rem', color: e.type === 'CREDIT' ? '#4ADE80' : '#FCA5A5', fontFamily: 'Outfit' }}>
-                  {e.type === 'CREDIT' ? '+' : '−'} {fmt(e.amount)}
-                </div>
-                <div style={{ fontSize: '0.62rem', color: 'var(--text-muted)' }}>
-                  bal: {e.rb < 0 ? '−' : ''}{fmt(e.rb)}
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </motion.div>
-    </>
-  );
-}
 
 // ── Main Customers Page ────────────────────────────────────────
 export default function StaffCustomersPage() {
@@ -263,26 +21,37 @@ export default function StaffCustomersPage() {
   const activeCategory = categoryParam === 'HOTELS' ? 'HOTELS' : categoryParam === 'SHOP' ? 'SHOP' : 'ALL';
 
   const [search, setSearch] = useState('');
-  const [viewMode, setViewMode] = useState<'CARDS' | 'TABLE'>('CARDS');
+  const [viewMode, setViewMode] = useState<'CARDS' | 'TABLE' | 'CALENDAR'>('CARDS');
+  const [dateRange, setDateRange] = useState<DateRange | undefined>(() => {
+    const to = new Date();
+    const from = new Date();
+    from.setDate(to.getDate() - 30);
+    return { from, to };
+  });
   const [showEntry, setShowEntry] = useState(false);
+  const [showNewCustomer, setShowNewCustomer] = useState(false);
   const [entryFor, setEntryFor] = useState<string | undefined>(undefined);
   const [selectedCustomer, setSelectedCustomer] = useState<string | null>(null);
 
+  // Fetch ledger entries from Supabase Cloud
   const { data, isLoading } = useQuery({
     queryKey: ['ledger', 'staff-entries'],
-    queryFn: () => ledgerApi.list({ limit: 500 }).then((r) => r.data),
+    queryFn: () => ledgerApi.list({ limit: 500 }).then((r) => r.data).catch(() => ({ data: [] })),
   });
 
-  const [localVersion, setLocalVersion] = useState(0);
-  useEffect(() => {
-    const handler = () => setLocalVersion((v) => v + 1);
-    window.addEventListener('buzcore-ledger-updated', handler);
-    return () => window.removeEventListener('buzcore-ledger-updated', handler);
-  }, []);
+  // Fetch customers from Supabase Cloud
+  const { data: customerData } = useQuery({
+    queryKey: ['customers'],
+    queryFn: () => ledgerApi.getCustomers().then((r) => r.data).catch(() => ({ data: [] })),
+  });
 
   const allEntries: any[] = useMemo(() => {
-    return mergeLedgerEntries(data?.data);
-  }, [data, localVersion]);
+    return (data?.data || []).map((e: any) => ({
+      ...e,
+      customerName: e.customer?.name || e.customerName || 'General Customer',
+      category: e.customer?.notes === 'SHOP' ? 'SHOP' : (e.category || 'HOTELS'),
+    }));
+  }, [data]);
 
   const relevantEntries = allEntries.filter((e: any) => {
     if (activeCategory === 'ALL') return true;
@@ -305,19 +74,93 @@ export default function StaffCustomersPage() {
     }, []).reverse();
   }, [filteredEntries]);
 
-  // Group by customer
-  const customerMap: Record<string, { credit: number; debit: number; entries: any[] }> = {};
-  relevantEntries.forEach((e: any) => {
-    const name = e.customerName || 'General';
-    if (!customerMap[name]) customerMap[name] = { credit: 0, debit: 0, entries: [] };
-    if (e.type === 'CREDIT') customerMap[name].credit += e.amount;
-    else customerMap[name].debit += e.amount;
-    customerMap[name].entries.push(e);
-  });
+  // Group by customer with category tracking from Supabase
+  const customerMap = useMemo(() => {
+    const map: Record<string, { credit: number; debit: number; entries: any[]; category: 'HOTELS' | 'SHOP' }> = {};
+
+    // 1. Populate registered customers
+    const serverCustomers: any[] = customerData?.data || [];
+    serverCustomers.forEach((c: any) => {
+      const name = c.name?.trim();
+      if (!name) return;
+      const cat: 'HOTELS' | 'SHOP' = c.notes === 'SHOP' ? 'SHOP' : 'HOTELS';
+      if (activeCategory !== 'ALL' && cat !== activeCategory) return;
+      map[name] = { credit: 0, debit: 0, entries: [], category: cat };
+    });
+
+    // 2. Aggregate transactions
+    relevantEntries.forEach((e: any) => {
+      const name = e.customerName || 'General';
+      const cat: 'HOTELS' | 'SHOP' = e.category === 'SHOP' ? 'SHOP' : 'HOTELS';
+      if (!map[name]) map[name] = { credit: 0, debit: 0, entries: [], category: cat };
+      if (e.type === 'CREDIT') map[name].credit += e.amount;
+      else map[name].debit += e.amount;
+      map[name].entries.push(e);
+      if (e.category) {
+        map[name].category = e.category === 'SHOP' ? 'SHOP' : 'HOTELS';
+      }
+    });
+
+    return map;
+  }, [relevantEntries, customerData, activeCategory]);
+
+  const counts = useMemo(() => {
+    const hotelCustomers = new Set<string>();
+    const shopCustomers = new Set<string>();
+    const allCustomers = new Set<string>();
+
+    (customerData?.data || []).forEach((c: any) => {
+      const name = c.name?.trim();
+      if (!name) return;
+      allCustomers.add(name);
+      if (c.notes === 'SHOP') shopCustomers.add(name);
+      else hotelCustomers.add(name);
+    });
+
+    allEntries.forEach((e: any) => {
+      const name = e.customerName || 'General';
+      allCustomers.add(name);
+      if (e.category === 'SHOP') shopCustomers.add(name);
+      else hotelCustomers.add(name);
+    });
+
+    return {
+      all: allCustomers.size,
+      hotels: hotelCustomers.size,
+      shops: shopCustomers.size,
+    };
+  }, [allEntries, customerData]);
 
   const totalCredit = relevantEntries.filter((e) => e.type === 'CREDIT').reduce((s, e) => s + e.amount, 0);
   const totalDebit  = relevantEntries.filter((e) => e.type === 'DEBIT').reduce((s, e) => s + e.amount, 0);
   const netBalance  = totalCredit - totalDebit;
+
+  // Filtered transactions for Calendar Date Range view
+  const rangeEntries = useMemo(() => {
+    return relevantEntries.filter((e: any) => {
+      if (!e.date) return false;
+      const entryTime = new Date(e.date).getTime();
+      if (dateRange?.from) {
+        const fromTime = new Date(dateRange.from).setHours(0, 0, 0, 0);
+        if (entryTime < fromTime) return false;
+      }
+      if (dateRange?.to) {
+        const toTime = new Date(dateRange.to).setHours(23, 59, 59, 999);
+        if (entryTime > toTime) return false;
+      }
+      if (search.trim()) {
+        const q = search.toLowerCase();
+        const matchCustomer = (e.customerName || '').toLowerCase().includes(q);
+        const matchNotes = (e.notes || '').toLowerCase().includes(q);
+        if (!matchCustomer && !matchNotes) return false;
+      }
+      return true;
+    });
+  }, [relevantEntries, dateRange, search]);
+
+  const rangeCredit = useMemo(() => rangeEntries.filter((e) => e.type === 'CREDIT').reduce((s, e) => s + e.amount, 0), [rangeEntries]);
+  const rangeDebit = useMemo(() => rangeEntries.filter((e) => e.type === 'DEBIT').reduce((s, e) => s + e.amount, 0), [rangeEntries]);
+  const rangeNet = rangeCredit - rangeDebit;
 
   const filtered = Object.entries(customerMap).filter(([name]) =>
     !search.trim() || name.toLowerCase().includes(search.toLowerCase())
@@ -326,33 +169,87 @@ export default function StaffCustomersPage() {
   const fmt = (n: number) => `₹${Math.abs(n).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
 
   return (
-    <div>
-      <div className="page-header">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div>
-            <h1 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <BookOpen size={24} style={{ color: 'var(--accent-light, #818cf8)' }} />
-              Khata Ledger {activeCategory === 'HOTELS' ? '— Hotels' : activeCategory === 'SHOP' ? '— Shops' : ''}
-            </h1>
+    <div style={{ paddingBottom: '5.5rem' }}>
+      <div className="page-body" style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
+
+        {/* ── Top Search & Quick Action Bar (Easy Top Search) ── */}
+        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+          <div style={{ position: 'relative', flex: 1 }}>
+            <Search size={15} style={{
+              position: 'absolute', left: '0.85rem', top: '50%',
+              transform: 'translateY(-50%)', color: 'var(--text-muted)',
+            }} />
+            <input
+              className="input"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search customer, hotel, shop..."
+              style={{
+                paddingLeft: '2.4rem',
+                paddingRight: search ? '2.2rem' : '0.75rem',
+                height: '42px',
+                borderRadius: '12px',
+                background: '#FFFFFF',
+                fontSize: '0.875rem',
+                boxShadow: 'var(--shadow-xs)',
+              }}
+            />
+            {search && (
+              <button
+                onClick={() => setSearch('')}
+                style={{
+                  position: 'absolute', right: '0.75rem', top: '50%',
+                  transform: 'translateY(-50%)', background: 'none', border: 'none',
+                  cursor: 'pointer', color: 'var(--text-muted)', display: 'flex',
+                }}
+              >
+                <X size={14} />
+              </button>
+            )}
           </div>
-          <button onClick={() => { setEntryFor(undefined); setShowEntry(true); }}
-            style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', padding: '0.625rem 1.125rem', borderRadius: 10, cursor: 'pointer', background: 'var(--accent, #6366f1)', border: 'none', color: '#fff', fontWeight: 700, fontSize: '0.875rem' }}>
-            <Plus size={16} /> New Entry
+
+          <button
+            onClick={() => setShowNewCustomer(true)}
+            className="btn btn-primary-staff"
+            id="add-customer-btn"
+            style={{
+              height: '42px',
+              padding: '0 1rem',
+              borderRadius: '12px',
+              flexShrink: 0,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.45rem',
+              fontWeight: 700,
+              fontSize: '0.85rem',
+              background: '#2E7D32',
+              color: '#FFFFFF',
+              border: 'none',
+              boxShadow: '0 3px 12px rgba(46, 125, 50, 0.32)',
+              cursor: 'pointer',
+              transition: 'all 0.15s ease',
+            }}
+          >
+            <UserPlus size={16} strokeWidth={2.4} />
+            <span>+ Customer</span>
           </button>
         </div>
-      </div>
-
-      <div className="page-body" style={{ display: 'flex', flexDirection: 'column', gap: '1.125rem' }}>
 
         {/* Category Tabs & View Mode Switcher */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
-          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
+          <div className="scrollable-tabs-row" style={{ display: 'flex', gap: '0.375rem' }}>
             {[
-              { key: 'ALL',    label: 'All Customers', icon: BookOpen },
-              { key: 'HOTELS', label: 'Hotels',        icon: Hotel },
-              { key: 'SHOP',   label: 'Shops',         icon: ShoppingBag },
-            ].map(({ key, label, icon: Icon }) => {
+              { key: 'ALL',    label: 'All Customers', icon: BookOpen,    count: counts.all },
+              { key: 'HOTELS', label: 'Hotels',        icon: Hotel,       count: counts.hotels },
+              { key: 'SHOP',   label: 'Shops',         icon: ShoppingBag, count: counts.shops },
+            ].map(({ key, label, icon: Icon, count }) => {
               const isActive = activeCategory === key;
+              const isShop = key === 'SHOP';
+              const activeBorder = isShop ? '#D97706' : 'var(--staff-accent-raw, #2E7D32)';
+              const activeBg = isShop ? 'rgba(217, 119, 6, 0.14)' : 'rgba(46,125,50,0.14)';
+              const activeColor = isShop ? '#B45309' : 'var(--staff-accent-raw, #2E7D32)';
+              const activeBadgeBg = isShop ? 'rgba(217, 119, 6, 0.22)' : 'rgba(46,125,50,0.22)';
+
               return (
                 <button
                   key={key}
@@ -362,17 +259,28 @@ export default function StaffCustomersPage() {
                     else setSearchParams({ category: key });
                   }}
                   style={{
-                    display: 'flex', alignItems: 'center', gap: '0.375rem',
-                    padding: '0.45rem 0.875rem', borderRadius: 8, cursor: 'pointer',
-                    fontSize: '0.825rem', fontWeight: isActive ? 700 : 500,
-                    border: `1px solid ${isActive ? 'var(--accent, #6366f1)' : 'var(--border)'}`,
-                    background: isActive ? 'rgba(99,102,241,0.12)' : 'var(--bg-raised)',
-                    color: isActive ? 'var(--accent-light, #818cf8)' : 'var(--text-muted)',
-                    transition: 'all 0.15s',
+                    display: 'flex', alignItems: 'center', gap: '0.45rem',
+                    padding: '0.42rem 0.85rem', borderRadius: 8, cursor: 'pointer',
+                    fontSize: '0.8125rem', fontWeight: isActive ? 700 : 500,
+                    border: `1px solid ${isActive ? activeBorder : 'var(--border)'}`,
+                    background: isActive ? activeBg : '#FFFFFF',
+                    color: isActive ? activeColor : 'var(--text-secondary)',
+                    transition: 'all 0.15s ease',
+                    boxShadow: isActive ? '0 1px 3px rgba(0,0,0,0.06)' : 'none',
                   }}
                 >
-                  <Icon size={14} />
+                  <Icon size={14} style={{ opacity: isActive ? 1 : 0.7 }} />
                   <span>{label}</span>
+                  <span style={{
+                    fontSize: '0.7rem',
+                    padding: '0.1rem 0.45rem',
+                    borderRadius: 99,
+                    background: isActive ? activeBadgeBg : 'var(--bg-overlay)',
+                    color: isActive ? activeColor : 'var(--text-muted)',
+                    fontWeight: 700,
+                  }}>
+                    {count}
+                  </span>
                 </button>
               );
             })}
@@ -384,10 +292,10 @@ export default function StaffCustomersPage() {
               onClick={() => setViewMode('CARDS')}
               style={{
                 display: 'flex', alignItems: 'center', gap: '0.35rem',
-                padding: '0.35rem 0.75rem', borderRadius: 6, border: 'none',
+                padding: '0.35rem 0.65rem', borderRadius: 6, border: 'none',
                 cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600,
                 background: viewMode === 'CARDS' ? '#FFFFFF' : 'transparent',
-                color: viewMode === 'CARDS' ? 'var(--accent, #6366f1)' : 'var(--text-muted)',
+                color: viewMode === 'CARDS' ? 'var(--staff-accent-raw, #2E7D32)' : 'var(--text-muted)',
                 boxShadow: viewMode === 'CARDS' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
               }}
             >
@@ -397,48 +305,54 @@ export default function StaffCustomersPage() {
               onClick={() => setViewMode('TABLE')}
               style={{
                 display: 'flex', alignItems: 'center', gap: '0.35rem',
-                padding: '0.35rem 0.75rem', borderRadius: 6, border: 'none',
+                padding: '0.35rem 0.65rem', borderRadius: 6, border: 'none',
                 cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600,
                 background: viewMode === 'TABLE' ? '#FFFFFF' : 'transparent',
-                color: viewMode === 'TABLE' ? 'var(--accent, #6366f1)' : 'var(--text-muted)',
+                color: viewMode === 'TABLE' ? 'var(--staff-accent-raw, #2E7D32)' : 'var(--text-muted)',
                 boxShadow: viewMode === 'TABLE' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
               }}
             >
-              <List size={13} /> Ledger Table
+              <List size={13} /> Table
+            </button>
+            <button
+              onClick={() => setViewMode('CALENDAR')}
+              style={{
+                display: 'flex', alignItems: 'center', gap: '0.35rem',
+                padding: '0.35rem 0.65rem', borderRadius: 6, border: 'none',
+                cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600,
+                background: viewMode === 'CALENDAR' ? '#FFFFFF' : 'transparent',
+                color: viewMode === 'CALENDAR' ? 'var(--staff-accent-raw, #2E7D32)' : 'var(--text-muted)',
+                boxShadow: viewMode === 'CALENDAR' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+              }}
+            >
+              <CalendarIcon size={13} /> Calendar
             </button>
           </div>
         </div>
 
-        {/* Summary */}
+        {/* Summary (Compact 3-Column on Mobile) */}
         <div className="responsive-stat-3">
           {[
-            { label: 'Total Credit', value: totalCredit, color: '#4ADE80', icon: TrendingUp },
-            { label: 'Total Debit',  value: totalDebit,  color: '#FCA5A5', icon: TrendingDown },
-            { label: 'Net Balance',  value: netBalance,  color: netBalance >= 0 ? '#4ADE80' : '#FCA5A5', icon: netBalance >= 0 ? TrendingUp : TrendingDown },
+            { label: 'Credit', value: totalCredit, color: '#16A34A', icon: TrendingUp },
+            { label: 'Debit',  value: totalDebit,  color: '#DC2626', icon: TrendingDown },
+            { label: 'Net Balance',  value: netBalance,  color: netBalance >= 0 ? '#16A34A' : '#DC2626', icon: netBalance >= 0 ? TrendingUp : TrendingDown },
           ].map(({ label, value, color, icon: Icon }) => (
             <motion.div key={label} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
-              className="glass" style={{ padding: '1rem 1.25rem', borderColor: `${color}20` }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div>
-                  <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: '0.25rem' }}>{label}</div>
-                  <div style={{ fontSize: '1.375rem', fontWeight: 800, fontFamily: 'Outfit', color }}>{value < 0 ? '−' : ''}{fmt(value)}</div>
+              className="compact-stat-card">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div className="stat-card-title" style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.25rem' }}>{label}</div>
+                  <div className="stat-card-val" style={{ fontSize: '1.35rem', fontWeight: 800, fontFamily: 'Outfit', color }}>{value < 0 ? '−' : ''}{fmt(value)}</div>
                 </div>
-                <Icon size={20} style={{ color, opacity: 0.5 }} />
+                <div className="stat-card-icon" style={{
+                  width: 32, height: 32, borderRadius: 8, background: `${color}14`,
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+                }}>
+                  <Icon size={16} style={{ color }} />
+                </div>
               </div>
             </motion.div>
           ))}
-        </div>
-
-        {/* Search */}
-        <div style={{ position: 'relative', maxWidth: 380 }}>
-          <Search size={14} style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-          <input className="input" value={search} onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search customer..." style={{ paddingLeft: '2.25rem' }} />
-          {search && (
-            <button onClick={() => setSearch('')} style={{ position: 'absolute', right: '0.625rem', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}>
-              <X size={13} />
-            </button>
-          )}
         </div>
 
         {/* Content: Cards View vs Table View */}
@@ -497,9 +411,16 @@ export default function StaffCustomersPage() {
                           }}>
                             {(e.customerName || 'G')[0].toUpperCase()}
                           </div>
-                          <span style={{ fontWeight: 600, fontSize: '0.85rem', color: 'var(--accent, #6366f1)' }}>
-                            {e.customerName || 'General'}
-                          </span>
+                          <div style={{ display: 'flex', flexDirection: 'column' }}>
+                            <span style={{ fontWeight: 600, fontSize: '0.85rem', color: 'var(--accent, #6366f1)' }}>
+                              {e.customerName || 'General'}
+                            </span>
+                            {e.totalPieces ? (
+                              <span style={{ fontSize: '0.65rem', color: '#16A34A', fontWeight: 700 }}>
+                                📦 {e.totalPieces} pcs {e.items && e.items.length > 0 ? `(${e.items.map((i: any) => i.name).join(', ')})` : ''}
+                              </span>
+                            ) : null}
+                          </div>
                         </div>
                       </td>
                       <td>
@@ -540,6 +461,262 @@ export default function StaffCustomersPage() {
               </tbody>
             </table>
           </div>
+        ) : viewMode === 'CALENDAR' ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+            {/* Quick Presets Bar */}
+            <div className="glass" style={{
+              padding: '0.75rem 1rem', background: '#FFFFFF',
+              border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)',
+              display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+              flexWrap: 'wrap', gap: '0.75rem',
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                  Quick Range:
+                </span>
+                {[
+                  { label: 'Today', getRange: () => ({ from: new Date(), to: new Date() }) },
+                  {
+                    label: 'Last 7 Days',
+                    getRange: () => {
+                      const to = new Date();
+                      const from = new Date();
+                      from.setDate(to.getDate() - 7);
+                      return { from, to };
+                    },
+                  },
+                  {
+                    label: 'Last 30 Days',
+                    getRange: () => {
+                      const to = new Date();
+                      const from = new Date();
+                      from.setDate(to.getDate() - 30);
+                      return { from, to };
+                    },
+                  },
+                  {
+                    label: 'This Month',
+                    getRange: () => {
+                      const now = new Date();
+                      const from = new Date(now.getFullYear(), now.getMonth(), 1);
+                      const to = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+                      return { from, to };
+                    },
+                  },
+                  {
+                    label: 'All Time',
+                    getRange: () => undefined,
+                  },
+                ].map((preset) => (
+                  <button
+                    key={preset.label}
+                    onClick={() => setDateRange(preset.getRange())}
+                    className="btn btn-ghost btn-sm"
+                    style={{ fontSize: '0.75rem', padding: '0.25rem 0.6rem' }}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+
+              <div style={{
+                display: 'flex', alignItems: 'center', gap: '0.5rem',
+                fontSize: '0.8rem', fontWeight: 600, color: 'var(--accent, #6366f1)',
+                background: 'rgba(99,102,241,0.08)', padding: '0.35rem 0.75rem',
+                borderRadius: 6, border: '1px solid rgba(99,102,241,0.2)',
+              }}>
+                <CalendarIcon size={14} />
+                <span>
+                  {dateRange?.from ? dateRange.from.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'All Start'}
+                  {' → '}
+                  {dateRange?.to ? dateRange.to.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : (dateRange?.from ? dateRange.from.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'All Time')}
+                </span>
+              </div>
+            </div>
+
+            {/* Split Grid */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(300px, 340px) 1fr', gap: '1.25rem', alignItems: 'start' }}>
+              {/* Left Column: Calendar UI & KPI */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                <div style={{
+                  background: '#FFFFFF',
+                  border: '1px solid var(--border)',
+                  borderRadius: 'var(--radius-lg)',
+                  boxShadow: 'var(--shadow-sm)',
+                  overflow: 'hidden',
+                  padding: '0.5rem',
+                }}>
+                  <CalendarUI
+                    mode="range"
+                    selected={dateRange}
+                    onSelect={setDateRange}
+                    className="rounded-md border-0 w-full"
+                  />
+                  <div style={{ textAlign: 'center', padding: '0.4rem', borderTop: '1px solid var(--border)', fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                    Select start & end dates on the calendar
+                  </div>
+                </div>
+
+                <div style={{
+                  background: '#FFFFFF',
+                  border: '1px solid var(--border)',
+                  borderRadius: 'var(--radius-lg)',
+                  boxShadow: 'var(--shadow-sm)',
+                  padding: '1rem',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '0.75rem',
+                }}>
+                  <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                    Staff Range Summary
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                    <div style={{ background: 'rgba(74,222,128,0.1)', padding: '0.625rem', borderRadius: 8, border: '1px solid rgba(74,222,128,0.25)' }}>
+                      <div style={{ fontSize: '0.65rem', color: '#16A34A', fontWeight: 600 }}>Credit</div>
+                      <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#16A34A', fontFamily: 'Outfit', marginTop: '0.15rem' }}>
+                        +{fmt(rangeCredit)}
+                      </div>
+                    </div>
+                    <div style={{ background: 'rgba(252,165,165,0.1)', padding: '0.625rem', borderRadius: 8, border: '1px solid rgba(252,165,165,0.25)' }}>
+                      <div style={{ fontSize: '0.65rem', color: '#DC2626', fontWeight: 600 }}>Debit</div>
+                      <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#DC2626', fontFamily: 'Outfit', marginTop: '0.15rem' }}>
+                        −{fmt(rangeDebit)}
+                      </div>
+                    </div>
+                  </div>
+                  <div style={{
+                    padding: '0.625rem', borderRadius: 8,
+                    background: rangeNet >= 0 ? 'rgba(74,222,128,0.08)' : 'rgba(252,165,165,0.08)',
+                    border: `1px solid ${rangeNet >= 0 ? 'rgba(74,222,128,0.25)' : 'rgba(252,165,165,0.25)'}`,
+                    display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                  }}>
+                    <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Net Balance:</span>
+                    <span style={{ fontSize: '1.05rem', fontWeight: 800, fontFamily: 'Outfit', color: rangeNet >= 0 ? '#16A34A' : '#DC2626' }}>
+                      {rangeNet < 0 ? '−' : '+'}{fmt(rangeNet)}
+                    </span>
+                  </div>
+                  <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', display: 'flex', justifyContent: 'space-between' }}>
+                    <span>Transactions in Range:</span>
+                    <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{rangeEntries.length} entries</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Right Column: Transactions Timeline */}
+              <div style={{
+                background: '#FFFFFF',
+                border: '1px solid var(--border)',
+                borderRadius: 'var(--radius-lg)',
+                boxShadow: 'var(--shadow-sm)',
+                overflow: 'hidden',
+                display: 'flex',
+                flexDirection: 'column',
+              }}>
+                <div style={{ padding: '1rem 1.25rem', borderBottom: '1px solid var(--border)' }}>
+                  <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
+                    Customer Transactions in Range
+                  </h3>
+                  <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', margin: 0 }}>
+                    Showing {rangeEntries.length} records in selected period
+                  </p>
+                </div>
+
+                <div style={{ maxHeight: 600, overflowY: 'auto' }}>
+                  {rangeEntries.length === 0 ? (
+                    <div style={{ textAlign: 'center', padding: '3.5rem 1rem', color: 'var(--text-disabled)' }}>
+                      <CalendarIcon size={36} style={{ margin: '0 auto 0.75rem', opacity: 0.3, color: 'var(--accent, #6366f1)' }} />
+                      <div style={{ fontWeight: 600, fontSize: '0.925rem', color: 'var(--text-secondary)' }}>
+                        No transactions found in this date range
+                      </div>
+                      <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
+                        Pick another date range or click "Last 30 Days" above
+                      </p>
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column' }}>
+                      {rangeEntries.map((e, idx) => (
+                        <div
+                          key={e.id || idx}
+                          style={{
+                            padding: '0.875rem 1.25rem',
+                            borderBottom: '1px solid var(--border)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '0.75rem',
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                            <div style={{
+                              width: 38, height: 38, borderRadius: 10,
+                              background: 'var(--accent, #6366f1)',
+                              color: '#fff',
+                              display: 'flex', alignItems: 'center', justifyContent: 'center',
+                              fontWeight: 800, fontSize: '0.85rem', flexShrink: 0,
+                            }}>
+                              {(e.customerName || 'G')[0].toUpperCase()}
+                            </div>
+                            <div>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                <span
+                                  onClick={() => setSelectedCustomer(e.customerName)}
+                                  style={{ fontWeight: 700, fontSize: '0.875rem', color: 'var(--accent, #6366f1)', cursor: 'pointer' }}
+                                >
+                                  {e.customerName || 'General Customer'}
+                                </span>
+                                <span style={{
+                                  fontSize: '0.65rem', fontWeight: 600, padding: '1px 6px', borderRadius: 4,
+                                  background: e.category === 'SHOP' ? 'rgba(232,156,21,0.12)' : 'rgba(99,102,241,0.08)',
+                                  color: e.category === 'SHOP' ? '#C47E08' : 'var(--accent, #6366f1)',
+                                }}>
+                                  {e.category === 'SHOP' ? 'Shop' : 'Hotels'}
+                                </span>
+                              </div>
+                              <div style={{ display: 'flex', gap: '0.4rem', fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.15rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                                <span>{new Date(e.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</span>
+                                {e.totalPieces ? (
+                                  <span style={{ fontWeight: 700, color: 'var(--accent, #6366f1)', background: 'rgba(99,102,241,0.1)', padding: '1px 5px', borderRadius: 4 }}>
+                                    📦 {e.totalPieces} pcs
+                                  </span>
+                                ) : null}
+                                {(e.note || e.notes) && <span>• {e.note || e.notes}</span>}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                            <div style={{ textAlign: 'right' }}>
+                              <div style={{
+                                fontFamily: 'Outfit', fontWeight: 800, fontSize: '1rem',
+                                color: e.type === 'CREDIT' ? '#16A34A' : '#DC2626',
+                              }}>
+                                {e.type === 'CREDIT' ? '+' : '−'}{fmt(e.amount)}
+                              </div>
+                              <div style={{ fontSize: '0.65rem', fontWeight: 700, textTransform: 'uppercase', color: e.type === 'CREDIT' ? '#16A34A' : '#DC2626' }}>
+                                {e.type}
+                              </div>
+                            </div>
+
+                            <button
+                              onClick={() => {
+                                setEntryFor(e.customerName);
+                                setShowEntry(true);
+                              }}
+                              className="btn btn-ghost btn-sm"
+                              style={{ padding: '0.25rem 0.5rem', fontSize: '0.72rem' }}
+                              title="Add entry for this customer"
+                            >
+                              <Plus size={13} />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
         ) : isLoading ? (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '0.75rem' }}>
             {Array.from({ length: 6 }).map((_, i) => <div key={i} className="skeleton" style={{ height: 110, borderRadius: 12 }} />)}
@@ -553,24 +730,85 @@ export default function StaffCustomersPage() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '0.75rem' }}>
             {filtered.map(([name, data]) => {
               const balance = data.credit - data.debit;
+              const isShop = data.category === 'SHOP';
               return (
                 <motion.div key={name}
                   whileHover={{ scale: 1.02, y: -2 }}
                   whileTap={{ scale: 0.99 }}
                   onClick={() => setSelectedCustomer(name)}
                   className="glass"
-                  style={{ padding: '1.125rem', cursor: 'pointer' }}
+                  style={{
+                    padding: '1.125rem',
+                    cursor: 'pointer',
+                    background: '#FFFFFF',
+                    border: isShop ? '1px solid rgba(217, 119, 6, 0.25)' : '1px solid rgba(46, 125, 50, 0.22)',
+                    boxShadow: 'var(--shadow-sm)',
+                    borderRadius: 'var(--radius-lg)',
+                    position: 'relative',
+                    overflow: 'hidden',
+                  }}
                 >
+                  {/* Category Accent top indicator bar */}
+                  <div style={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    height: 3,
+                    background: isShop
+                      ? 'linear-gradient(90deg, #D97706, #F59E0B)'
+                      : 'linear-gradient(90deg, #2E7D32, #4ADE80)',
+                  }} />
+
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.75rem' }}>
-                    <div style={{ width: 40, height: 40, borderRadius: 12, background: 'var(--accent, #6366f1)', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '1rem', color: '#fff' }}>
+                    <div style={{
+                      width: 42,
+                      height: 42,
+                      borderRadius: 12,
+                      background: isShop
+                        ? 'linear-gradient(135deg, #D97706, #B45309)'
+                        : 'linear-gradient(135deg, #2E7D32, #1B5E20)',
+                      flexShrink: 0,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontWeight: 800,
+                      fontSize: '1.05rem',
+                      color: '#fff',
+                      boxShadow: isShop
+                        ? '0 2px 6px rgba(217, 119, 6, 0.25)'
+                        : '0 2px 6px rgba(46, 125, 50, 0.25)',
+                    }}>
                       {name[0].toUpperCase()}
                     </div>
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontWeight: 700, fontSize: '0.9rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</div>
-                      <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{data.entries.length} entries</div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                        <span style={{ fontWeight: 700, fontSize: '0.925rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text-primary)' }}>
+                          {name}
+                        </span>
+                        <span style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.25rem',
+                          padding: '0.15rem 0.45rem',
+                          borderRadius: '6px',
+                          fontSize: '0.66rem',
+                          fontWeight: 700,
+                          letterSpacing: '0.02em',
+                          background: isShop ? 'rgba(217,119,6,0.12)' : 'rgba(46,125,50,0.12)',
+                          color: isShop ? '#B45309' : '#2E7D32',
+                          border: `1px solid ${isShop ? 'rgba(217,119,6,0.25)' : 'rgba(46,125,50,0.25)'}`,
+                        }}>
+                          {isShop ? <ShoppingBag size={10} /> : <Hotel size={10} />}
+                          {isShop ? 'Shop' : 'Hotel'}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                        {data.entries.length} entries recorded
+                      </div>
                     </div>
                     <div style={{ textAlign: 'right' }}>
-                      <div style={{ fontWeight: 800, fontSize: '1.05rem', color: balance >= 0 ? '#4ADE80' : '#FCA5A5', fontFamily: 'Outfit' }}>
+                      <div style={{ fontWeight: 800, fontSize: '1.05rem', color: balance >= 0 ? '#16A34A' : '#DC2626', fontFamily: 'Outfit' }}>
                         {balance < 0 ? '−' : ''}{fmt(balance)}
                       </div>
                     </div>
@@ -606,8 +844,26 @@ export default function StaffCustomersPage() {
           <CustomerDrawer
             name={selectedCustomer}
             entries={customerMap[selectedCustomer].entries}
+            isOwner={false}
             onClose={() => setSelectedCustomer(null)}
             onAddEntry={() => { setEntryFor(selectedCustomer); setShowEntry(true); setSelectedCustomer(null); }}
+            onCustomerDeleted={() => setSelectedCustomer(null)}
+            onCustomerUpdated={(_oldName, newName) => setSelectedCustomer(newName)}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* New Customer Modal */}
+      <AnimatePresence>
+        {showNewCustomer && (
+          <NewCustomerModal
+            isOpen={showNewCustomer}
+            defaultCategory={activeCategory !== 'ALL' ? activeCategory : 'HOTELS'}
+            onClose={() => setShowNewCustomer(false)}
+            onSuccess={(newName) => {
+              setSelectedCustomer(newName);
+              qc.invalidateQueries({ queryKey: ['ledger'] });
+            }}
           />
         )}
       </AnimatePresence>
@@ -617,9 +873,20 @@ export default function StaffCustomersPage() {
         {showEntry && (
           <EntryModal
             customer={entryFor}
-            defaultCategory={activeCategory !== 'ALL' ? activeCategory : undefined}
-            onClose={() => setShowEntry(false)}
-            onSuccess={() => qc.invalidateQueries({ queryKey: ['ledger'] })}
+            defaultCustomer={entryFor}
+            defaultCategory={
+              entryFor && customerMap[entryFor]?.category
+                ? customerMap[entryFor].category
+                : (activeCategory !== 'ALL' ? activeCategory : undefined)
+            }
+            onClose={() => {
+              setShowEntry(false);
+              setEntryFor(undefined);
+            }}
+            onSuccess={() => {
+              qc.invalidateQueries({ queryKey: ['ledger'] });
+              setEntryFor(undefined);
+            }}
           />
         )}
       </AnimatePresence>

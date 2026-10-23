@@ -85,25 +85,6 @@ export function initSocket(server: HttpServer) {
       io.to(`business:${user.businessId}`).emit('announcement:new', ann);
     });
 
-    // ─── Vehicle Location Update (Fleet) ────────────────────
-    socket.on('vehicle:location', async (data: {
-      vehicleId: string; lat: number; lng: number;
-      speed: number; heading?: number;
-    }) => {
-      await prisma.vehicle.update({
-        where: { id: data.vehicleId },
-        data: {
-          currentLat: data.lat, currentLng: data.lng,
-          currentSpeed: data.speed, heading: data.heading,
-          lastLocationAt: new Date(),
-        },
-      });
-      await prisma.locationHistory.create({
-        data: { vehicleId: data.vehicleId, lat: data.lat, lng: data.lng, speed: data.speed, heading: data.heading },
-      });
-      io.to(`business:${user.businessId}`).emit('vehicle:updated', data);
-    });
-
     // ─── Typing Indicator ────────────────────────────────────
     socket.on('typing:start', (data: { receiverId: string }) => {
       io.to(`user:${data.receiverId}`).emit('typing:start', { senderId: user.userId });
