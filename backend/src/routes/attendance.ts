@@ -119,23 +119,12 @@ router.post('/mark', requireOwner, async (req: AuthRequest, res: Response) => {
 
   const { staffId, checkIn, checkOut, notes } = result.data;
 
-  // Resolve staff user or auto-create to prevent foreign key errors
-  let user = await prisma.user.findUnique({ where: { id: staffId } });
-  if (!user) {
-    const cleanId = staffId.replace(/[^a-zA-Z0-9_-]/g, '');
-    user = await prisma.user.create({
-      data: {
-        id: cleanId,
-        businessId: req.user!.businessId,
-        firstName: req.body.firstName || 'Staff',
-        lastName: req.body.lastName || 'Member',
-        email: `${cleanId.toLowerCase()}@staff.local`,
-        passwordHash: 'dummy',
-        role: 'STAFF',
-      },
-    }).catch(() => null);
-  }
-  const resolvedStaffId = user?.id || staffId;
+  // Validate staff member exists and belongs to business
+  const user = await prisma.user.findFirst({
+    where: { id: staffId, businessId: req.user!.businessId, role: 'STAFF' },
+  });
+  if (!user) return res.status(404).json({ error: 'Staff member not found or inactive.' });
+  const resolvedStaffId = user.id;
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -211,26 +200,15 @@ router.post('/override', requireOwner, async (req: AuthRequest, res: Response) =
   const { staffId, date, status, notes, checkIn, checkOut } = req.body;
   if (!staffId || !status) return res.status(400).json({ error: 'staffId and status required' });
 
-  // Resolve staff user and prevent marking attendance for owners
-  let user = await prisma.user.findUnique({ where: { id: staffId } });
-  if (user && user.role === 'OWNER') {
+  // Validate staff member exists and is not an owner
+  const user = await prisma.user.findFirst({
+    where: { id: staffId, businessId: req.user!.businessId },
+  });
+  if (!user) return res.status(404).json({ error: 'Staff member not found.' });
+  if (user.role === 'OWNER') {
     return res.status(400).json({ error: 'Cannot mark attendance for a business owner. Owners do not have attendance.' });
   }
-  if (!user) {
-    const cleanId = staffId.replace(/[^a-zA-Z0-9_-]/g, '');
-    user = await prisma.user.create({
-      data: {
-        id: cleanId,
-        businessId: req.user!.businessId,
-        firstName: req.body.firstName || 'Staff',
-        lastName: req.body.lastName || 'Member',
-        email: `${cleanId.toLowerCase()}@staff.local`,
-        passwordHash: 'dummy',
-        role: 'STAFF',
-      },
-    }).catch(() => null);
-  }
-  const resolvedStaffId = user?.id || staffId;
+  const resolvedStaffId = user.id;
 
   const targetDate = date ? new Date(date) : new Date();
   targetDate.setHours(0, 0, 0, 0);
@@ -293,22 +271,11 @@ router.post('/bulk-mark', requireOwner, async (req: AuthRequest, res: Response) 
     const { staffId, status, notes, checkIn, checkOut } = item;
     if (!staffId || !status) continue;
 
-    let user = await prisma.user.findUnique({ where: { id: staffId } });
-    if (!user) {
-      const cleanId = staffId.replace(/[^a-zA-Z0-9_-]/g, '');
-      user = await prisma.user.create({
-        data: {
-          id: cleanId,
-          businessId: req.user!.businessId,
-          firstName: item.firstName || 'Staff',
-          lastName: item.lastName || 'Member',
-          email: `${cleanId.toLowerCase()}@staff.local`,
-          passwordHash: 'dummy',
-          role: 'STAFF',
-        },
-      }).catch(() => null);
-    }
-    const resolvedId = user?.id || staffId;
+    const user = await prisma.user.findFirst({
+      where: { id: staffId, businessId: req.user!.businessId, role: 'STAFF' },
+    });
+    if (!user) continue;
+    const resolvedId = user.id;
 
     const existing = await prisma.attendance.findUnique({
       where: { staffId_date: { staffId: resolvedId, date: targetDate } },

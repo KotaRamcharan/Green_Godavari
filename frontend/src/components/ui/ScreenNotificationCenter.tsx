@@ -195,7 +195,6 @@ export const NotificationBellButton: React.FC = () => {
     toggleBell,
     markAllAsRead,
     clearAll,
-    triggerScreenPopup,
     preferences,
     updatePreferences,
   } = useNotificationStore();
@@ -483,7 +482,7 @@ export const NotificationBellButton: React.FC = () => {
               )}
             </div>
 
-            {/* Footer Quick Action */}
+            {/* Footer */}
             <div
               style={{
                 padding: '0.625rem 1rem',
@@ -491,36 +490,11 @@ export const NotificationBellButton: React.FC = () => {
                 background: 'var(--bg-overlay, #FAFAFA)',
                 display: 'flex',
                 alignItems: 'center',
-                justifyContent: 'space-between',
+                justifyContent: 'center',
               }}
             >
-              <button
-                onClick={() =>
-                  triggerScreenPopup({
-                    title: 'Test Screen Pop-up',
-                    message: 'On-screen alert popped up successfully without SMS or Twilio!',
-                    type: 'success',
-                  })
-                }
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: 'var(--accent)',
-                  cursor: 'pointer',
-                  fontSize: '0.75rem',
-                  fontWeight: 600,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 4,
-                  padding: 0,
-                }}
-              >
-                <Sparkles size={13} />
-                Test Pop-up
-              </button>
-
-              <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
-                Screen Popups Only
+              <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 500 }}>
+                On-Screen Alerts Active
               </span>
             </div>
           </motion.div>

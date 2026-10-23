@@ -45,12 +45,6 @@ enum MessageType {
   ANNOUNCEMENT
 }
 
-enum NotificationType {
-  ATTENDANCE
-  MESSAGE
-  PAYSLIP
-  ALERT
-}
 
 enum InvoiceStatus {
   DRAFT
@@ -117,7 +111,6 @@ model Business {
   expenses      Expense[]
   messages      Message[]
   announcements Announcement[]
-  apiKeys       ApiKey[]
 
   @@map("businesses")
 }
@@ -189,7 +182,6 @@ model User {
   sentMessages     Message[]       @relation("SentMessages")
   receivedMessages Message[]       @relation("ReceivedMessages")
   leaveRequests    LeaveRequest[]
-  notifications    Notification[]
 
   @@map("users")
 }
@@ -207,20 +199,6 @@ model RefreshToken {
   @@map("refresh_tokens")
 }
 
-model ApiKey {
-  id         String    @id @default(cuid())
-  businessId String
-  name       String
-  keyHash    String    @unique
-  lastUsedAt DateTime?
-  expiresAt  DateTime?
-  isActive   Boolean   @default(true)
-  createdAt  DateTime  @default(now())
-
-  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
-
-  @@map("api_keys")
-}
 
 // ─── Attendance ───────────────────────────────────────────────
 
@@ -517,37 +495,4 @@ model Announcement {
   business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
 
   @@map("announcements")
-}
-
-model Notification {
-  id        String           @id @default(cuid())
-  userId    String
-  type      NotificationType
-  title     String
-  body      String
-  data      Json?
-  isRead    Boolean          @default(false)
-  readAt    DateTime?
-  createdAt DateTime         @default(now())
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@map("notifications")
-}
-
-// ─── Reports ────────────────────────────────────────────────
-
-model ReportSchedule {
-  id         String    @id @default(cuid())
-  businessId String
-  type       String
-  frequency  String
-  format     String    @default("PDF")
-  recipients String[]
-  isActive   Boolean   @default(true)
-  lastSentAt DateTime?
-  nextRunAt  DateTime?
-  createdAt  DateTime  @default(now())
-
-  @@map("report_schedules")
 }

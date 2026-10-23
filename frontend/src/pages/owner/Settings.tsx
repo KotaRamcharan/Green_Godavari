@@ -352,19 +352,6 @@ function NotificationsSection() {
         <button onClick={handleSave} className="btn btn-primary-owner btn-sm">
           <Save size={13} /> Save Preferences
         </button>
-
-        <button
-          onClick={() =>
-            triggerScreenPopup({
-              title: 'On-Screen Alert Test',
-              message: 'This notification popped directly to your screen with zero Twilio or SMS dependencies!',
-              type: 'success',
-            })
-          }
-          className="btn btn-secondary btn-sm"
-        >
-          <Sparkles size={13} /> Trigger Test Pop-up
-        </button>
       </div>
     </div>
   );
