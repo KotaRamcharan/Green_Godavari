@@ -25,6 +25,8 @@ import invoicesRouter from './routes/invoices';
 import inventoryRouter from './routes/inventory';
 import payrollRouter from './routes/payroll';
 import dashboardRouter from './routes/dashboard';
+import businessRouter from './routes/business';
+import permissionsRouter from './routes/permissions';
 
 const app = express();
 const server = http.createServer(app);
@@ -110,6 +112,8 @@ app.use(`${API}/invoices`,   invoicesRouter);
 app.use(`${API}/inventory`,  inventoryRouter);
 app.use(`${API}/payroll`,    payrollRouter);
 app.use(`${API}/dashboard`,  dashboardRouter);
+app.use(`${API}/business`,   businessRouter);
+app.use(`${API}/permissions`,permissionsRouter);
 
 // ─── 404 Handler ─────────────────────────────────────────────
 app.use((_req, res) => {

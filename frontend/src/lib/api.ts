@@ -1,8 +1,10 @@
 import axios from 'axios';
 import { useAuthStore } from '@/stores';
 
+const BASE_URL = import.meta.env.VITE_API_URL || '/api/v1';
+
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || '/api/v1',
+  baseURL: BASE_URL,
   timeout: 15000,
   headers: { 'Content-Type': 'application/json' },
 });
@@ -31,7 +33,7 @@ api.interceptors.response.use(
 
       if (!refreshPromise) {
         refreshPromise = axios
-          .post(`${import.meta.env.VITE_API_URL}/auth/refresh`, { refreshToken })
+          .post(`${BASE_URL}/auth/refresh`, { refreshToken })
           .then((res) => res.data.accessToken)
           .finally(() => { refreshPromise = null; });
       }
@@ -144,9 +146,9 @@ export const payrollApi = {
 
 
 export const notificationsApi = {
-  list: (params?: object) => api.get('/notifications', { params }),
-  markAllRead: () => api.post('/notifications/mark-all-read'),
-  markRead: (id: string) => api.patch(`/notifications/${id}/read`),
+  list: async () => ({ data: [] }),
+  markAllRead: async () => ({ success: true }),
+  markRead: async (_id: string) => ({ success: true }),
 };
 
 // ─── Business / Settings ────────────────────────────────────

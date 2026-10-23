@@ -16,14 +16,14 @@ const entrySchema = z.object({
   supplierId: z.string().optional(),
   branchId: z.string().optional(),
   type: z.enum(['CREDIT', 'DEBIT']),
-  amount: z.number().positive(),
+  amount: z.coerce.number().positive(),
   description: z.string().optional(),
   note: z.string().optional(),
-  totalPieces: z.number().optional(),
+  totalPieces: z.coerce.number().optional(),
   items: z.any().optional(),
   invoiceId: z.string().optional(),
   date: z.string().optional(),
-  tdsAmount: z.number().default(0),
+  tdsAmount: z.coerce.number().default(0),
 });
 
 /**

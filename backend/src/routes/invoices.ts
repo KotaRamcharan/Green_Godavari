@@ -9,9 +9,9 @@ router.use(authenticate);
 
 const lineItemSchema = z.object({
   description: z.string(),
-  quantity: z.number().positive(),
+  quantity: z.coerce.number().positive(),
   unit: z.string().optional(),
-  rate: z.number().nonnegative(),
+  rate: z.coerce.number().nonnegative(),
 });
 
 const invoiceSchema = z.object({
@@ -19,7 +19,7 @@ const invoiceSchema = z.object({
   dueDate: z.string().datetime().optional(),
   notes: z.string().optional(),
   termsConditions: z.string().optional(),
-  discountAmount: z.number().default(0),
+  discountAmount: z.coerce.number().default(0),
   lineItems: z.array(lineItemSchema).min(1),
 });
 
@@ -154,12 +154,15 @@ router.patch('/:id/status', requireOwner, async (req: AuthRequest, res: Response
  */
 router.post('/:id/payment', requireOwner, async (req: AuthRequest, res: Response) => {
   const { amount, method, reference, upiTxnId } = req.body;
-  if (!amount || !method) return res.status(400).json({ error: 'amount and method required' });
+  const numAmount = parseFloat(amount);
+  if (!numAmount || isNaN(numAmount) || numAmount <= 0 || !method) {
+    return res.status(400).json({ error: 'Valid positive amount and method required' });
+  }
 
   const invoice = await prisma.invoice.findUnique({ where: { id: req.params.id } });
   if (!invoice) return res.status(404).json({ error: 'Invoice not found' });
 
-  const newPaid = invoice.paidAmount + amount;
+  const newPaid = invoice.paidAmount + numAmount;
   const newStatus = newPaid >= invoice.totalAmount ? 'PAID' : 'SENT';
 
   await prisma.$transaction([
@@ -168,7 +171,10 @@ router.post('/:id/payment', requireOwner, async (req: AuthRequest, res: Response
         businessId: req.user!.businessId,
         invoiceId: invoice.id,
         customerId: invoice.customerId,
-        amount, method, reference, upiTxnId,
+        amount: numAmount,
+        method,
+        reference: reference?.trim() || null,
+        upiTxnId: upiTxnId?.trim() || null,
       },
     }),
     prisma.invoice.update({
