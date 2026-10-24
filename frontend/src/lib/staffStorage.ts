@@ -33,6 +33,7 @@ export const STANDARD_DEPARTMENTS = [
 try {
   if (typeof window !== 'undefined' && window.localStorage) {
     window.localStorage.removeItem('buzcore_local_staff_members');
+    window.localStorage.removeItem('greengodavari_local_staff_members');
   }
 } catch {
   // ignore

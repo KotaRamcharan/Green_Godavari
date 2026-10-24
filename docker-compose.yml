@@ -4,18 +4,18 @@ services:
   # ─── PostgreSQL Database ───────────────────────────────────────────
   postgres:
     image: postgres:16-alpine
-    container_name: buzcore_postgres
+    container_name: greengodavari_postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: buzcore_user
+      POSTGRES_USER: greengodavari_user
       POSTGRES_PASSWORD: REDACTED_LOCAL_DB_PW
-      POSTGRES_DB: buzcore_db
+      POSTGRES_DB: greengodavari_db
     ports:
       - "5432:5432"
     volumes:
       - pg_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U buzcore_user -d buzcore_db"]
+      test: ["CMD-SHELL", "pg_isready -U greengodavari_user -d greengodavari_db"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -23,7 +23,7 @@ services:
   # ─── Redis Cache + Queue ───────────────────────────────────────────
   redis:
     image: redis:7-alpine
-    container_name: buzcore_redis
+    container_name: greengodavari_redis
     restart: unless-stopped
     command: redis-server --appendonly yes
     ports:
@@ -39,7 +39,7 @@ services:
   # ─── ClamAV Virus Scanner ─────────────────────────────────────────
   clamav:
     image: clamav/clamav:stable
-    container_name: buzcore_clamav
+    container_name: greengodavari_clamav
     restart: unless-stopped
     ports:
       - "3310:3310"
@@ -53,13 +53,13 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: buzcore_api
+    container_name: greengodavari_api
     restart: unless-stopped
     ports:
       - "4000:4000"
     env_file: .env
     environment:
-      DATABASE_URL: postgresql://buzcore_user:REDACTED_LOCAL_DB_PW@postgres:5432/buzcore_db
+      DATABASE_URL: postgresql://greengodavari_user:REDACTED_LOCAL_DB_PW@postgres:5432/greengodavari_db
       REDIS_URL: redis://redis:6379
       CLAMAV_HOST: clamav
     depends_on:
@@ -77,7 +77,7 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
-    container_name: buzcore_web
+    container_name: greengodavari_web
     restart: unless-stopped
     ports:
       - "5173:5173"
@@ -96,4 +96,4 @@ volumes:
 
 networks:
   default:
-    name: buzcore_network
+    name: greengodavari_network

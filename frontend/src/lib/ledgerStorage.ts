@@ -6,6 +6,7 @@ export type { LedgerEntry };
 try {
   if (typeof window !== 'undefined' && window.localStorage) {
     window.localStorage.removeItem('buzcore_local_ledger_entries');
+    window.localStorage.removeItem('greengodavari_local_ledger_entries');
   }
 } catch {
   // ignore

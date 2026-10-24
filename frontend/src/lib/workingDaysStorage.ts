@@ -16,7 +16,7 @@ export interface MonthWorkingDaysConfig {
   updatedAt: string;
 }
 
-const WORKING_DAYS_STORAGE_KEY = 'buzcore_working_days_configs';
+const WORKING_DAYS_STORAGE_KEY = 'greengodavari_working_days_configs';
 
 // In-memory cache for working day configurations (no localStorage)
 let inMemoryConfigs: Record<string, MonthWorkingDaysConfig> = {};
@@ -24,6 +24,7 @@ let inMemoryConfigs: Record<string, MonthWorkingDaysConfig> = {};
 // Clean up any legacy localStorage entry
 try {
   if (typeof window !== 'undefined' && window.localStorage) {
+    window.localStorage.removeItem('buzcore_working_days_configs');
     window.localStorage.removeItem(WORKING_DAYS_STORAGE_KEY);
   }
 } catch {
@@ -76,7 +77,7 @@ export function saveWorkingDaysConfig(config: MonthWorkingDaysConfig): void {
   };
   if (typeof window !== 'undefined') {
     window.dispatchEvent(
-      new CustomEvent('buzcore-working-days-updated', { detail: config })
+      new CustomEvent('greengodavari-working-days-updated', { detail: config })
     );
   }
 }

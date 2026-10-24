@@ -25,10 +25,10 @@ export default defineConfig({
       workbox: {
         runtimeCaching: [
           {
-            urlPattern: /^https:\/\/api\.buzcore\.com\//,
+            urlPattern: /^https:\/\/api\.greengodavari\.com\//,
             handler: 'NetworkFirst',
             options: {
-              cacheName: 'buzcore-api-cache',
+              cacheName: 'greengodavari-api-cache',
               networkTimeoutSeconds: 5,
               expiration: { maxEntries: 200, maxAgeSeconds: 300 },
             },

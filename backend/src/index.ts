@@ -83,7 +83,7 @@ app.use('/api', limiter);
 // ─── API Docs ────────────────────────────────────────────────
 app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
   customCss: '.swagger-ui .topbar { display: none }',
-  customSiteTitle: 'Green Godavari - Buzcore API',
+  customSiteTitle: 'Green Godavari API',
 }));
 
 // ─── Health Check ─────────────────────────────────────────────
@@ -137,7 +137,7 @@ async function bootstrap() {
 
   const PORT = process.env.PORT || 4000;
   server.listen(PORT, () => {
-    logger.info(`🚀 Green Godavari (Buzcore) API running on http://localhost:${PORT}`);
+    logger.info(`🚀 Green Godavari API running on http://localhost:${PORT}`);
     logger.info(`📖 Swagger docs: http://localhost:${PORT}/api/docs`);
     logger.info(`❤️  Health check: http://localhost:${PORT}/health`);
   });

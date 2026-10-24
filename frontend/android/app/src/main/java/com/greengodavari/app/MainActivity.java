@@ -1,4 +1,4 @@
-package com.greengodavari.buzcore;
+package com.greengodavari.app;
 
 import com.getcapacitor.BridgeActivity;
 

@@ -40,7 +40,7 @@ export const useAuthStore = create<AuthState>()(
       },
     }),
     {
-      name: 'buzcore-auth',
+      name: 'greengodavari-auth',
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({
         user: state.user,
@@ -61,6 +61,9 @@ export const useAuthStore = create<AuthState>()(
           localStorage.removeItem('buzcore_local_ledger_entries');
           localStorage.removeItem('buzcore_local_staff_members');
           localStorage.removeItem('buzcore_working_days_configs');
+          localStorage.removeItem('greengodavari_local_ledger_entries');
+          localStorage.removeItem('greengodavari_local_staff_members');
+          localStorage.removeItem('greengodavari_working_days_configs');
         } catch { /* ignore */ }
       },
     },

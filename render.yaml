@@ -1,8 +1,8 @@
-# Render.yaml for Buzcore Monorepo (Free Tier Stack)
+# Render.yaml for Green Godavari Monorepo (Free Tier Stack)
 services:
   # ─── API Web Service ─────────────────────────────────────────
   - type: web
-    name: buzcore-api
+    name: greengodavari-api
     env: node
     plan: free
     region: singapore # Change this to yours
@@ -22,7 +22,7 @@ services:
       - key: JWT_REFRESH_SECRET
         generateValue: true
       - key: CORS_ORIGINS
-        value: https://buzcore-web.vercel.app # Change to your Vercel URL
+        value: https://greengodavari.vercel.app # Change to your Vercel URL
 
 # Note: Upstash Redis is recommended for a 100% free plan.
 # Note: Neon.tech is recommended for a 100% free Database.

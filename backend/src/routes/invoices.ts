@@ -227,7 +227,7 @@ router.get('/:id/upi-link', async (req: AuthRequest, res: Response) => {
   if (!invoice) return res.status(404).json({ error: 'Invoice not found' });
 
   const outstanding = invoice.totalAmount - invoice.paidAmount;
-  const upiLink = `upi://pay?pa=${process.env.UPI_VPA || 'buzcore@upi'}&pn=Buzcore&am=${outstanding.toFixed(2)}&cu=INR&tn=Invoice ${invoice.invoiceNumber}`;
+  const upiLink = `upi://pay?pa=${process.env.UPI_VPA || 'greengodavari@upi'}&pn=Green+Godavari&am=${outstanding.toFixed(2)}&cu=INR&tn=Invoice ${invoice.invoiceNumber}`;
 
   await prisma.invoice.update({ where: { id: invoice.id }, data: { upiLink } });
   return res.json({ upiLink, amount: outstanding });

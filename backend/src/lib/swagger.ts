@@ -21,12 +21,12 @@ Owner endpoints additionally require \`X-Business-Id\` header.
 ### Rate Limiting
 100 requests per minute per IP.
       `,
-      contact: { name: 'Buzcore Support', email: 'support@buzcore.com' },
+      contact: { name: 'Green Godavari Support', email: 'support@greengodavari.com' },
       license: { name: 'MIT' },
     },
     servers: [
       { url: 'http://localhost:4000/api/v1', description: 'Development' },
-      { url: 'https://api.buzcore.com/api/v1', description: 'Production' },
+      { url: 'https://api.greengodavari.com/api/v1', description: 'Production' },
     ],
     components: {
       securitySchemes: {
