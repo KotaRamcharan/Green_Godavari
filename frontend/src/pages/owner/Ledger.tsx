@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   TrendingUp, TrendingDown, Plus, X, Loader2,
   Hotel, ShoppingBag, Calendar as CalendarIcon, Search, User2, UserPlus,
-  BookOpen, LayoutGrid, List, ArrowUpRight, ArrowDownLeft,
+  BookOpen, LayoutGrid, List, ArrowUpRight, ArrowDownLeft, MapPin,
 } from 'lucide-react';
 import { type DateRange } from 'react-day-picker';
 import { Calendar as CalendarUI } from '@/components/ui/calendar';
@@ -87,7 +87,7 @@ export default function LedgerPage() {
 
   // Group by customer
   const customerMap = useMemo(() => {
-    const map: Record<string, { credit: number; debit: number; entries: any[]; category: string }> = {};
+    const map: Record<string, { credit: number; debit: number; entries: any[]; category: string; village?: string }> = {};
 
     // 1. Populate registered customers directly from Supabase Cloud
     const serverCustomers: any[] = customerData?.data || [];
@@ -96,14 +96,17 @@ export default function LedgerPage() {
       if (!name) return;
       const cat = c.notes === 'SHOP' ? 'SHOP' : 'HOTELS';
       if (activeCategory !== 'ALL' && cat !== activeCategory) return;
-      map[name] = { credit: 0, debit: 0, entries: [], category: cat };
+      map[name] = { credit: 0, debit: 0, entries: [], category: cat, village: c.address || '' };
     });
 
     // 2. Aggregate transactions
     categoryEntries.forEach((e: any) => {
       const name = e.customerName?.trim() || 'General Customer';
+      const v = e.customer?.address || '';
       if (!map[name]) {
-        map[name] = { credit: 0, debit: 0, entries: [], category: e.category || 'HOTELS' };
+        map[name] = { credit: 0, debit: 0, entries: [], category: e.category || 'HOTELS', village: v };
+      } else if (!map[name].village && v) {
+        map[name].village = v;
       }
       if (e.type === 'CREDIT') map[name].credit += e.amount;
       else map[name].debit += e.amount;
@@ -142,22 +145,28 @@ export default function LedgerPage() {
     };
   }, [allEntries, customerData]);
 
-  // Filtered customer cards
+  // Filtered customer cards (searches by customer name and village/city)
   const filteredCustomers = useMemo(() => {
-    return Object.entries(customerMap).filter(([name]) => {
-      return !search.trim() || name.toLowerCase().includes(search.toLowerCase());
+    return Object.entries(customerMap).filter(([name, data]) => {
+      if (!search.trim()) return true;
+      const q = search.toLowerCase();
+      const matchName = name.toLowerCase().includes(q);
+      const matchVillage = (data.village || '').toLowerCase().includes(q);
+      return matchName || matchVillage;
     });
   }, [customerMap, search]);
 
-  // Filtered transaction entries (for table view)
+  // Filtered transaction entries (for table view - searches customer name, village/city, and notes)
   const filteredEntries = useMemo(() => {
     return categoryEntries.filter((e) => {
+      if (typeFilter !== 'ALL' && e.type !== typeFilter) return false;
+      if (!search.trim()) return true;
+      const q = search.toLowerCase();
       const matchSearch =
-        !search.trim() ||
-        (e.customerName || '').toLowerCase().includes(search.toLowerCase());
-      const matchType =
-        typeFilter === 'ALL' || e.type === typeFilter;
-      return matchSearch && matchType;
+        (e.customerName || '').toLowerCase().includes(q) ||
+        (e.customer?.address || '').toLowerCase().includes(q) ||
+        (e.description || e.note || '').toLowerCase().includes(q);
+      return matchSearch;
     });
   }, [categoryEntries, search, typeFilter]);
 
@@ -188,7 +197,8 @@ export default function LedgerPage() {
         const q = search.toLowerCase();
         const matchCustomer = (e.customerName || '').toLowerCase().includes(q);
         const matchNotes = (e.notes || '').toLowerCase().includes(q);
-        if (!matchCustomer && !matchNotes) return false;
+        const matchVillage = (e.customer?.address || '').toLowerCase().includes(q);
+        if (!matchCustomer && !matchNotes && !matchVillage) return false;
       }
       if (typeFilter !== 'ALL' && e.type !== typeFilter) return false;
       return true;
@@ -231,7 +241,7 @@ export default function LedgerPage() {
               className="input"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search customer, hotel, shop..."
+              placeholder="Search customer, village or city..."
               style={{
                 paddingLeft: '2.4rem',
                 paddingRight: search ? '2.2rem' : '0.75rem',
@@ -554,6 +564,12 @@ export default function LedgerPage() {
                         <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '2px' }}>
                           {data.entries.length} recorded entries
                         </div>
+                        {data.village && (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.72rem', color: '#059669', fontWeight: 600, marginTop: '2px' }}>
+                            <MapPin size={11} style={{ flexShrink: 0 }} />
+                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{data.village}</span>
+                          </div>
+                        )}
                       </div>
                       <div style={{ textAlign: 'right' }}>
                         <div style={{
@@ -675,6 +691,11 @@ export default function LedgerPage() {
                               <span style={{ fontWeight: 600, fontSize: '0.85rem', color: '#3E781D' }}>
                                 {e.customerName}
                               </span>
+                              {e.customer?.address && (
+                                <span style={{ fontSize: '0.68rem', color: '#4B5563', display: 'flex', alignItems: 'center', gap: '2px', fontWeight: 500 }}>
+                                  <MapPin size={10} style={{ color: '#059669' }} /> {e.customer.address}
+                                </span>
+                              )}
                               {e.totalPieces ? (
                                 <span style={{ fontSize: '0.65rem', color: '#3E781D', fontWeight: 700 }}>
                                   📦 {e.totalPieces} pcs {e.items && e.items.length > 0 ? `(${e.items.map((i: any) => i.name).join(', ')})` : ''}
@@ -809,9 +830,9 @@ export default function LedgerPage() {
             </div>
 
             {/* Split layout: Calendar picker + Summary on Left, Entries list on Right */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(300px, 340px) 1fr', gap: '1.25rem', alignItems: 'start' }}>
+            <div className="calendar-split-grid">
               {/* Left Column: Calendar Component & Range KPIs */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', minWidth: 0 }}>
                 <div style={{
                   background: '#FFFFFF',
                   border: '1px solid var(--border)',
@@ -889,6 +910,7 @@ export default function LedgerPage() {
                 overflow: 'hidden',
                 display: 'flex',
                 flexDirection: 'column',
+                minWidth: 0,
               }}>
                 <div style={{
                   padding: '1rem 1.25rem',
@@ -1027,6 +1049,7 @@ export default function LedgerPage() {
         {selectedCustomer && customerMap[selectedCustomer] && (
           <CustomerDrawer
             name={selectedCustomer}
+            village={customerMap[selectedCustomer]?.village}
             entries={customerMap[selectedCustomer].entries}
             isOwner={true}
             onClose={() => setSelectedCustomer(null)}
@@ -1035,8 +1058,16 @@ export default function LedgerPage() {
               setShowEntryModal(true);
               setSelectedCustomer(null);
             }}
-            onCustomerDeleted={() => setSelectedCustomer(null)}
-            onCustomerUpdated={(_oldName, newName) => setSelectedCustomer(newName)}
+            onCustomerDeleted={() => {
+              setSelectedCustomer(null);
+              qc.invalidateQueries({ queryKey: ['customers'] });
+              qc.invalidateQueries({ queryKey: ['ledger'] });
+            }}
+            onCustomerUpdated={(_oldName, newName) => {
+              setSelectedCustomer(newName);
+              qc.invalidateQueries({ queryKey: ['customers'] });
+              qc.invalidateQueries({ queryKey: ['ledger'] });
+            }}
           />
         )}
       </AnimatePresence>

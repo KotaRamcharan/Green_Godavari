@@ -1,6 +1,7 @@
 import { Router, Response } from 'express';
 import { prisma } from '../lib/prisma';
 import { authenticate, requireOwner, AuthRequest } from '../middleware/auth';
+import { cacheDelPattern } from '../lib/redis';
 
 const router = Router();
 router.use(authenticate, requireOwner);
@@ -21,6 +22,23 @@ router.get('/:userId', async (req: AuthRequest, res: Response) => {
   });
 
   return res.json(permMap);
+});
+
+// ─── PUT Bulk Set Permissions (registered before :userId to avoid shadowing) ──
+router.put('/bulk', async (req: AuthRequest, res: Response) => {
+  const { userIds, permissions } = req.body;
+  if (!Array.isArray(userIds) || !Array.isArray(permissions)) {
+    return res.status(400).json({ error: 'userIds and permissions arrays required' });
+  }
+
+  await prisma.user.updateMany({
+    where: { id: { in: userIds }, businessId: req.user!.businessId },
+    data: { permissions },
+  });
+
+  cacheDelPattern('user:*').catch(() => {});
+
+  return res.json({ success: true, message: `Updated permissions for ${userIds.length} users` });
 });
 
 // ─── PUT Set Staff Permissions ─────────────────────────────────
@@ -53,22 +71,9 @@ router.put('/:userId', async (req: AuthRequest, res: Response) => {
     permMap[p] = true;
   });
 
+  cacheDelPattern(`user:${user.id}`).catch(() => {});
+
   return res.json({ success: true, data: permMap });
-});
-
-// ─── PUT Bulk Set Permissions ──────────────────────────────────
-router.put('/bulk', async (req: AuthRequest, res: Response) => {
-  const { userIds, permissions } = req.body;
-  if (!Array.isArray(userIds) || !Array.isArray(permissions)) {
-    return res.status(400).json({ error: 'userIds and permissions arrays required' });
-  }
-
-  await prisma.user.updateMany({
-    where: { id: { in: userIds }, businessId: req.user!.businessId },
-    data: { permissions },
-  });
-
-  return res.json({ success: true, message: `Updated permissions for ${userIds.length} users` });
 });
 
 export default router;

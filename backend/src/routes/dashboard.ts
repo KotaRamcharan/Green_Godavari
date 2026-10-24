@@ -37,7 +37,11 @@ router.get('/overview', async (req: AuthRequest, res: Response) => {
     prisma.user.count({ where: { businessId: bizId, isActive: true, role: 'STAFF' } }),
     prisma.attendance.count({ where: { date: today, status: 'PRESENT', staff: { businessId: bizId } } }),
     prisma.ledgerEntry.aggregate({
-      where: { type: 'CREDIT', date: { gte: monthStart, lte: monthEnd } },
+      where: {
+        OR: [{ businessId: bizId }, { customer: { businessId: bizId } }],
+        type: 'CREDIT',
+        date: { gte: monthStart, lte: monthEnd },
+      },
       _sum: { amount: true },
     }),
     prisma.expense.aggregate({
@@ -55,9 +59,9 @@ router.get('/overview', async (req: AuthRequest, res: Response) => {
   const result = {
     staff: { total: totalStaff, presentToday },
     finance: {
-      monthRevenue: monthRevenue._sum.amount || 0,
-      monthExpenses: monthExpenses._sum.amount || 0,
-      netProfit: (monthRevenue._sum.amount || 0) - (monthExpenses._sum.amount || 0),
+      monthRevenue: monthRevenue._sum.amount ?? 0,
+      monthExpenses: monthExpenses._sum.amount ?? 0,
+      netProfit: (monthRevenue._sum.amount ?? 0) - (monthExpenses._sum.amount ?? 0),
       openInvoices,
     },
     inventory: { lowStockItems },
@@ -67,7 +71,7 @@ router.get('/overview', async (req: AuthRequest, res: Response) => {
     generatedAt: new Date().toISOString(),
   };
 
-  await cacheSet(cacheKey, result, 120); // cache 2 mins
+  cacheSet(cacheKey, result, 120).catch(() => {}); // non-blocking cache write
   return res.json(result);
 });
 
@@ -87,15 +91,18 @@ router.get('/revenue-trend', async (req: AuthRequest, res: Response) => {
 
   const [credits, debits, expenses] = await Promise.all([
     prisma.ledgerEntry.groupBy({
-      by: ['date'], where: { type: 'CREDIT', date: { gte: from } },
+      by: ['date'],
+      where: { OR: [{ businessId: bizId }, { customer: { businessId: bizId } }], type: 'CREDIT', date: { gte: from } },
       _sum: { amount: true },
     }),
     prisma.ledgerEntry.groupBy({
-      by: ['date'], where: { type: 'DEBIT', date: { gte: from } },
+      by: ['date'],
+      where: { OR: [{ businessId: bizId }, { customer: { businessId: bizId } }], type: 'DEBIT', date: { gte: from } },
       _sum: { amount: true },
     }),
     prisma.expense.groupBy({
-      by: ['date'], where: { businessId: bizId, date: { gte: from } },
+      by: ['date'],
+      where: { businessId: bizId, date: { gte: from } },
       _sum: { amount: true },
     }),
   ]);

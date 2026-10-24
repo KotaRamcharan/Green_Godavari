@@ -182,12 +182,12 @@ router.post('/login', async (req: Request, res: Response) => {
   const refreshToken = signRefreshToken(payload);
   await saveRefreshToken(user.id, refreshToken);
 
-  // Cache user profile
-  await cacheSet(`user:${user.id}`, {
+  // Cache user profile (non-blocking)
+  cacheSet(`user:${user.id}`, {
     id: user.id, email: user.email, firstName: user.firstName,
     lastName: user.lastName, role: user.role, businessId: user.businessId,
     permissions: user.permissions, avatarUrl: user.avatarUrl,
-  }, 900);
+  }, 900).catch(() => {});
 
   return res.json({
     accessToken,
@@ -242,7 +242,7 @@ router.post('/refresh', async (req: Request, res: Response) => {
 router.post('/logout', authenticate, async (req: AuthRequest, res: Response) => {
   const { refreshToken } = req.body;
   if (refreshToken) await revokeRefreshToken(refreshToken);
-  await cacheDel(`user:${req.user!.userId}`);
+  cacheDel(`user:${req.user!.userId}`).catch(() => {});
   return res.json({ message: 'Logged out successfully' });
 });
 

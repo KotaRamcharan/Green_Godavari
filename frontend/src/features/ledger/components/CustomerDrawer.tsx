@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   X, Plus, TrendingUp, TrendingDown, Calendar, Hotel, ShoppingBag,
-  Trash2, Edit3, ShieldAlert, AlertTriangle, Check, Lock, Package,
+  Trash2, Edit3, ShieldAlert, AlertTriangle, Check, Lock, Package, MapPin,
 } from 'lucide-react';
 import { LedgerEntry } from '@/types';
 import { formatCurrency, formatDate, ledgerApi } from '@/lib';
@@ -13,6 +13,7 @@ export interface CustomerDrawerProps {
   entries: LedgerEntry[];
   isOpen?: boolean;
   isOwner?: boolean;
+  village?: string;
   onClose: () => void;
   onAddEntry: () => void;
   onCustomerDeleted?: (customerName: string) => void;
@@ -24,6 +25,7 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
   entries,
   isOpen = true,
   isOwner: isOwnerProp,
+  village,
   onClose,
   onAddEntry,
   onCustomerDeleted,
@@ -44,16 +46,22 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
 
   // Edit form state
   const currentCategory = entries[0]?.category || 'HOTELS';
+  const initialVillage = village || entries.find((e: any) => e.customer?.address)?.customer?.address || '';
   const [editName, setEditName] = useState(name);
   const [editCategory, setEditCategory] = useState<'HOTELS' | 'SHOP'>(currentCategory);
+  const [editVillage, setEditVillage] = useState(initialVillage);
+  const [activeVillage, setActiveVillage] = useState(initialVillage);
   const [editError, setEditError] = useState('');
 
   // Keep active name in sync if prop changes
   React.useEffect(() => {
     setActiveName(name);
     setEditName(name);
+    const resolvedV = village || entries.find((e: any) => e.customer?.address)?.customer?.address || '';
+    setActiveVillage(resolvedV);
+    setEditVillage(resolvedV);
     if (entries[0]?.category) setEditCategory(entries[0].category);
-  }, [name, entries]);
+  }, [name, entries, village]);
 
   if (!isOpen) return null;
 
@@ -104,13 +112,20 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
     setEditError('');
     try {
       const trimmedNew = editName.trim();
-      await ledgerApi.updateCustomer(activeName, { newName: trimmedNew, category: editCategory });
+      const trimmedVillage = editVillage.trim();
+      await ledgerApi.updateCustomer(activeName, {
+        newName: trimmedNew,
+        category: editCategory,
+        village: trimmedVillage,
+        address: trimmedVillage,
+      });
       useNotificationStore.getState().triggerScreenPopup({
         title: 'Customer Profile Updated',
-        message: `Account renamed from ${activeName} to ${trimmedNew}.`,
+        message: `Account details for ${trimmedNew} updated successfully.`,
         type: 'success',
       });
       setActiveName(trimmedNew);
+      setActiveVillage(trimmedVillage);
       setShowEditModal(false);
       if (onCustomerUpdated) onCustomerUpdated(activeName, trimmedNew);
     } catch (err: any) {
@@ -212,6 +227,12 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
                   {editCategory === 'SHOP' ? 'Shop' : 'Hotel'}
                 </span>
               </div>
+              {activeVillage && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.74rem', color: '#059669', fontWeight: 600, marginTop: '2px' }}>
+                  <MapPin size={12} style={{ flexShrink: 0 }} />
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{activeVillage}</span>
+                </div>
+              )}
               <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
                 {entries.length} recorded {entries.length === 1 ? 'transaction' : 'transactions'}
               </span>
@@ -716,6 +737,18 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
                       onChange={(e) => setEditName(e.target.value)}
                       placeholder="e.g. Hotel Taj Residency"
                       autoFocus
+                    />
+                  </div>
+
+                  <div className="form-group">
+                    <label className="input-label" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                      <MapPin size={13} style={{ color: '#3E781D' }} /> Village / City
+                    </label>
+                    <input
+                      className="input"
+                      value={editVillage}
+                      onChange={(e) => setEditVillage(e.target.value)}
+                      placeholder="e.g. Morampudi, Rajahmundry"
                     />
                   </div>
 

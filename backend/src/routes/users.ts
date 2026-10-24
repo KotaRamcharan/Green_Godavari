@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { authenticate, requireOwner, AuthRequest } from '../middleware/auth';
-import { cacheDelPattern } from '../lib/redis';
+import { cacheGet, cacheSet, cacheDelPattern } from '../lib/redis';
 
 const router = Router();
 router.use(authenticate);
@@ -17,11 +17,17 @@ router.use(authenticate);
  */
 router.get('/', requireOwner, async (req: AuthRequest, res: Response) => {
   const { page = '1', limit = '20', search, departmentId, isActive, role } = req.query as Record<string, string>;
-  const take = Math.min(parseInt(limit), 100);
-  const skip = (parseInt(page) - 1) * take;
+  const take = Math.max(1, Math.min(parseInt(limit) || 20, 100));
+  const parsedPage = Math.max(1, parseInt(page) || 1);
+  const skip = (parsedPage - 1) * take;
+  const bizId = req.user!.businessId;
+
+  const cacheKey = `users:list:${bizId}:${search || ''}:${departmentId || ''}:${isActive ?? ''}:${role || ''}:${parsedPage}:${take}`;
+  const cached = await cacheGet(cacheKey);
+  if (cached) return res.json(cached);
 
   const where: any = {
-    businessId: req.user!.businessId,
+    businessId: bizId,
     // NEVER list OWNER as a staff member
     role: role ? (role as any) : { not: 'OWNER' },
   };
@@ -56,7 +62,9 @@ router.get('/', requireOwner, async (req: AuthRequest, res: Response) => {
     prisma.user.count({ where }),
   ]);
 
-  return res.json({ data: users, meta: { total, page: parseInt(page), limit: take, totalPages: Math.ceil(total / take) } });
+  const result = { data: users, meta: { total, page: parsedPage, limit: take, totalPages: Math.ceil(total / take) } };
+  cacheSet(cacheKey, result, 60).catch(() => {});
+  return res.json(result);
 });
 
 const createStaffSchema = z.object({
@@ -192,7 +200,8 @@ router.post('/', requireOwner, async (req: AuthRequest, res: Response) => {
     },
   });
 
-  await cacheDelPattern(`attendance:*`);
+  cacheDelPattern(`attendance:*`).catch(() => {});
+  cacheDelPattern(`users:*`).catch(() => {});
 
   return res.status(201).json({
     success: true,
@@ -254,6 +263,11 @@ router.patch('/:id', async (req: AuthRequest, res: Response) => {
     return res.status(403).json({ error: 'Access denied' });
   }
 
+  const targetUser = await prisma.user.findFirst({
+    where: { id: targetId, businessId: req.user!.businessId },
+  });
+  if (!targetUser) return res.status(404).json({ error: 'User not found' });
+
   const allowedFields = isOwner
     ? ['firstName', 'lastName', 'phone', 'assignedVehicle', 'designation', 'baseSalary', 'permissions', 'departmentId', 'branchId', 'isActive', 'employeeCode', 'joiningDate']
     : ['firstName', 'lastName', 'phone', 'darkMode', 'language', 'avatarUrl'];
@@ -264,8 +278,9 @@ router.patch('/:id', async (req: AuthRequest, res: Response) => {
   }
   if (data.joiningDate) data.joiningDate = new Date(data.joiningDate as string);
 
-  const user = await prisma.user.update({ where: { id: targetId }, data });
-  await cacheDelPattern(`user:${targetId}`);
+  const user = await prisma.user.update({ where: { id: targetUser.id }, data });
+  cacheDelPattern(`user:${targetId}`).catch(() => {});
+  cacheDelPattern('users:*').catch(() => {});
   return res.json(user);
 });
 
@@ -277,9 +292,16 @@ router.patch('/:id', async (req: AuthRequest, res: Response) => {
  *     tags: [Users]
  */
 router.post('/:id/reset-password', requireOwner, async (req: AuthRequest, res: Response) => {
+  const targetUser = await prisma.user.findFirst({
+    where: { id: req.params.id, businessId: req.user!.businessId },
+  });
+  if (!targetUser) return res.status(404).json({ error: 'Staff member not found' });
+
   const tempPassword = Math.random().toString(36).slice(-8) + 'Bz1!';
   const passwordHash = await bcrypt.hash(tempPassword, 12);
-  await prisma.user.update({ where: { id: req.params.id }, data: { passwordHash } });
+  await prisma.user.update({ where: { id: targetUser.id }, data: { passwordHash } });
+  cacheDelPattern(`user:${targetUser.id}`).catch(() => {});
+  cacheDelPattern('users:*').catch(() => {});
   return res.json({ tempPassword, message: 'Password reset. Share with staff securely.' });
 });
 
@@ -291,7 +313,17 @@ router.post('/:id/reset-password', requireOwner, async (req: AuthRequest, res: R
  *     tags: [Users]
  */
 router.post('/:id/deactivate', requireOwner, async (req: AuthRequest, res: Response) => {
-  await prisma.user.update({ where: { id: req.params.id }, data: { isActive: false } });
+  const targetUser = await prisma.user.findFirst({
+    where: { id: req.params.id, businessId: req.user!.businessId },
+  });
+  if (!targetUser) return res.status(404).json({ error: 'Staff member not found' });
+  if (targetUser.role === 'OWNER') {
+    return res.status(403).json({ error: 'Cannot deactivate the business owner' });
+  }
+
+  await prisma.user.update({ where: { id: targetUser.id }, data: { isActive: false } });
+  cacheDelPattern(`user:${targetUser.id}`).catch(() => {});
+  cacheDelPattern('users:*').catch(() => {});
   return res.json({ message: 'Staff account deactivated' });
 });
 
@@ -317,7 +349,8 @@ router.delete('/:id', requireOwner, async (req: AuthRequest, res: Response) => {
   await prisma.payrollRecord.deleteMany({ where: { staffId: targetId } });
   await prisma.user.delete({ where: { id: targetId } });
 
-  await cacheDelPattern(`user:${targetId}`);
+  cacheDelPattern(`user:${targetId}`).catch(() => {});
+  cacheDelPattern('users:*').catch(() => {});
   return res.json({ message: 'Staff member permanently deleted' });
 });
 

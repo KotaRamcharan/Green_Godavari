@@ -10,16 +10,16 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['logo.svg', 'favicon.ico'],
       manifest: {
-        name: 'Buzcore Business Platform',
-        short_name: 'Buzcore',
-        description: 'Unified Business Management — Accounting, Fleet, HR & More',
-        theme_color: '#1A237E',
-        background_color: '#0D1B4A',
+        name: 'Green Godavari Business Platform',
+        short_name: 'Green Godavari',
+        description: 'Green Godavari — Unified Business Management Platform',
+        theme_color: '#3E781D',
+        background_color: '#F4F9F1',
         display: 'standalone',
         orientation: 'portrait',
         icons: [
-          { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
-          { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
+          { src: '/green_godavari_transparent.png', sizes: '192x192', type: 'image/png' },
+          { src: '/green_godavari_transparent.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
         ],
       },
       workbox: {

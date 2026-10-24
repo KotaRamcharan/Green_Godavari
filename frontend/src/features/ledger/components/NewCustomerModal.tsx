@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, UserPlus, Hotel, ShoppingBag, IndianRupee, Loader2 } from 'lucide-react';
+import { X, UserPlus, Hotel, ShoppingBag, IndianRupee, Loader2, MapPin } from 'lucide-react';
 import { ledgerApi } from '@/lib';
 import { LedgerCategory } from '@/types';
 import { useNotificationStore } from '@/stores';
@@ -19,6 +19,7 @@ export const NewCustomerModal: React.FC<NewCustomerModalProps> = ({
   onSuccess,
 }) => {
   const [name, setName] = useState('');
+  const [village, setVillage] = useState('');
   const [category, setCategory] = useState<LedgerCategory>(defaultCategory);
   const [initialBalance, setInitialBalance] = useState('');
   const [balanceType, setBalanceType] = useState<'CREDIT' | 'DEBIT'>('CREDIT');
@@ -30,6 +31,7 @@ export const NewCustomerModal: React.FC<NewCustomerModalProps> = ({
   React.useEffect(() => {
     if (isOpen) {
       setName('');
+      setVillage('');
       setCategory(defaultCategory);
       setInitialBalance('');
       setBalanceType('CREDIT');
@@ -59,6 +61,8 @@ export const NewCustomerModal: React.FC<NewCustomerModalProps> = ({
         name: trimmed,
         category,
         creditLimit: 0,
+        village: village.trim(),
+        address: village.trim(),
       });
 
       // 2. If opening balance entered, record initial entry in Supabase Cloud
@@ -181,6 +185,18 @@ export const NewCustomerModal: React.FC<NewCustomerModalProps> = ({
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Hotel Grand Godavari"
               autoFocus
+            />
+          </div>
+
+          <div className="form-group">
+            <label className="input-label" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+              <MapPin size={13} style={{ color: '#3E781D' }} /> Village / City
+            </label>
+            <input
+              className="input"
+              value={village}
+              onChange={(e) => setVillage(e.target.value)}
+              placeholder="e.g. Morampudi, Rajahmundry, Kakinada..."
             />
           </div>
 

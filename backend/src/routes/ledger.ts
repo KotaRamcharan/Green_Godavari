@@ -56,6 +56,10 @@ const entrySchema = z.object({
  *         schema: { type: integer, default: 50 }
  */
 router.get('/customers', async (req: AuthRequest, res: Response) => {
+  const cacheKey = `customers:${req.user!.businessId}`;
+  const cached = await cacheGet(cacheKey);
+  if (cached) return res.json({ data: cached });
+
   const customers = await prisma.customer.findMany({
     where: { businessId: req.user!.businessId },
     orderBy: { name: 'asc' },
@@ -71,45 +75,67 @@ router.get('/customers', async (req: AuthRequest, res: Response) => {
       updatedAt: true,
     },
   });
+  cacheSet(cacheKey, customers, 120).catch(() => {});
   return res.json({ data: customers });
 });
 
 router.post('/customers', async (req: AuthRequest, res: Response) => {
-  const { name, phone, address, creditLimit, category } = req.body;
+  const { name, phone, address, village, city, creditLimit, category } = req.body;
   if (!name || !name.trim()) {
     return res.status(400).json({ error: 'Customer name is required' });
   }
   const cleanName = name.trim();
   const existing = await prisma.customer.findFirst({
     where: { name: cleanName, businessId: req.user!.businessId },
+    select: { id: true },
   });
   if (existing) {
     return res.status(409).json({ error: 'Customer already exists' });
   }
+  const resolvedAddress = (village || city || address || '').trim() || null;
   const customer = await prisma.customer.create({
     data: {
       name: cleanName,
       phone: phone?.trim() || null,
-      address: address?.trim() || null,
+      address: resolvedAddress,
       creditLimit: parseFloat(creditLimit) || 0,
       notes: category || 'HOTELS',
       businessId: req.user!.businessId,
     },
   });
+  cacheDelPattern('customers:*').catch(() => {});
   return res.status(201).json({ data: customer });
 });
 
 router.get('/', async (req: AuthRequest, res: Response) => {
   const { customerId, supplierId, type, from, to, page = '1', limit = '100' } = req.query as Record<string, string>;
-  const take = Math.min(parseInt(limit), 500);
-  const skip = (parseInt(page) - 1) * take;
+  const take = Math.max(1, Math.min(parseInt(limit) || 100, 500));
+  const parsedPage = Math.max(1, parseInt(page) || 1);
+  const skip = (parsedPage - 1) * take;
+  const bizId = req.user!.businessId;
+
+  const cacheKey = `ledger:list:${bizId}:${customerId || ''}:${supplierId || ''}:${type || ''}:${from || ''}:${to || ''}:${parsedPage}:${take}`;
+  const cached = await cacheGet(cacheKey);
+  if (cached) return res.json(cached);
 
   const where: any = {};
-  if (req.user?.businessId) {
-    where.customer = { businessId: req.user.businessId };
+  if (bizId) {
+    where.OR = [
+      { businessId: bizId },
+      { customer: { businessId: bizId } },
+      { supplier: { businessId: bizId } },
+    ];
   }
-  if (customerId) where.customerId = customerId;
-  if (supplierId) where.supplierId = supplierId;
+  if (customerId) {
+    delete where.OR;
+    where.customerId = customerId;
+    where.customer = { businessId: bizId };
+  }
+  if (supplierId) {
+    delete where.OR;
+    where.supplierId = supplierId;
+    where.supplier = { businessId: bizId };
+  }
   if (type) where.type = type;
   if (from || to) {
     where.date = {};
@@ -121,7 +147,7 @@ router.get('/', async (req: AuthRequest, res: Response) => {
     prisma.ledgerEntry.findMany({
       where,
       include: {
-        customer: { select: { id: true, name: true, phone: true, notes: true, balance: true } },
+        customer: { select: { id: true, name: true, phone: true, notes: true, balance: true, address: true } },
         supplier: { select: { id: true, name: true } },
       },
       orderBy: { date: 'desc' },
@@ -130,7 +156,8 @@ router.get('/', async (req: AuthRequest, res: Response) => {
     prisma.ledgerEntry.count({ where }),
   ]);
 
-  const result = { data: entries, meta: { total, page: parseInt(page), limit: take, totalPages: Math.ceil(total / take) } };
+  const result = { data: entries, meta: { total, page: parsedPage, limit: take, totalPages: Math.ceil(total / take) } };
+  cacheSet(cacheKey, result, 60).catch(() => {});
   return res.json(result);
 });
 
@@ -139,62 +166,82 @@ router.post('/', async (req: AuthRequest, res: Response) => {
   if (!result.success) return res.status(400).json({ error: 'Validation failed', details: result.error.issues });
 
   const data = result.data;
+  const bizId = req.user!.businessId;
   let customerId = data.customerId;
+  let currentBalance = 0;
 
-  // Resolve or create customer by name if customerId is not provided
-  if (!customerId && data.customerName && req.user?.businessId) {
+  // 1. Fast customer resolution with direct balance retrieval
+  if (customerId) {
+    const customer = await prisma.customer.findFirst({
+      where: { id: customerId, businessId: bizId },
+      select: { id: true, balance: true },
+    });
+    if (!customer) return res.status(404).json({ error: 'Customer not found' });
+    currentBalance = customer.balance;
+  } else if (data.customerName && bizId) {
     const cleanCustomerName = data.customerName.trim();
     let customer = await prisma.customer.findFirst({
-      where: { name: cleanCustomerName, businessId: req.user.businessId },
+      where: { name: cleanCustomerName, businessId: bizId },
+      select: { id: true, balance: true },
     });
     if (!customer) {
+      const resolvedAddress = ((data as any).village || (data as any).city || (data as any).address || '').trim() || null;
       customer = await prisma.customer.create({
         data: {
           name: cleanCustomerName,
           notes: data.category || 'HOTELS',
-          businessId: req.user.businessId,
+          address: resolvedAddress,
+          businessId: bizId,
         },
+        select: { id: true, balance: true },
       });
+      cacheDelPattern('customers:*').catch(() => {});
     }
     customerId = customer.id;
+    currentBalance = customer.balance;
   }
 
-  // Calculate running balance
-  let lastBalance = 0;
-  const entityWhere = customerId ? { customerId } : { supplierId: data.supplierId };
-  const last = await prisma.ledgerEntry.findFirst({
-    where: entityWhere,
-    orderBy: { date: 'desc' },
-    select: { balance: true },
-  });
-  if (last) lastBalance = last.balance;
+  if (data.supplierId && !customerId) {
+    const supplier = await prisma.supplier.findFirst({
+      where: { id: data.supplierId, businessId: bizId },
+      select: { id: true, balance: true },
+    });
+    if (!supplier) return res.status(404).json({ error: 'Supplier not found' });
+    currentBalance = supplier.balance;
+  }
 
-  const balance = data.type === 'CREDIT' ? lastBalance + data.amount : lastBalance - data.amount;
+  // 2. Running balance
+  const balance = data.type === 'CREDIT' ? currentBalance + data.amount : currentBalance - data.amount;
 
   const { customerName: _cName, category: _cat, note, totalPieces, items, ...restData } = data;
   const description = data.description || note;
-  const entry = await prisma.ledgerEntry.create({
-    data: {
-      ...restData,
-      description,
-      customerId,
-      balance,
-      date: data.date ? new Date(data.date) : new Date(),
-    },
-    include: {
-      customer: { select: { id: true, name: true, phone: true } },
-    },
-  });
 
-  // Update customer/supplier balance
-  if (customerId) {
-    await prisma.customer.update({ where: { id: customerId }, data: { balance } });
-  }
-  if (data.supplierId) {
-    await prisma.supplier.update({ where: { id: data.supplierId }, data: { balance } });
-  }
+  // 3. Parallel insert and balance update
+  const [entry] = await Promise.all([
+    prisma.ledgerEntry.create({
+      data: {
+        ...restData,
+        businessId: bizId,
+        description,
+        customerId,
+        balance,
+        date: data.date ? new Date(data.date) : new Date(),
+      },
+      include: {
+        customer: { select: { id: true, name: true, phone: true, address: true } },
+      },
+    }),
+    customerId
+      ? prisma.customer.update({ where: { id: customerId }, data: { balance } })
+      : data.supplierId
+      ? prisma.supplier.update({ where: { id: data.supplierId }, data: { balance } })
+      : Promise.resolve(null),
+  ]);
 
-  await cacheDelPattern('ledger:*');
+  // Non-blocking background cache flush
+  cacheDelPattern('ledger:*').catch(() => {});
+  cacheDelPattern('customers:*').catch(() => {});
+  cacheDelPattern('dashboard:*').catch(() => {});
 
   return res.status(201).json(entry);
 });
@@ -208,9 +255,10 @@ router.post('/', async (req: AuthRequest, res: Response) => {
  */
 router.get('/balance/:entityId', async (req: AuthRequest, res: Response) => {
   const { entityId } = req.params;
+  const businessId = req.user!.businessId;
 
-  const customer = await prisma.customer.findUnique({
-    where: { id: entityId },
+  const customer = await prisma.customer.findFirst({
+    where: { id: entityId, businessId },
     select: { id: true, name: true, balance: true, creditLimit: true },
   });
 
@@ -221,8 +269,8 @@ router.get('/balance/:entityId', async (req: AuthRequest, res: Response) => {
     });
   }
 
-  const supplier = await prisma.supplier.findUnique({
-    where: { id: entityId },
+  const supplier = await prisma.supplier.findFirst({
+    where: { id: entityId, businessId },
     select: { id: true, name: true, balance: true },
   });
 
@@ -240,12 +288,20 @@ router.get('/balance/:entityId', async (req: AuthRequest, res: Response) => {
  */
 router.get('/statement/:entityId', async (req: AuthRequest, res: Response) => {
   const { entityId } = req.params;
+  const businessId = req.user!.businessId;
   const { from, to } = req.query as Record<string, string>;
 
+  const customer = await prisma.customer.findFirst({ where: { id: entityId, businessId } });
+  let supplier: any = null;
   const where: any = {};
-  const customer = await prisma.customer.findUnique({ where: { id: entityId } });
-  if (customer) where.customerId = entityId;
-  else where.supplierId = entityId;
+
+  if (customer) {
+    where.customerId = entityId;
+  } else {
+    supplier = await prisma.supplier.findFirst({ where: { id: entityId, businessId } });
+    if (!supplier) return res.status(404).json({ error: 'Entity not found' });
+    where.supplierId = entityId;
+  }
 
   if (from) where.date = { ...(where.date || {}), gte: new Date(from) };
   if (to) where.date = { ...(where.date || {}), lte: new Date(to) };
@@ -260,7 +316,7 @@ router.get('/statement/:entityId', async (req: AuthRequest, res: Response) => {
   const closingBalance = entries.length ? entries[entries.length - 1].balance : 0;
 
   return res.json({
-    entity: customer || await prisma.supplier.findUnique({ where: { id: entityId } }),
+    entity: customer || supplier,
     entries,
     summary: { totalCredit, totalDebit, closingBalance },
   });
@@ -275,13 +331,22 @@ router.get('/statement/:entityId', async (req: AuthRequest, res: Response) => {
  */
 router.post('/send-reminder/:entityId', requireOwner, async (req: AuthRequest, res: Response) => {
   const { entityId } = req.params;
-  const customer = await prisma.customer.findUnique({ where: { id: entityId } });
+  const customer = await prisma.customer.findFirst({ where: { id: entityId, businessId: req.user!.businessId } });
   if (!customer) return res.status(404).json({ error: 'Customer not found' });
 
+  const cleanPhone = customer.phone ? customer.phone.replace(/[^0-9]/g, '') : null;
+  const amountStr = Math.abs(customer.balance).toFixed(2);
+  const reminderText = `Dear ${customer.name}, gentle reminder from Green Godavari: your outstanding balance is ₹${amountStr}. Kindly clear it at your earliest convenience. Thank you!`;
+  const whatsappUrl = cleanPhone ? `https://wa.me/91${cleanPhone.slice(-10)}?text=${encodeURIComponent(reminderText)}` : null;
+
   return res.json({
-    message: `Payment reminder of ₹${Math.abs(customer.balance).toFixed(2)} popped to screen for ${customer.name}.`,
+    success: true,
+    message: `Payment reminder of ₹${amountStr} generated for ${customer.name}.`,
     customerName: customer.name,
+    phone: customer.phone,
     outstanding: customer.balance,
+    reminderText,
+    whatsappUrl,
   });
 });
 
@@ -301,7 +366,8 @@ router.delete('/customer/:name', requireOwner, async (req: AuthRequest, res: Res
     await prisma.ledgerEntry.deleteMany({ where: { customerId: customer.id } });
     await prisma.customer.delete({ where: { id: customer.id } });
   }
-  await cacheDelPattern(`ledger:*`);
+  cacheDelPattern(`ledger:*`).catch(() => {});
+  cacheDelPattern(`customers:*`).catch(() => {});
   return res.json({ message: `Customer ${customerName} and associated transactions deleted successfully` });
 });
 
@@ -314,21 +380,27 @@ router.delete('/customer/:name', requireOwner, async (req: AuthRequest, res: Res
  */
 router.patch('/customer/:name', async (req: AuthRequest, res: Response) => {
   const customerName = decodeURIComponent(req.params.name).trim();
-  const { newName, category, phone, address } = req.body;
+  const { newName, category, phone, address, village, city } = req.body;
   const customer = await prisma.customer.findFirst({
     where: { name: customerName, businessId: req.user!.businessId },
+    select: { id: true },
   });
   if (customer) {
+    const resolvedAddress = village !== undefined || city !== undefined
+      ? ((village || city || '').trim() || null)
+      : (address !== undefined ? (address?.trim() || null) : undefined);
+
     await prisma.customer.update({
       where: { id: customer.id },
       data: {
         ...(newName ? { name: newName.trim() } : {}),
         ...(category ? { notes: category } : {}),
         ...(phone !== undefined ? { phone: phone?.trim() || null } : {}),
-        ...(address !== undefined ? { address: address?.trim() || null } : {}),
+        ...(resolvedAddress !== undefined ? { address: resolvedAddress } : {}),
       },
     });
   }
+  cacheDelPattern('customers:*').catch(() => {});
   return res.json({ message: 'Customer updated successfully' });
 });
 

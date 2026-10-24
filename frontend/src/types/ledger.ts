@@ -20,6 +20,17 @@ export interface LedgerEntry {
   description?: string;
   items?: LedgerItemPiece[];
   totalPieces?: number;
+  customer?: {
+    id?: string;
+    name: string;
+    category?: string;
+    notes?: string;
+    address?: string | null;
+    village?: string | null;
+    city?: string | null;
+    phone?: string | null;
+    balance?: number;
+  };
 }
 
 export interface CustomerSummary {
@@ -30,6 +41,10 @@ export interface CustomerSummary {
   balance: number;
   entriesCount: number;
   lastDate?: string;
+  address?: string | null;
+  village?: string | null;
+  city?: string | null;
+  phone?: string | null;
 }
 
 export interface CreateLedgerEntryDTO {

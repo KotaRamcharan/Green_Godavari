@@ -141,6 +141,18 @@ async function bootstrap() {
     logger.info(`📖 Swagger docs: http://localhost:${PORT}/api/docs`);
     logger.info(`❤️  Health check: http://localhost:${PORT}/health`);
   });
+
+  const shutdown = async (signal: string) => {
+    logger.info(`${signal} signal received: closing HTTP server gracefully`);
+    server.close(async () => {
+      await prisma.$disconnect().catch(() => {});
+      logger.info('Database disconnected and server closed.');
+      process.exit(0);
+    });
+  };
+
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
 }
 
 bootstrap().catch((err) => {

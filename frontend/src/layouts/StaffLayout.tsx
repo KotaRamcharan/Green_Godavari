@@ -4,6 +4,7 @@ import { useAuthStore } from '@/stores';
 import {
   ClipboardCheck, BookOpen,
   LogOut, Menu, ChevronDown, Hotel, ShoppingBag,
+  Users, Building2, Store, CalendarCheck2, LayoutGrid,
 } from 'lucide-react';
 import { useState } from 'react';
 import { MobileBottomNav, NotificationBellButton, ScreenPopups } from '@/components/ui';
@@ -192,31 +193,31 @@ export default function StaffLayout() {
     {
       id: 'customers',
       label: 'Accounts',
-      icon: BookOpen,
+      icon: Users,
       to: '/staff/customers',
     },
     {
       id: 'hotels',
       label: 'Hotels',
-      icon: Hotel,
+      icon: Building2,
       to: '/staff/customers?category=HOTELS',
     },
     {
       id: 'shops',
       label: 'Shops',
-      icon: ShoppingBag,
+      icon: Store,
       to: '/staff/customers?category=SHOP',
     },
     {
       id: 'attendance',
       label: 'Attendance',
-      icon: ClipboardCheck,
+      icon: CalendarCheck2,
       to: '/staff/attendance',
     },
     {
       id: 'menu',
       label: 'Menu',
-      icon: Menu,
+      icon: LayoutGrid,
       onClick: () => setSidebarOpen(true),
     },
   ];
@@ -281,16 +282,6 @@ export default function StaffLayout() {
               </div>
               <span className="desktop-only" style={{ fontSize: '0.825rem', fontWeight: 600 }}>{user?.firstName}</span>
             </div>
-
-            <button
-              onClick={() => { logout(); navigate('/login'); }}
-              className="btn btn-ghost btn-sm"
-              style={{ color: '#DC2626', gap: '0.35rem', padding: '0.35rem 0.65rem' }}
-              title="Logout"
-            >
-              <LogOut size={15} />
-              <span className="desktop-only">Logout</span>
-            </button>
           </div>
         </header>
 

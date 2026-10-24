@@ -1642,9 +1642,9 @@ export default function AttendancePage() {
             </div>
 
             {/* Split layout: Calendar on Left, Staff Range Attendance on Right */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(300px, 340px) 1fr', gap: '1.25rem', alignItems: 'start' }}>
+            <div className="calendar-split-grid">
               {/* Left Column: Calendar UI & KPI */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', minWidth: 0 }}>
                 <div style={{
                   background: '#FFFFFF',
                   border: '1px solid var(--border)',
@@ -1720,6 +1720,7 @@ export default function AttendancePage() {
                 overflow: 'hidden',
                 display: 'flex',
                 flexDirection: 'column',
+                minWidth: 0,
               }}>
                 <div style={{ padding: '1rem 1.25rem', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div>

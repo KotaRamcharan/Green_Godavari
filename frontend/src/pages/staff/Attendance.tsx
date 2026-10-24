@@ -298,9 +298,9 @@ export default function StaffAttendance() {
             </div>
 
             {/* Split layout: Calendar on Left, Range records on Right */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(300px, 340px) 1fr', gap: '1.25rem', alignItems: 'start' }}>
+            <div className="calendar-split-grid">
               {/* Left: Calendar & Stats */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', minWidth: 0 }}>
                 <div style={{
                   background: '#FFFFFF',
                   border: '1px solid var(--border)',
@@ -375,6 +375,7 @@ export default function StaffAttendance() {
                 overflow: 'hidden',
                 display: 'flex',
                 flexDirection: 'column',
+                minWidth: 0,
               }}>
                 <div style={{ padding: '1rem 1.25rem', borderBottom: '1px solid var(--border)' }}>
                   <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>

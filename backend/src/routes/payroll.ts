@@ -8,9 +8,9 @@ const router = Router();
 router.use(authenticate);
 
 // ─── Helper function to calculate and upsert payroll ───────────
-async function computeAndSavePayroll(staffId: string, month: number, year: number) {
-  const staff = await prisma.user.findUnique({
-    where: { id: staffId },
+async function computeAndSavePayroll(staffId: string, month: number, year: number, businessId?: string) {
+  const staff = await prisma.user.findFirst({
+    where: { id: staffId, role: 'STAFF', ...(businessId ? { businessId } : {}) },
     select: { id: true, firstName: true, lastName: true, baseSalary: true },
   });
   if (!staff) return null;
@@ -89,7 +89,7 @@ router.post('/calculate/:staffId', requireOwner, async (req: AuthRequest, res: R
   const { month, year } = req.body;
   if (!month || !year) return res.status(400).json({ error: 'month and year required' });
 
-  const result = await computeAndSavePayroll(req.params.staffId, parseInt(month), parseInt(year));
+  const result = await computeAndSavePayroll(req.params.staffId, parseInt(month), parseInt(year), req.user!.businessId);
   if (!result) return res.status(404).json({ error: 'Staff member not found' });
 
   return res.json(result);
@@ -110,7 +110,7 @@ router.post('/bulk-calculate', requireOwner, async (req: AuthRequest, res: Respo
 
   const results = [];
   for (const staff of allStaff) {
-    const computed = await computeAndSavePayroll(staff.id, targetMonth, targetYear);
+    const computed = await computeAndSavePayroll(staff.id, targetMonth, targetYear, req.user!.businessId);
     if (computed) results.push(computed.record);
 
     // Queue PDF background job if Bull/Redis available (silent fallback if offline)
@@ -133,8 +133,9 @@ router.post('/bulk-calculate', requireOwner, async (req: AuthRequest, res: Respo
 // ─── Owner: List payroll records ────────────────────────────────
 router.get('/', requireOwner, async (req: AuthRequest, res: Response) => {
   const { month, year, staffId, page = '1', limit = '50' } = req.query as Record<string, string>;
-  const take = Math.min(parseInt(limit), 200);
-  const skip = (parseInt(page) - 1) * take;
+  const take = Math.max(1, Math.min(parseInt(limit) || 50, 200));
+  const parsedPage = Math.max(1, parseInt(page) || 1);
+  const skip = (parsedPage - 1) * take;
 
   const where: any = {
     staff: { businessId: req.user!.businessId, role: 'STAFF' },
@@ -166,13 +167,18 @@ router.get('/', requireOwner, async (req: AuthRequest, res: Response) => {
     prisma.payrollRecord.count({ where }),
   ]);
 
-  return res.json({ data: records, meta: { total, page: parseInt(page), limit: take, totalPages: Math.ceil(total / take) } });
+  return res.json({ data: records, meta: { total, page: parsedPage, limit: take, totalPages: Math.ceil(total / take) } });
 });
 
 // ─── Owner: Mark payroll as paid ────────────────────────────────
 router.patch('/:id/pay', requireOwner, async (req: AuthRequest, res: Response) => {
+  const existing = await prisma.payrollRecord.findFirst({
+    where: { id: req.params.id, staff: { businessId: req.user!.businessId } },
+  });
+  if (!existing) return res.status(404).json({ error: 'Payroll record not found' });
+
   const record = await prisma.payrollRecord.update({
-    where: { id: req.params.id },
+    where: { id: existing.id },
     data: { isPaid: true, paidAt: new Date() },
   });
   return res.json({ success: true, data: record });
@@ -180,8 +186,8 @@ router.patch('/:id/pay', requireOwner, async (req: AuthRequest, res: Response) =
 
 // ─── Owner: Queue individual payslip PDF ─────────────────────────
 router.post('/:id/generate-payslip', requireOwner, async (req: AuthRequest, res: Response) => {
-  const record = await prisma.payrollRecord.findUnique({
-    where: { id: req.params.id },
+  const record = await prisma.payrollRecord.findFirst({
+    where: { id: req.params.id, staff: { businessId: req.user!.businessId } },
     include: { staff: { select: { id: true, firstName: true, email: true } } },
   });
   if (!record) return res.status(404).json({ error: 'Payroll record not found' });
@@ -195,6 +201,22 @@ router.post('/:id/generate-payslip', requireOwner, async (req: AuthRequest, res:
   }).catch(() => null);
 
   return res.json({ message: 'Payslip generation queued.' });
+});
+
+// ─── Get payslip URL (Owner or Staff for own payslip) ────────────
+router.get('/:id/payslip-url', async (req: AuthRequest, res: Response) => {
+  const isOwner = req.user!.role === 'OWNER';
+  const record = await prisma.payrollRecord.findFirst({
+    where: {
+      id: req.params.id,
+      ...(isOwner
+        ? { staff: { businessId: req.user!.businessId } }
+        : { staffId: req.user!.userId }),
+    },
+    select: { id: true, payslipUrl: true, month: true, year: true },
+  });
+  if (!record) return res.status(404).json({ error: 'Payroll record not found' });
+  return res.json({ payslipUrl: record.payslipUrl || null, month: record.month, year: record.year });
 });
 
 export default router;

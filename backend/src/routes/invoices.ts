@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { authenticate, requireOwner, AuthRequest } from '../middleware/auth';
 import { invoicePdfQueue } from '../queues';
+import { cacheGet, cacheSet, cacheDelPattern } from '../lib/redis';
 
 const router = Router();
 router.use(authenticate);
@@ -32,10 +33,16 @@ const invoiceSchema = z.object({
  */
 router.get('/', async (req: AuthRequest, res: Response) => {
   const { status, customerId, page = '1', limit = '20' } = req.query as Record<string, string>;
-  const take = Math.min(parseInt(limit), 100);
-  const skip = (parseInt(page) - 1) * take;
+  const take = Math.max(1, Math.min(parseInt(limit) || 20, 100));
+  const parsedPage = Math.max(1, parseInt(page) || 1);
+  const skip = (parsedPage - 1) * take;
+  const bizId = req.user!.businessId;
 
-  const where: any = {};
+  const cacheKey = `invoices:list:${bizId}:${status || ''}:${customerId || ''}:${parsedPage}:${take}`;
+  const cached = await cacheGet(cacheKey);
+  if (cached) return res.json(cached);
+
+  const where: any = { businessId: bizId };
   if (status) where.status = status;
   if (customerId) where.customerId = customerId;
 
@@ -53,7 +60,9 @@ router.get('/', async (req: AuthRequest, res: Response) => {
     prisma.invoice.count({ where }),
   ]);
 
-  return res.json({ data: invoices, meta: { total, page: parseInt(page), limit: take, totalPages: Math.ceil(total / take) } });
+  const result = { data: invoices, meta: { total, page: parsedPage, limit: take, totalPages: Math.ceil(total / take) } };
+  cacheSet(cacheKey, result, 60).catch(() => {});
+  return res.json(result);
 });
 
 /**
@@ -69,6 +78,12 @@ router.post('/', requireOwner, async (req: AuthRequest, res: Response) => {
 
   const { customerId, dueDate, notes, termsConditions, discountAmount, lineItems } = result.data;
 
+  // Validate customer belongs to this business
+  const customer = await prisma.customer.findFirst({
+    where: { id: customerId, businessId: req.user!.businessId },
+  });
+  if (!customer) return res.status(404).json({ error: 'Customer not found' });
+
   // Compute totals
   const computedItems = lineItems.map((item) => ({
     ...item,
@@ -77,9 +92,11 @@ router.post('/', requireOwner, async (req: AuthRequest, res: Response) => {
   const subtotal = computedItems.reduce((s, i) => s + i.amount, 0);
   const totalAmount = subtotal - discountAmount;
 
-  // Generate invoice number
-  const count = await prisma.invoice.count();
-  const invoiceNumber = `INV-${new Date().getFullYear()}-${String(count + 1).padStart(5, '0')}`;
+  // Generate business-scoped unique invoice number
+  const count = await prisma.invoice.count({ where: { businessId: req.user!.businessId } });
+  const baseNumber = `INV-${new Date().getFullYear()}-${String(count + 1).padStart(5, '0')}`;
+  const duplicate = await prisma.invoice.findFirst({ where: { invoiceNumber: baseNumber } });
+  const invoiceNumber = duplicate ? `${baseNumber}-${Date.now().toString().slice(-4)}` : baseNumber;
 
   const invoice = await prisma.invoice.create({
     data: {
@@ -98,9 +115,10 @@ router.post('/', requireOwner, async (req: AuthRequest, res: Response) => {
     },
   });
 
-  // Queue PDF generation
-  await invoicePdfQueue.add({ invoiceId: invoice.id });
+  // Queue PDF generation (non-blocking)
+  invoicePdfQueue.add({ invoiceId: invoice.id }).catch(() => null);
 
+  cacheDelPattern('invoices:*').catch(() => {});
   return res.status(201).json(invoice);
 });
 
@@ -112,8 +130,8 @@ router.post('/', requireOwner, async (req: AuthRequest, res: Response) => {
  *     tags: [Invoices]
  */
 router.get('/:id', async (req: AuthRequest, res: Response) => {
-  const invoice = await prisma.invoice.findUnique({
-    where: { id: req.params.id },
+  const invoice = await prisma.invoice.findFirst({
+    where: { id: req.params.id, businessId: req.user!.businessId },
     include: {
       lineItems: true,
       customer: true,
@@ -136,12 +154,18 @@ router.patch('/:id/status', requireOwner, async (req: AuthRequest, res: Response
   const valid = ['DRAFT', 'SENT', 'PAID', 'OVERDUE', 'CANCELLED'];
   if (!valid.includes(status)) return res.status(400).json({ error: 'Invalid status' });
 
+  const existing = await prisma.invoice.findFirst({
+    where: { id: req.params.id, businessId: req.user!.businessId },
+  });
+  if (!existing) return res.status(404).json({ error: 'Invoice not found' });
+
   const invoice = await prisma.invoice.update({
-    where: { id: req.params.id },
+    where: { id: existing.id },
     data: { status },
     include: { customer: { select: { name: true, phone: true, email: true } } },
   });
 
+  cacheDelPattern('invoices:*').catch(() => {});
   return res.json(invoice);
 });
 
@@ -159,7 +183,9 @@ router.post('/:id/payment', requireOwner, async (req: AuthRequest, res: Response
     return res.status(400).json({ error: 'Valid positive amount and method required' });
   }
 
-  const invoice = await prisma.invoice.findUnique({ where: { id: req.params.id } });
+  const invoice = await prisma.invoice.findFirst({
+    where: { id: req.params.id, businessId: req.user!.businessId },
+  });
   if (!invoice) return res.status(404).json({ error: 'Invoice not found' });
 
   const newPaid = invoice.paidAmount + numAmount;
@@ -183,6 +209,7 @@ router.post('/:id/payment', requireOwner, async (req: AuthRequest, res: Response
     }),
   ]);
 
+  cacheDelPattern('invoices:*').catch(() => {});
   return res.json({ message: 'Payment recorded', paidAmount: newPaid, status: newStatus });
 });
 
@@ -194,7 +221,9 @@ router.post('/:id/payment', requireOwner, async (req: AuthRequest, res: Response
  *     tags: [Invoices]
  */
 router.get('/:id/upi-link', async (req: AuthRequest, res: Response) => {
-  const invoice = await prisma.invoice.findUnique({ where: { id: req.params.id } });
+  const invoice = await prisma.invoice.findFirst({
+    where: { id: req.params.id, businessId: req.user!.businessId },
+  });
   if (!invoice) return res.status(404).json({ error: 'Invoice not found' });
 
   const outstanding = invoice.totalAmount - invoice.paidAmount;

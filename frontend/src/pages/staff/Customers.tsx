@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Plus, Search, X, Loader2, Phone, Building2, TrendingUp, TrendingDown,
   IndianRupee, Calendar as CalendarIcon, User2, UserPlus, Hotel, ShoppingBag, BookOpen,
-  LayoutGrid, List,
+  LayoutGrid, List, MapPin,
 } from 'lucide-react';
 import { type DateRange } from 'react-day-picker';
 import { Calendar as CalendarUI } from '@/components/ui/calendar';
@@ -58,10 +58,15 @@ export default function StaffCustomersPage() {
     return e.category === activeCategory;
   });
 
-  // Filtered transactions for Table view
+  // Filtered transactions for Table view (searches by customer name, village/city, or note)
   const filteredEntries = useMemo(() => {
     return relevantEntries.filter((e) => {
-      return !search.trim() || (e.customerName || '').toLowerCase().includes(search.toLowerCase());
+      if (!search.trim()) return true;
+      const q = search.toLowerCase();
+      const matchName = (e.customerName || '').toLowerCase().includes(q);
+      const matchVillage = (e.customer?.address || '').toLowerCase().includes(q);
+      const matchNote = (e.description || e.note || '').toLowerCase().includes(q);
+      return matchName || matchVillage || matchNote;
     });
   }, [relevantEntries, search]);
 
@@ -74,9 +79,9 @@ export default function StaffCustomersPage() {
     }, []).reverse();
   }, [filteredEntries]);
 
-  // Group by customer with category tracking from Supabase
+  // Group by customer with category tracking & village/city from Supabase
   const customerMap = useMemo(() => {
-    const map: Record<string, { credit: number; debit: number; entries: any[]; category: 'HOTELS' | 'SHOP' }> = {};
+    const map: Record<string, { credit: number; debit: number; entries: any[]; category: 'HOTELS' | 'SHOP'; village?: string }> = {};
 
     // 1. Populate registered customers
     const serverCustomers: any[] = customerData?.data || [];
@@ -85,14 +90,16 @@ export default function StaffCustomersPage() {
       if (!name) return;
       const cat: 'HOTELS' | 'SHOP' = c.notes === 'SHOP' ? 'SHOP' : 'HOTELS';
       if (activeCategory !== 'ALL' && cat !== activeCategory) return;
-      map[name] = { credit: 0, debit: 0, entries: [], category: cat };
+      map[name] = { credit: 0, debit: 0, entries: [], category: cat, village: c.address || '' };
     });
 
     // 2. Aggregate transactions
     relevantEntries.forEach((e: any) => {
       const name = e.customerName || 'General';
       const cat: 'HOTELS' | 'SHOP' = e.category === 'SHOP' ? 'SHOP' : 'HOTELS';
-      if (!map[name]) map[name] = { credit: 0, debit: 0, entries: [], category: cat };
+      const v = e.customer?.address || '';
+      if (!map[name]) map[name] = { credit: 0, debit: 0, entries: [], category: cat, village: v };
+      else if (!map[name].village && v) map[name].village = v;
       if (e.type === 'CREDIT') map[name].credit += e.amount;
       else map[name].debit += e.amount;
       map[name].entries.push(e);
@@ -152,7 +159,8 @@ export default function StaffCustomersPage() {
         const q = search.toLowerCase();
         const matchCustomer = (e.customerName || '').toLowerCase().includes(q);
         const matchNotes = (e.notes || '').toLowerCase().includes(q);
-        if (!matchCustomer && !matchNotes) return false;
+        const matchVillage = (e.customer?.address || '').toLowerCase().includes(q);
+        if (!matchCustomer && !matchNotes && !matchVillage) return false;
       }
       return true;
     });
@@ -162,9 +170,13 @@ export default function StaffCustomersPage() {
   const rangeDebit = useMemo(() => rangeEntries.filter((e) => e.type === 'DEBIT').reduce((s, e) => s + e.amount, 0), [rangeEntries]);
   const rangeNet = rangeCredit - rangeDebit;
 
-  const filtered = Object.entries(customerMap).filter(([name]) =>
-    !search.trim() || name.toLowerCase().includes(search.toLowerCase())
-  );
+  const filtered = Object.entries(customerMap).filter(([name, data]) => {
+    if (!search.trim()) return true;
+    const q = search.toLowerCase();
+    const matchName = name.toLowerCase().includes(q);
+    const matchVillage = (data.village || '').toLowerCase().includes(q);
+    return matchName || matchVillage;
+  });
 
   const fmt = (n: number) => `₹${Math.abs(n).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
 
@@ -183,7 +195,7 @@ export default function StaffCustomersPage() {
               className="input"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search customer, hotel, shop..."
+              placeholder="Search customer, village or city..."
               style={{
                 paddingLeft: '2.4rem',
                 paddingRight: search ? '2.2rem' : '0.75rem',
@@ -415,6 +427,11 @@ export default function StaffCustomersPage() {
                             <span style={{ fontWeight: 600, fontSize: '0.85rem', color: 'var(--accent, #6366f1)' }}>
                               {e.customerName || 'General'}
                             </span>
+                            {e.customer?.address && (
+                              <span style={{ fontSize: '0.68rem', color: '#4B5563', display: 'flex', alignItems: 'center', gap: '2px', fontWeight: 500 }}>
+                                <MapPin size={10} style={{ color: '#059669' }} /> {e.customer.address}
+                              </span>
+                            )}
                             {e.totalPieces ? (
                               <span style={{ fontSize: '0.65rem', color: '#16A34A', fontWeight: 700 }}>
                                 📦 {e.totalPieces} pcs {e.items && e.items.length > 0 ? `(${e.items.map((i: any) => i.name).join(', ')})` : ''}
@@ -535,9 +552,9 @@ export default function StaffCustomersPage() {
             </div>
 
             {/* Split Grid */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(300px, 340px) 1fr', gap: '1.25rem', alignItems: 'start' }}>
+            <div className="calendar-split-grid">
               {/* Left Column: Calendar UI & KPI */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', minWidth: 0 }}>
                 <div style={{
                   background: '#FFFFFF',
                   border: '1px solid var(--border)',
@@ -611,6 +628,7 @@ export default function StaffCustomersPage() {
                 overflow: 'hidden',
                 display: 'flex',
                 flexDirection: 'column',
+                minWidth: 0,
               }}>
                 <div style={{ padding: '1rem 1.25rem', borderBottom: '1px solid var(--border)' }}>
                   <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
@@ -646,7 +664,7 @@ export default function StaffCustomersPage() {
                             gap: '0.75rem',
                           }}
                         >
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flex: 1 }}>
                             <div style={{
                               width: 38, height: 38, borderRadius: 10,
                               background: 'var(--accent, #6366f1)',
@@ -656,11 +674,11 @@ export default function StaffCustomersPage() {
                             }}>
                               {(e.customerName || 'G')[0].toUpperCase()}
                             </div>
-                            <div>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                            <div style={{ minWidth: 0, overflow: 'hidden' }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                                 <span
                                   onClick={() => setSelectedCustomer(e.customerName)}
-                                  style={{ fontWeight: 700, fontSize: '0.875rem', color: 'var(--accent, #6366f1)', cursor: 'pointer' }}
+                                  style={{ fontWeight: 700, fontSize: '0.875rem', color: 'var(--accent, #6366f1)', cursor: 'pointer', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}
                                 >
                                   {e.customerName || 'General Customer'}
                                 </span>
@@ -684,7 +702,7 @@ export default function StaffCustomersPage() {
                             </div>
                           </div>
 
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexShrink: 0 }}>
                             <div style={{ textAlign: 'right' }}>
                               <div style={{
                                 fontFamily: 'Outfit', fontWeight: 800, fontSize: '1rem',
@@ -806,6 +824,12 @@ export default function StaffCustomersPage() {
                       <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '2px' }}>
                         {data.entries.length} entries recorded
                       </div>
+                      {data.village && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.72rem', color: '#059669', fontWeight: 600, marginTop: '2px' }}>
+                          <MapPin size={11} style={{ flexShrink: 0 }} />
+                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{data.village}</span>
+                        </div>
+                      )}
                     </div>
                     <div style={{ textAlign: 'right' }}>
                       <div style={{ fontWeight: 800, fontSize: '1.05rem', color: balance >= 0 ? '#16A34A' : '#DC2626', fontFamily: 'Outfit' }}>
@@ -843,6 +867,7 @@ export default function StaffCustomersPage() {
         {selectedCustomer && customerMap[selectedCustomer] && (
           <CustomerDrawer
             name={selectedCustomer}
+            village={customerMap[selectedCustomer].village}
             entries={customerMap[selectedCustomer].entries}
             isOwner={false}
             onClose={() => setSelectedCustomer(null)}
@@ -879,6 +904,7 @@ export default function StaffCustomersPage() {
                 ? customerMap[entryFor].category
                 : (activeCategory !== 'ALL' ? activeCategory : undefined)
             }
+            existingCustomers={Object.keys(customerMap)}
             onClose={() => {
               setShowEntry(false);
               setEntryFor(undefined);

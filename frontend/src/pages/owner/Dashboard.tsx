@@ -85,10 +85,10 @@ export default function OwnerDashboard() {
                 sub={`of ${overview?.staff?.total ?? 0} total staff`}
               />
               <StatCard label="Month Revenue" value={fmt(overview?.finance?.monthRevenue ?? 0)}
-                icon={TrendingUp} color="#16A34A" trend={12}
+                icon={TrendingUp} color="#16A34A" sub="Current month"
               />
               <StatCard label="Month Expenses" value={fmt(overview?.finance?.monthExpenses ?? 0)}
-                icon={TrendingDown} color="#DC2626" trend={-3}
+                icon={TrendingDown} color="#DC2626" sub="Current month"
               />
               <StatCard label="Low Stock Items" value={overview?.inventory?.lowStockItems ?? 0}
                 icon={Package} color="#D97706"

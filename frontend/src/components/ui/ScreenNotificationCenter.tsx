@@ -204,16 +204,18 @@ export const NotificationBellButton: React.FC = () => {
 
   // Close when clicking outside
   useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
+    function handleClickOutside(event: MouseEvent | TouchEvent) {
       if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
         toggleBell(false);
       }
     }
     if (isBellOpen) {
       document.addEventListener('mousedown', handleClickOutside);
+      document.addEventListener('touchstart', handleClickOutside);
     }
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('touchstart', handleClickOutside);
     };
   }, [isBellOpen, toggleBell]);
 
@@ -265,37 +267,24 @@ export const NotificationBellButton: React.FC = () => {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.95 }}
             transition={{ duration: 0.16 }}
-            style={{
-              position: 'absolute',
-              top: 'calc(100% + 8px)',
-              right: 0,
-              width: 360,
-              maxWidth: 'calc(100vw - 2rem)',
-              background: '#FFFFFF',
-              borderRadius: 14,
-              border: '1px solid var(--border)',
-              boxShadow: '0 20px 40px -10px rgba(0,0,0,0.18), 0 8px 16px -6px rgba(0,0,0,0.1)',
-              zIndex: 1000,
-              overflow: 'hidden',
-              display: 'flex',
-              flexDirection: 'column',
-            }}
+            className="notification-dropdown-panel"
           >
             {/* Header */}
             <div
               style={{
-                padding: '0.875rem 1rem',
+                padding: '0.8rem 1rem',
                 borderBottom: '1px solid var(--border)',
                 background: 'var(--bg-overlay, #FAFAFA)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
+                gap: '0.5rem',
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                <Bell size={16} color="var(--accent)" />
-                <span style={{ fontSize: '0.875rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                  Screen Notifications
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', minWidth: 0 }}>
+                <Bell size={16} color="var(--accent)" style={{ flexShrink: 0 }} />
+                <span style={{ fontSize: '0.875rem', fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>
+                  Notifications
                 </span>
                 {unreadCount > 0 && (
                   <span
@@ -306,6 +295,7 @@ export const NotificationBellButton: React.FC = () => {
                       padding: '1px 6px',
                       borderRadius: 10,
                       fontWeight: 600,
+                      flexShrink: 0,
                     }}
                   >
                     {unreadCount} new

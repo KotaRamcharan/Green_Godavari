@@ -7,6 +7,7 @@ import {
   Package, CreditCard,
   Settings, LogOut, Menu, X, Bell, ChevronDown,
   Building2, UserCircle, Zap, Hotel, ShoppingBag,
+  CalendarCheck2, LayoutGrid,
 } from 'lucide-react';
 import { MobileBottomNav, NotificationBellButton, ScreenPopups } from '@/components/ui';
 
@@ -204,7 +205,7 @@ export default function OwnerLayout() {
     {
       id: 'ledger',
       label: 'Accounts',
-      icon: BookOpen,
+      icon: Users,
       to: '/owner/ledger',
     },
     {
@@ -216,13 +217,13 @@ export default function OwnerLayout() {
     {
       id: 'attendance',
       label: 'Attendance',
-      icon: ClipboardCheck,
+      icon: CalendarCheck2,
       to: '/owner/attendance',
     },
     {
       id: 'menu',
       label: 'Menu',
-      icon: Menu,
+      icon: LayoutGrid,
       onClick: () => setSidebarOpen(true),
     },
   ];

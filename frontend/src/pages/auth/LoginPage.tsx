@@ -128,13 +128,13 @@ export default function LoginPage() {
           <form onSubmit={handleSubmit(onSubmit)} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             <div className="form-group">
               <label className="input-label">
-                {isOwner ? 'Email or Mobile Number' : 'Mobile Number or Email'}
+                {isOwner ? 'Email' : 'Mobile Number or Email'}
               </label>
               <input
                 {...register('email')}
                 className="input"
                 type="text"
-                placeholder={isOwner ? "owner@company.com or 9876543210" : "9876543210 or staff@company.com"}
+                placeholder={isOwner ? "owner@company.com" : "staff@company.com"}
                 autoComplete="username"
               />
               {errors.email && <span className="input-error">{errors.email.message}</span>}

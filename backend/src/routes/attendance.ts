@@ -33,13 +33,19 @@ router.use(authenticate);
  */
 router.get('/', async (req: AuthRequest, res: Response) => {
   const { staffId, month, year, page = '1', limit = '31' } = req.query as Record<string, string>;
-  const take = Math.min(parseInt(limit), 100);
-  const skip = (parseInt(page) - 1) * take;
+  const take = Math.max(1, Math.min(parseInt(limit) || 31, 100));
+  const parsedPage = Math.max(1, parseInt(page) || 1);
+  const skip = (parsedPage - 1) * take;
+  const bizId = req.user!.businessId;
 
   const targetStaffId = req.user!.role === 'OWNER' ? (staffId || undefined) : req.user!.userId;
 
+  const cacheKey = `attendance:list:${bizId}:${targetStaffId || ''}:${month || ''}:${year || ''}:${parsedPage}:${take}`;
+  const cached = await cacheGet(cacheKey);
+  if (cached) return res.json(cached);
+
   const where: any = {
-    staff: { businessId: req.user!.businessId, role: { not: 'OWNER' } },
+    staff: { businessId: bizId, role: { not: 'OWNER' } },
   };
   if (targetStaffId) where.staffId = targetStaffId;
   if (month && year) {
@@ -60,7 +66,9 @@ router.get('/', async (req: AuthRequest, res: Response) => {
     prisma.attendance.count({ where }),
   ]);
 
-  return res.json({ data: records, meta: { total, page: parseInt(page), limit: take, totalPages: Math.ceil(total / take) } });
+  const result = { data: records, meta: { total, page: parsedPage, limit: take, totalPages: Math.ceil(total / take) } };
+  cacheSet(cacheKey, result, 30).catch(() => {});
+  return res.json(result);
 });
 
 // ─── Heatmap (GitHub-style calendar) ────────────────────────
@@ -81,7 +89,7 @@ router.get('/heatmap/:staffId', requireOwner, async (req: AuthRequest, res: Resp
   from.setFullYear(from.getFullYear() - 1);
 
   const records = await prisma.attendance.findMany({
-    where: { staffId, date: { gte: from } },
+    where: { staffId, staff: { businessId: req.user!.businessId }, date: { gte: from } },
     select: { date: true, status: true, method: true },
     orderBy: { date: 'asc' },
   });
@@ -151,11 +159,9 @@ router.post('/mark', requireOwner, async (req: AuthRequest, res: Response) => {
     });
   }
 
-  await cacheDelPattern(`attendance:*`);
+  cacheDelPattern(`attendance:*`).catch(() => {});
   return res.status(existing ? 200 : 201).json(record);
 });
-
-
 
 /**
  * @swagger
@@ -169,11 +175,13 @@ router.patch('/:id', requireOwner, async (req: AuthRequest, res: Response) => {
   const { status, notes, checkIn, checkOut } = req.body;
   if (!status) return res.status(400).json({ error: 'Status is required' });
 
-  const existing = await prisma.attendance.findUnique({ where: { id } });
+  const existing = await prisma.attendance.findFirst({
+    where: { id, staff: { businessId: req.user!.businessId } },
+  });
   if (!existing) return res.status(404).json({ error: 'Attendance record not found' });
 
   const record = await prisma.attendance.update({
-    where: { id },
+    where: { id: existing.id },
     data: {
       status,
       notes: notes !== undefined ? notes : 'Updated by Business Owner',
@@ -185,7 +193,7 @@ router.patch('/:id', requireOwner, async (req: AuthRequest, res: Response) => {
     },
   });
 
-  await cacheDelPattern(`attendance:*`);
+  cacheDelPattern(`attendance:*`).catch(() => {});
   return res.json({ success: true, data: record });
 });
 
@@ -248,7 +256,7 @@ router.post('/override', requireOwner, async (req: AuthRequest, res: Response) =
     });
   }
 
-  await cacheDelPattern(`attendance:*`);
+  cacheDelPattern(`attendance:*`).catch(() => {});
   return res.json({ success: true, data: record });
 });
 
@@ -266,23 +274,37 @@ router.post('/bulk-mark', requireOwner, async (req: AuthRequest, res: Response) 
   const targetDate = date ? new Date(date) : new Date();
   targetDate.setHours(0, 0, 0, 0);
 
-  const results = [];
-  for (const item of records) {
+  // 1. Batch validate staff members belonging to this business
+  const validStaff = await prisma.user.findMany({
+    where: { businessId: req.user!.businessId, role: 'STAFF' },
+    select: { id: true },
+  });
+  const validStaffIds = new Set(validStaff.map((u) => u.id));
+
+  const validItems = records.filter(
+    (item: any) => item?.staffId && item?.status && validStaffIds.has(item.staffId)
+  );
+
+  if (validItems.length === 0) {
+    return res.json({ success: true, count: 0, data: [] });
+  }
+
+  // 2. Batch fetch existing attendance for these staff on targetDate
+  const existingRecords = await prisma.attendance.findMany({
+    where: {
+      staffId: { in: validItems.map((i: any) => i.staffId) },
+      date: targetDate,
+    },
+  });
+  const existingMap = new Map(existingRecords.map((r) => [r.staffId, r]));
+
+  // 3. Parallel updates/creates for lightning speed
+  const operations = validItems.map((item: any) => {
     const { staffId, status, notes, checkIn, checkOut } = item;
-    if (!staffId || !status) continue;
-
-    const user = await prisma.user.findFirst({
-      where: { id: staffId, businessId: req.user!.businessId, role: 'STAFF' },
-    });
-    if (!user) continue;
-    const resolvedId = user.id;
-
-    const existing = await prisma.attendance.findUnique({
-      where: { staffId_date: { staffId: resolvedId, date: targetDate } },
-    });
+    const existing = existingMap.get(staffId);
 
     if (existing) {
-      const updated = await prisma.attendance.update({
+      return prisma.attendance.update({
         where: { id: existing.id },
         data: {
           status,
@@ -291,11 +313,10 @@ router.post('/bulk-mark', requireOwner, async (req: AuthRequest, res: Response) 
           checkOut: checkOut ? new Date(checkOut) : existing.checkOut,
         },
       });
-      results.push(updated);
     } else {
-      const created = await prisma.attendance.create({
+      return prisma.attendance.create({
         data: {
-          staffId: resolvedId,
+          staffId,
           date: targetDate,
           status,
           method: 'MANUAL',
@@ -304,11 +325,11 @@ router.post('/bulk-mark', requireOwner, async (req: AuthRequest, res: Response) 
           checkOut: checkOut ? new Date(checkOut) : undefined,
         },
       });
-      results.push(created);
     }
-  }
+  });
 
-  await cacheDelPattern(`attendance:*`);
+  const results = await Promise.all(operations);
+  cacheDelPattern(`attendance:*`).catch(() => {});
   return res.json({ success: true, count: results.length, data: results });
 });
 
@@ -321,8 +342,13 @@ router.post('/bulk-mark', requireOwner, async (req: AuthRequest, res: Response) 
  */
 router.delete('/:id', requireOwner, async (req: AuthRequest, res: Response) => {
   const { id } = req.params;
-  await prisma.attendance.delete({ where: { id } }).catch(() => null);
-  await cacheDelPattern(`attendance:*`);
+  const existing = await prisma.attendance.findFirst({
+    where: { id, staff: { businessId: req.user!.businessId } },
+  });
+  if (existing) {
+    await prisma.attendance.delete({ where: { id: existing.id } }).catch(() => null);
+  }
+  cacheDelPattern(`attendance:*`).catch(() => {});
   return res.json({ success: true, message: 'Attendance record deleted' });
 });
 
@@ -338,13 +364,17 @@ router.get('/summary/:staffId', async (req: AuthRequest, res: Response) => {
   const { staffId } = req.params;
   const { month, year } = req.query as { month: string; year: string };
 
+  if (req.user!.role === 'STAFF' && req.user!.userId !== staffId) {
+    return res.status(403).json({ error: 'Access denied' });
+  }
+
   if (!month || !year) return res.status(400).json({ error: 'month and year required' });
 
   const start = new Date(parseInt(year), parseInt(month) - 1, 1);
   const end = new Date(parseInt(year), parseInt(month), 0);
 
   const records = await prisma.attendance.findMany({
-    where: { staffId, date: { gte: start, lte: end } },
+    where: { staffId, staff: { businessId: req.user!.businessId }, date: { gte: start, lte: end } },
     select: { status: true, overtimeHours: true },
   });
 

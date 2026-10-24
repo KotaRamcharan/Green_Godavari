@@ -93,7 +93,7 @@ export const ledgerApi = {
   list: (params?: object) => api.get('/ledger', { params }),
   create: (data: object) => api.post('/ledger', data),
   getCustomers: () => api.get('/ledger/customers'),
-  createCustomer: (data: { name: string; phone?: string; address?: string; creditLimit?: number; category?: string }) =>
+  createCustomer: (data: { name: string; phone?: string; address?: string; village?: string; city?: string; creditLimit?: number; category?: string }) =>
     api.post('/ledger/customers', data),
   balance: (entityId: string) => api.get(`/ledger/balance/${entityId}`),
   statement: (entityId: string, params?: object) => api.get(`/ledger/statement/${entityId}`, { params }),

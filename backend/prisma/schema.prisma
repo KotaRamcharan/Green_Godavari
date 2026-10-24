@@ -293,6 +293,8 @@ model Customer {
   invoices      Invoice[]
   payments      Payment[]
 
+  @@index([businessId, name])
+  @@index([businessId])
   @@map("customers")
 }
 
@@ -337,6 +339,9 @@ model LedgerEntry {
   supplier Supplier? @relation(fields: [supplierId], references: [id])
   invoice  Invoice?  @relation(fields: [invoiceId], references: [id])
 
+  @@index([customerId, date(sort: Desc)])
+  @@index([businessId, date(sort: Desc)])
+  @@index([supplierId, date(sort: Desc)])
   @@map("ledger_entries")
 }
 
