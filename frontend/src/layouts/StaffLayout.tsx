@@ -9,7 +9,7 @@ import {
   LogOut, Menu, ChevronDown, Hotel, ShoppingBag,
   Users, Building2, Store, CalendarCheck2, LayoutGrid,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { MobileBottomNav, NotificationBellButton, ScreenPopups } from '@/components/ui';
 
 const NAV_ITEMS = [
@@ -32,6 +32,11 @@ export default function StaffLayout() {
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [ledgerOpen, setLedgerOpen] = useState(true);
+
+  useEffect(() => {
+    document.body.dataset.portal = 'staff';
+    return () => { delete document.body.dataset.portal; };
+  }, []);
 
   const Sidebar = ({ isMobile }: { isMobile?: boolean }) => (
     <aside className={`sidebar ${isMobile ? 'mobile-sidebar' : ''}`} style={{ borderRight: '1px solid var(--border)' }}>
@@ -90,7 +95,7 @@ export default function StaffLayout() {
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
-                    <Icon size={16} strokeWidth={isParentActive ? 2.2 : 1.8} style={{ color: isParentActive ? '#2E7D32' : 'inherit' }} />
+                    <Icon size={16} strokeWidth={isParentActive ? 2.2 : 1.8} style={{ color: isParentActive ? 'var(--accent)' : 'inherit' }} />
                     <span>{item.label}</span>
                   </div>
                   <ChevronDown
@@ -148,8 +153,8 @@ export default function StaffLayout() {
                                   width: 6,
                                   height: 6,
                                   borderRadius: '50%',
-                                  background: '#2E7D32',
-                                  boxShadow: '0 0 0 2px rgba(46,125,50,0.25)',
+                                  background: 'var(--accent)',
+                                  boxShadow: '0 0 0 2px var(--accent-glow)',
                                 }}
                               />
                             )}
@@ -169,10 +174,6 @@ export default function StaffLayout() {
               to={item.to}
               onClick={() => setSidebarOpen(false)}
               className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
-              style={({ isActive }) => isActive ? {
-                background: 'rgba(62,120,29,0.09)',
-                color: '#2C5814',
-              } : {}}
             >
               <Icon size={16} strokeWidth={2} />
               {item.label}
@@ -182,7 +183,7 @@ export default function StaffLayout() {
 
         <div style={{ marginTop: 'auto', paddingTop: '1rem', borderTop: '1px solid var(--border)' }}>
           <button className="nav-item" onClick={() => { logout(); navigate('/login'); }}
-            style={{ color: '#DC2626' }}>
+            style={{ color: 'var(--error)' }}>
             <LogOut size={16} />
             Logout
           </button>
@@ -273,7 +274,7 @@ export default function StaffLayout() {
             }}>
               <div style={{
                 width: 26, height: 26, borderRadius: '50%',
-                background: 'var(--staff-accent-raw, #2E7D32)', color: '#fff',
+                background: 'var(--staff-accent-raw)', color: '#fff',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 fontSize: '0.68rem', fontWeight: 700, flexShrink: 0,
               }}>

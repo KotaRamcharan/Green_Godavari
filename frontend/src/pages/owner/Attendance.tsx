@@ -205,7 +205,7 @@ function RegisterStaffModal({ onClose, onSuccess }: { onClose: () => void; onSuc
                   padding: '0.4rem 0.5rem', borderRadius: 6, fontSize: '0.75rem', fontWeight: 600,
                   border: 'none', cursor: 'pointer', transition: 'all 0.15s ease',
                   background: salaryType === 'DAILY' ? 'var(--bg-raised)' : 'transparent',
-                  color: salaryType === 'DAILY' ? '#3E781D' : 'var(--text-muted)',
+                  color: salaryType === 'DAILY' ? 'var(--accent)' : 'var(--text-muted)',
                   boxShadow: salaryType === 'DAILY' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
                 }}
               >
@@ -218,7 +218,7 @@ function RegisterStaffModal({ onClose, onSuccess }: { onClose: () => void; onSuc
                   padding: '0.4rem 0.5rem', borderRadius: 6, fontSize: '0.75rem', fontWeight: 600,
                   border: 'none', cursor: 'pointer', transition: 'all 0.15s ease',
                   background: salaryType === 'MONTHLY' ? 'var(--bg-raised)' : 'transparent',
-                  color: salaryType === 'MONTHLY' ? '#3E781D' : 'var(--text-muted)',
+                  color: salaryType === 'MONTHLY' ? 'var(--accent)' : 'var(--text-muted)',
                   boxShadow: salaryType === 'MONTHLY' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
                 }}
               >
@@ -245,7 +245,7 @@ function RegisterStaffModal({ onClose, onSuccess }: { onClose: () => void; onSuc
                 style={{ paddingLeft: '1.75rem', height: 36, fontSize: '0.85rem' }} />
             </div>
             {form.wageOrSalary && !isNaN(parseFloat(form.wageOrSalary)) && (
-              <div style={{ fontSize: '0.7rem', color: '#2E7D32', marginTop: '0.2rem', fontWeight: 500 }}>
+              <div style={{ fontSize: '0.7rem', color: 'var(--success)', marginTop: '0.2rem', fontWeight: 500 }}>
                 {salaryType === 'DAILY'
                   ? `≈ ₹${(parseFloat(form.wageOrSalary) * 26).toLocaleString('en-IN')} / month (26 working days)`
                   : `≈ ₹${Math.round(parseFloat(form.wageOrSalary) / 26).toLocaleString('en-IN')} / day (26-day basis)`}
@@ -264,7 +264,7 @@ function RegisterStaffModal({ onClose, onSuccess }: { onClose: () => void; onSuc
             gap: '0.5rem',
           }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#3E781D' }}>
+              <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--accent)' }}>
                 🔑 Staff Sign-in Credentials
               </span>
               <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>
@@ -275,7 +275,7 @@ function RegisterStaffModal({ onClose, onSuccess }: { onClose: () => void; onSuc
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
               <div className="form-group">
                 <label className="input-label" style={{ fontSize: '0.7rem' }}>
-                  Mobile Number {!form.email.trim() && <span style={{ color: '#DC2626' }}>*</span>}
+                  Mobile Number {!form.email.trim() && <span style={{ color: 'var(--error)' }}>*</span>}
                 </label>
                 <input className="input" type="tel" value={form.phone} onChange={set('phone')}
                   placeholder="e.g. 9876543210" style={{ height: 34, fontSize: '0.85rem' }} />
@@ -283,7 +283,7 @@ function RegisterStaffModal({ onClose, onSuccess }: { onClose: () => void; onSuc
 
               <div className="form-group">
                 <label className="input-label" style={{ fontSize: '0.7rem' }}>
-                  Email Address {!form.phone.trim() && <span style={{ color: '#DC2626' }}>*</span>}
+                  Email Address {!form.phone.trim() && <span style={{ color: 'var(--error)' }}>*</span>}
                 </label>
                 <input className="input" type="email" value={form.email} onChange={set('email')}
                   placeholder="e.g. ravi@company.com" style={{ height: 34, fontSize: '0.85rem' }} />
@@ -305,7 +305,7 @@ function RegisterStaffModal({ onClose, onSuccess }: { onClose: () => void; onSuc
           {/* Assigned Vehicle */}
           <div className="form-group">
             <label className="input-label" style={{ fontSize: '0.75rem' }}>
-              <Truck size={10} style={{ display: 'inline', marginRight: 4, color: '#3E781D' }} />
+              <Truck size={10} style={{ display: 'inline', marginRight: 4, color: 'var(--accent)' }} />
               Assigned Vehicle <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>(optional)</span>
             </label>
             <input className="input" value={form.assignedVehicle} onChange={set('assignedVehicle')}
@@ -314,7 +314,7 @@ function RegisterStaffModal({ onClose, onSuccess }: { onClose: () => void; onSuc
 
           {/* Error */}
           {error && (
-            <div style={{ padding: '0.5rem 0.75rem', borderRadius: 6, background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', color: '#dc2626', fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+            <div style={{ padding: '0.5rem 0.75rem', borderRadius: 6, background: 'var(--error-bg)', border: '1px solid var(--error-border)', color: 'var(--error)', fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
               <X size={12} /> {error}
             </div>
           )}
@@ -582,7 +582,7 @@ function OwnerAttendanceModal({
           </div>
 
           {error && (
-            <div style={{ padding: '0.625rem 0.875rem', borderRadius: 8, background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', color: '#fca5a5', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <div style={{ padding: '0.625rem 0.875rem', borderRadius: 8, background: 'var(--error-bg)', border: '1px solid var(--error-border)', color: 'var(--error)', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <X size={13} /> {error}
             </div>
           )}
@@ -812,15 +812,15 @@ export default function AttendancePage() {
   };
 
   const STATUS_COLOR: Record<string, string> = {
-    PRESENT: '#16A34A', ABSENT: '#DC2626', LEAVE: '#9333EA', HALF_DAY: '#2563EB', LATE: '#D97706',
+    PRESENT: 'var(--success)', ABSENT: 'var(--error)', LEAVE: 'var(--plum)', HALF_DAY: 'var(--info)', LATE: 'var(--warning)',
   };
 
   const STATUS_BG: Record<string, string> = {
-    PRESENT: 'rgba(74,222,128,0.12)',
-    ABSENT: 'rgba(252,165,165,0.14)',
-    LEAVE: 'rgba(192,132,252,0.12)',
-    HALF_DAY: 'rgba(96,165,250,0.12)',
-    LATE: 'rgba(252,211,77,0.14)',
+    PRESENT: 'var(--success-bg)',
+    ABSENT: 'var(--error-bg)',
+    LEAVE: 'var(--plum-subtle)',
+    HALF_DAY: 'var(--info-bg)',
+    LATE: 'var(--warning-bg)',
   };
 
   return (
@@ -852,9 +852,9 @@ export default function AttendancePage() {
               style={{
                 padding: '0.75rem 1rem',
                 borderRadius: 8,
-                background: 'rgba(62,120,29,0.12)',
-                border: '1.5px solid #3E781D',
-                color: '#2E5B15',
+                background: 'var(--accent-subtle)',
+                border: '1.5px solid var(--accent)',
+                color: 'var(--accent-dark)',
                 fontSize: '0.85rem',
                 fontWeight: 700,
                 display: 'flex',
@@ -862,7 +862,7 @@ export default function AttendancePage() {
                 gap: '0.5rem',
               }}
             >
-              <CheckCircle size={16} style={{ color: '#3E781D' }} />
+              <CheckCircle size={16} style={{ color: 'var(--accent)' }} />
               <span>{ownerNotice}</span>
             </motion.div>
           )}
@@ -884,7 +884,7 @@ export default function AttendancePage() {
                     border: `1px solid ${STATUS_COLOR[status]}30`,
                     minWidth: 0,
                   }}>
-                    <div style={{ fontSize: '1.5rem', fontWeight: 800, fontFamily: 'Outfit', color: STATUS_COLOR[status] }}>{count as number}</div>
+                    <div style={{ fontSize: '1.5rem', fontWeight: 800, fontFamily: 'var(--font-display)', color: STATUS_COLOR[status] }}>{count as number}</div>
                     <div style={{ fontSize: '0.62rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.07em', marginTop: '0.2rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{status}</div>
                   </div>
                 ))}
@@ -958,7 +958,7 @@ export default function AttendancePage() {
                                 <div style={{ flex: 1 }}>
                                   <div style={{ fontSize: '0.85rem', fontWeight: 600 }}>{s.firstName} {s.lastName}</div>
                                   <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                                    <span style={{ color: '#2E7D32', fontWeight: 600 }}>{s.departmentName || s.department?.name || 'Staff'}</span> · {s.salaryType === 'MONTHLY' ? `₹${(s.baseSalary || 0).toLocaleString('en-IN')}/mo` : `₹${s.dailyWage || 500}/day`}
+                                    <span style={{ color: 'var(--accent)', fontWeight: 600 }}>{s.departmentName || s.department?.name || 'Staff'}</span> · {s.salaryType === 'MONTHLY' ? `₹${(s.baseSalary || 0).toLocaleString('en-IN')}/mo` : `₹${s.dailyWage || 500}/day`}
                                   </div>
                                 </div>
                                 {rec && (
@@ -991,7 +991,7 @@ export default function AttendancePage() {
                       <div>
                         <div style={{ fontWeight: 700, fontSize: '0.875rem' }}>{selectedStaff.firstName} {selectedStaff.lastName}</div>
                         <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                          <span style={{ color: '#2E7D32', fontWeight: 600 }}>{selectedStaff.departmentName || selectedStaff.department?.name || 'Staff'}</span>
+                          <span style={{ color: 'var(--accent)', fontWeight: 600 }}>{selectedStaff.departmentName || selectedStaff.department?.name || 'Staff'}</span>
                           {selectedStaff.phone && <span>📞 {selectedStaff.phone}</span>}
                           {selectedStaff.assignedVehicle && <span>🚚 {selectedStaff.assignedVehicle}</span>}
                         </div>
@@ -1001,7 +1001,7 @@ export default function AttendancePage() {
                       <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
                         {selectedStaff.salaryType === 'MONTHLY' ? 'Monthly Salary' : 'Daily Wage'}
                       </div>
-                      <div style={{ fontFamily: 'Outfit', fontWeight: 800, fontSize: '0.95rem', color: '#16A34A' }}>
+                      <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '0.95rem', color: 'var(--success)' }}>
                         {selectedStaff.salaryType === 'MONTHLY'
                           ? `₹${(selectedStaff.baseSalary || 0).toLocaleString('en-IN')}`
                           : `₹${selectedStaff.dailyWage || 500}`}
@@ -1023,7 +1023,7 @@ export default function AttendancePage() {
                       <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Owner rights: direct entry for any date</div>
                     </div>
                   </div>
-                  <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '0.2rem 0.5rem', borderRadius: 99, background: 'rgba(62,120,29,0.1)', color: '#3E781D', border: '1px solid rgba(62,120,29,0.2)', flexShrink: 0 }}>
+                  <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '0.2rem 0.5rem', borderRadius: 99, background: 'var(--accent-subtle)', color: 'var(--accent)', border: '1px solid var(--accent-glow)', flexShrink: 0 }}>
                     Owner Exclusive
                   </span>
                 </div>
@@ -1045,11 +1045,11 @@ export default function AttendancePage() {
                   <label className="input-label">Select Attendance Status</label>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: '0.35rem', width: '100%' }}>
                     {[
-                      { status: 'PRESENT', label: 'Present', icon: '✓', color: '#16A34A', bg: 'rgba(74,222,128,0.15)' },
-                      { status: 'HALF_DAY', label: 'Half', icon: '½', color: '#2563EB', bg: 'rgba(96,165,250,0.15)' },
-                      { status: 'LEAVE', label: 'Leave', icon: '🏖', color: '#9333EA', bg: 'rgba(192,132,252,0.15)' },
-                      { status: 'LATE', label: 'Late', icon: '⏱', color: '#D97706', bg: 'rgba(252,211,77,0.15)' },
-                      { status: 'ABSENT', label: 'Absent', icon: '✕', color: '#DC2626', bg: 'rgba(252,165,165,0.15)' },
+                      { status: 'PRESENT', label: 'Present', icon: '✓', color: 'var(--success)', bg: 'var(--success-bg)' },
+                      { status: 'HALF_DAY', label: 'Half', icon: '½', color: 'var(--info)', bg: 'var(--info-bg)' },
+                      { status: 'LEAVE', label: 'Leave', icon: '🏖', color: 'var(--plum)', bg: 'var(--plum-subtle)' },
+                      { status: 'LATE', label: 'Late', icon: '⏱', color: 'var(--warning)', bg: 'var(--warning-bg)' },
+                      { status: 'ABSENT', label: 'Absent', icon: '✕', color: 'var(--error)', bg: 'var(--error-bg)' },
                     ].map((s) => {
                       const isSelected = manualStatus === s.status;
                       return (
@@ -1144,18 +1144,18 @@ export default function AttendancePage() {
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.5rem' }}>
                     {[
-                      { label: 'Present', value: monthlySummary.present, color: '#16A34A' },
-                      { label: 'Late',    value: monthlySummary.late,    color: '#D97706' },
-                      { label: 'Absent',  value: monthlySummary.absent,  color: '#DC2626' },
-                    ].map(({ label, value, color }) => (
-                      <div key={label} style={{ textAlign: 'center', padding: '0.625rem 0.5rem', borderRadius: 8, background: `${color}0d`, border: `1px solid ${color}20` }}>
-                        <div style={{ fontSize: '1.375rem', fontWeight: 800, fontFamily: 'Outfit', color }}>{value}</div>
+                      { label: 'Present', value: monthlySummary.present, color: 'var(--success)', bg: 'var(--success-bg)' },
+                      { label: 'Late',    value: monthlySummary.late,    color: 'var(--warning)', bg: 'var(--warning-bg)' },
+                      { label: 'Absent',  value: monthlySummary.absent,  color: 'var(--error)', bg: 'var(--error-bg)' },
+                    ].map(({ label, value, color, bg }) => (
+                      <div key={label} style={{ textAlign: 'center', padding: '0.625rem 0.5rem', borderRadius: 8, background: bg, border: `1px solid ${color}25` }}>
+                        <div style={{ fontSize: '1.375rem', fontWeight: 800, fontFamily: 'var(--font-display)', color }}>{value}</div>
                         <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>{label}</div>
                       </div>
                     ))}
                   </div>
                   {typeof monthlySummary.salaryDeduction === 'number' && monthlySummary.salaryDeduction > 0 && (
-                    <div style={{ marginTop: '0.75rem', padding: '0.5rem 0.75rem', borderRadius: 8, background: 'rgba(252,165,165,0.07)', fontSize: '0.8rem', color: '#DC2626', textAlign: 'center', border: '1px solid rgba(252,165,165,0.2)' }}>
+                    <div style={{ marginTop: '0.75rem', padding: '0.5rem 0.75rem', borderRadius: 8, background: 'var(--error-bg)', fontSize: '0.8rem', color: 'var(--error)', textAlign: 'center', border: '1px solid var(--error-border)' }}>
                       Salary deduction: ₹{monthlySummary.salaryDeduction?.toLocaleString('en-IN')}
                     </div>
                   )}
@@ -1292,12 +1292,12 @@ export default function AttendancePage() {
                                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap', marginTop: 1 }}>
                                     <span style={{
                                       fontSize: '0.62rem', padding: '0.08rem 0.35rem', borderRadius: 4,
-                                      background: 'rgba(62,120,29,0.08)', color: '#2E7D32', fontWeight: 600,
+                                      background: 'var(--accent-subtle)', color: 'var(--accent-dark)', fontWeight: 600,
                                     }}>
                                       {deptName}
                                     </span>
                                     {s.assignedVehicle ? (
-                                      <span style={{ fontSize: '0.65rem', color: '#C47E08', fontWeight: 600 }}>🚚 {s.assignedVehicle}</span>
+                                      <span style={{ fontSize: '0.65rem', color: 'var(--gold-dark)', fontWeight: 600 }}>🚚 {s.assignedVehicle}</span>
                                     ) : (
                                       <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>{s.phone || 'Staff'}</span>
                                     )}
@@ -1307,8 +1307,8 @@ export default function AttendancePage() {
                             </td>
 
                             {/* Wage */}
-                            <td style={{ textAlign: 'center', fontFamily: 'Outfit', fontWeight: 600, fontSize: '0.82rem' }}>
-                              <div style={{ color: '#182315' }}>
+                            <td style={{ textAlign: 'center', fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: '0.82rem' }}>
+                              <div style={{ color: 'var(--text-primary)' }}>
                                 {isDaily ? `₹${s.dailyWage || 500}` : `₹${(s.baseSalary || 0).toLocaleString('en-IN')}`}
                               </div>
                               <div style={{ fontSize: '0.62rem', color: 'var(--text-muted)' }}>
@@ -1336,8 +1336,8 @@ export default function AttendancePage() {
                                 <span style={{
                                   padding: '3px 8px', borderRadius: 99,
                                   fontSize: '0.7rem', fontWeight: 600,
-                                  background: 'rgba(217,119,6,0.1)', color: '#D97706',
-                                  border: '1px solid rgba(217,119,6,0.3)',
+                                  background: 'var(--warning-bg)', color: 'var(--warning)',
+                                  border: '1px solid var(--warning-border)',
                                 }}>
                                   ⏳ Not Marked
                                 </span>
@@ -1348,10 +1348,10 @@ export default function AttendancePage() {
                             <td style={{ textAlign: 'center' }}>
                               <div style={{ display: 'inline-flex', gap: '0.25rem', alignItems: 'center' }}>
                                 {[
-                                  { status: 'PRESENT', label: '✓', title: 'Mark Present', color: '#16A34A', bg: 'rgba(74,222,128,0.12)' },
-                                  { status: 'HALF_DAY', label: '½', title: 'Mark Half Day', color: '#2563EB', bg: 'rgba(96,165,250,0.12)' },
-                                  { status: 'LEAVE', label: '🏖', title: 'Mark Leave', color: '#9333EA', bg: 'rgba(192,132,252,0.12)' },
-                                  { status: 'ABSENT', label: '✕', title: 'Mark Absent', color: '#DC2626', bg: 'rgba(252,165,165,0.12)' },
+                                  { status: 'PRESENT', label: '✓', title: 'Mark Present', color: 'var(--success)', bg: 'var(--success-bg)' },
+                                  { status: 'HALF_DAY', label: '½', title: 'Mark Half Day', color: 'var(--info)', bg: 'var(--info-bg)' },
+                                  { status: 'LEAVE', label: '🏖', title: 'Mark Leave', color: 'var(--plum)', bg: 'var(--plum-subtle)' },
+                                  { status: 'ABSENT', label: '✕', title: 'Mark Absent', color: 'var(--error)', bg: 'var(--error-bg)' },
                                 ].map((btn) => {
                                   const isCurrent = currentStatus === btn.status;
                                   return (
@@ -1380,7 +1380,7 @@ export default function AttendancePage() {
                             </td>
 
                             {/* Check-In / Check-Out */}
-                            <td style={{ textAlign: 'center', fontSize: '0.72rem', fontFamily: 'monospace', color: 'var(--text-muted)' }}>
+                            <td style={{ textAlign: 'center', fontSize: '0.72rem', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>
                               {rec?.checkIn ? (
                                 <div>
                                   <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>
@@ -1493,8 +1493,8 @@ export default function AttendancePage() {
                             </div>
                           </td>
                           <td>{new Date(r.date).toLocaleDateString('en-IN')}</td>
-                          <td style={{ fontFamily: 'monospace', fontSize: '0.82rem' }}>{r.checkIn ? new Date(r.checkIn).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}</td>
-                          <td style={{ fontFamily: 'monospace', fontSize: '0.82rem' }}>{r.checkOut ? new Date(r.checkOut).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}</td>
+                          <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.82rem' }}>{r.checkIn ? new Date(r.checkIn).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}</td>
+                          <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.82rem' }}>{r.checkOut ? new Date(r.checkOut).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}</td>
                           <td>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
                               <span style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
@@ -1530,7 +1530,7 @@ export default function AttendancePage() {
                           </td>
                           <td>
                             {r.lateAlertSent
-                              ? <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.72rem', color: '#D97706' }}>
+                              ? <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.72rem', color: 'var(--warning)' }}>
                                   <Bell size={11} /> Sent
                                 </span>
                               : <span style={{ color: 'var(--text-disabled)', fontSize: '0.72rem' }}>—</span>
@@ -1563,7 +1563,7 @@ export default function AttendancePage() {
                                 }}
                                 disabled={ownerDeleteMutation.isPending}
                                 className="btn btn-ghost btn-sm"
-                                style={{ fontSize: '0.72rem', padding: '0.2rem 0.45rem', color: '#DC2626', border: '1px solid rgba(220,38,38,0.2)' }}
+                                style={{ fontSize: '0.72rem', padding: '0.2rem 0.45rem', color: 'var(--error)', border: '1px solid var(--error-border)' }}
                                 title="Owner permission: delete attendance record"
                               >
                                 <Trash2 size={12} />
@@ -1636,9 +1636,9 @@ export default function AttendancePage() {
 
               <div style={{
                 display: 'flex', alignItems: 'center', gap: '0.5rem',
-                fontSize: '0.8rem', fontWeight: 600, color: '#3E781D',
-                background: 'rgba(62,120,29,0.08)', padding: '0.35rem 0.75rem',
-                borderRadius: 6, border: '1px solid rgba(62,120,29,0.2)',
+                fontSize: '0.8rem', fontWeight: 600, color: 'var(--accent)',
+                background: 'var(--accent-subtle)', padding: '0.35rem 0.75rem',
+                borderRadius: 6, border: '1px solid var(--accent-glow)',
               }}>
                 <CalendarIcon size={14} />
                 <span>
@@ -1687,26 +1687,26 @@ export default function AttendancePage() {
                     Staff Range Overview
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-                    <div style={{ background: 'rgba(74,222,128,0.1)', padding: '0.625rem', borderRadius: 8, border: '1px solid rgba(74,222,128,0.25)' }}>
-                      <div style={{ fontSize: '0.65rem', color: '#16A34A', fontWeight: 600 }}>Total Present</div>
-                      <div style={{ fontSize: '1.2rem', fontWeight: 800, color: '#16A34A', fontFamily: 'Outfit', marginTop: '0.15rem' }}>
+                    <div style={{ background: 'var(--success-bg)', padding: '0.625rem', borderRadius: 8, border: '1px solid var(--success-border)' }}>
+                      <div style={{ fontSize: '0.65rem', color: 'var(--success)', fontWeight: 600 }}>Total Present</div>
+                      <div style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--success)', fontFamily: 'var(--font-display)', marginTop: '0.15rem' }}>
                         {rangeAttendanceRecords.filter((r: any) => r.status === 'PRESENT').length}
                       </div>
                     </div>
-                    <div style={{ background: 'rgba(252,165,165,0.1)', padding: '0.625rem', borderRadius: 8, border: '1px solid rgba(252,165,165,0.25)' }}>
-                      <div style={{ fontSize: '0.65rem', color: '#DC2626', fontWeight: 600 }}>Total Absent</div>
-                      <div style={{ fontSize: '1.2rem', fontWeight: 800, color: '#DC2626', fontFamily: 'Outfit', marginTop: '0.15rem' }}>
+                    <div style={{ background: 'var(--error-bg)', padding: '0.625rem', borderRadius: 8, border: '1px solid var(--error-border)' }}>
+                      <div style={{ fontSize: '0.65rem', color: 'var(--error)', fontWeight: 600 }}>Total Absent</div>
+                      <div style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--error)', fontFamily: 'var(--font-display)', marginTop: '0.15rem' }}>
                         {rangeAttendanceRecords.filter((r: any) => r.status === 'ABSENT').length}
                       </div>
                     </div>
                   </div>
                   <div style={{
                     padding: '0.625rem', borderRadius: 8,
-                    background: 'rgba(99,102,241,0.06)', border: '1px solid rgba(99,102,241,0.2)',
+                    background: 'var(--info-bg)', border: '1px solid var(--info-border)',
                     display: 'flex', justifyContent: 'space-between', alignItems: 'center',
                   }}>
                     <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Attendance Rate:</span>
-                    <span style={{ fontSize: '1.05rem', fontWeight: 800, fontFamily: 'Outfit', color: '#4F46E5' }}>
+                    <span style={{ fontSize: '1.05rem', fontWeight: 800, fontFamily: 'var(--font-display)', color: 'var(--info)' }}>
                       {rangeAttendanceRecords.length > 0
                         ? `${Math.round((rangeAttendanceRecords.filter((r: any) => r.status === 'PRESENT').length / rangeAttendanceRecords.length) * 100)}%`
                         : '100%'}
@@ -1782,20 +1782,20 @@ export default function AttendancePage() {
                             <td style={{ textAlign: 'center' }}>
                               <span style={{
                                 padding: '2px 8px', borderRadius: 99, fontWeight: 700, fontSize: '0.75rem',
-                                background: 'rgba(74,222,128,0.15)', color: '#16A34A',
+                                background: 'var(--success-bg)', color: 'var(--success)',
                               }}>
                                 {presentCount} days
                               </span>
                             </td>
                             <td style={{ textAlign: 'center' }}>
-                              <span style={{ fontSize: '0.78rem', color: halfCount > 0 ? '#D97706' : 'var(--text-disabled)' }}>
+                              <span style={{ fontSize: '0.78rem', color: halfCount > 0 ? 'var(--warning)' : 'var(--text-disabled)' }}>
                                 {halfCount}
                               </span>
                             </td>
-                            <td style={{ textAlign: 'center', fontFamily: 'Outfit', fontWeight: 600, fontSize: '0.85rem' }}>
+                            <td style={{ textAlign: 'center', fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: '0.85rem' }}>
                               ₹{wage}
                             </td>
-                            <td style={{ textAlign: 'right', fontFamily: 'Outfit', fontWeight: 800, fontSize: '0.95rem', color: '#16A34A' }}>
+                            <td style={{ textAlign: 'right', fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '0.95rem', color: 'var(--success)' }}>
                               ₹{totalEarned.toLocaleString('en-IN')}
                             </td>
                             <td style={{ textAlign: 'center' }}>

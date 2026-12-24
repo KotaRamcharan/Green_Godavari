@@ -147,8 +147,8 @@ export const NewCustomerModal: React.FC<NewCustomerModalProps> = ({
                 width: 36,
                 height: 36,
                 borderRadius: 8,
-                background: 'rgba(62,120,29,0.1)',
-                color: '#3E781D',
+                background: 'var(--accent-subtle)',
+                color: 'var(--accent)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -172,7 +172,7 @@ export const NewCustomerModal: React.FC<NewCustomerModalProps> = ({
 
         <form onSubmit={handleSubmit} style={{ padding: '1.25rem 1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           {error && (
-            <div style={{ padding: '0.5rem 0.75rem', borderRadius: 6, background: '#FEE2E2', color: '#DC2626', fontSize: '0.8rem' }}>
+            <div style={{ padding: '0.5rem 0.75rem', borderRadius: 6, background: 'var(--error-bg)', color: 'var(--error)', border: '1px solid var(--error-border)', fontSize: '0.8rem' }}>
               {error}
             </div>
           )}
@@ -190,7 +190,7 @@ export const NewCustomerModal: React.FC<NewCustomerModalProps> = ({
 
           <div className="form-group">
             <label className="input-label" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-              <MapPin size={13} style={{ color: '#3E781D' }} /> Village / City
+              <MapPin size={13} style={{ color: 'var(--accent)' }} /> Village / City
             </label>
             <input
               className="input"
@@ -209,9 +209,9 @@ export const NewCustomerModal: React.FC<NewCustomerModalProps> = ({
                 style={{
                   padding: '0.625rem',
                   borderRadius: 8,
-                  border: `1.5px solid ${category === 'HOTELS' ? '#3E781D' : 'var(--border)'}`,
-                  background: category === 'HOTELS' ? 'rgba(62,120,29,0.08)' : 'transparent',
-                  color: category === 'HOTELS' ? '#3E781D' : 'var(--text-secondary)',
+                  border: `1.5px solid ${category === 'HOTELS' ? 'var(--accent)' : 'var(--border)'}`,
+                  background: category === 'HOTELS' ? 'var(--accent-subtle)' : 'transparent',
+                  color: category === 'HOTELS' ? 'var(--accent)' : 'var(--text-secondary)',
                   fontWeight: 700,
                   fontSize: '0.85rem',
                   display: 'flex',
@@ -229,9 +229,9 @@ export const NewCustomerModal: React.FC<NewCustomerModalProps> = ({
                 style={{
                   padding: '0.625rem',
                   borderRadius: 8,
-                  border: `1.5px solid ${category === 'SHOP' ? '#C47E08' : 'var(--border)'}`,
-                  background: category === 'SHOP' ? 'rgba(232,156,21,0.1)' : 'transparent',
-                  color: category === 'SHOP' ? '#C47E08' : 'var(--text-secondary)',
+                  border: `1.5px solid ${category === 'SHOP' ? 'var(--gold-dark)' : 'var(--border)'}`,
+                  background: category === 'SHOP' ? 'var(--gold-subtle)' : 'transparent',
+                  color: category === 'SHOP' ? 'var(--gold-dark)' : 'var(--text-secondary)',
                   fontWeight: 700,
                   fontSize: '0.85rem',
                   display: 'flex',
@@ -271,8 +271,8 @@ export const NewCustomerModal: React.FC<NewCustomerModalProps> = ({
                     cursor: 'pointer',
                     fontSize: '0.75rem',
                     fontWeight: 700,
-                    background: balanceType === 'CREDIT' ? 'rgba(34,197,94,0.15)' : 'transparent',
-                    color: balanceType === 'CREDIT' ? '#16a34a' : 'var(--text-muted)',
+                    background: balanceType === 'CREDIT' ? 'var(--success-bg)' : 'transparent',
+                    color: balanceType === 'CREDIT' ? 'var(--success)' : 'var(--text-muted)',
                   }}
                 >
                   Credit
@@ -286,8 +286,8 @@ export const NewCustomerModal: React.FC<NewCustomerModalProps> = ({
                     cursor: 'pointer',
                     fontSize: '0.75rem',
                     fontWeight: 700,
-                    background: balanceType === 'DEBIT' ? 'rgba(239,68,68,0.15)' : 'transparent',
-                    color: balanceType === 'DEBIT' ? '#dc2626' : 'var(--text-muted)',
+                    background: balanceType === 'DEBIT' ? 'var(--error-bg)' : 'transparent',
+                    color: balanceType === 'DEBIT' ? 'var(--error)' : 'var(--text-muted)',
                   }}
                 >
                   Debit

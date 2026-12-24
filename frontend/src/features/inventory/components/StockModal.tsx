@@ -40,7 +40,7 @@ export const StockModal: React.FC<StockModalProps> = ({
       description={
         <span>
           {item.name} · Current:{' '}
-          <strong style={{ color: 'var(--primary)' }}>
+          <strong style={{ color: 'var(--accent)' }}>
             {item.quantity} {item.unit}
           </strong>
         </span>
@@ -54,17 +54,17 @@ export const StockModal: React.FC<StockModalProps> = ({
         {error && (
           <div style={{
             padding: '0.625rem 0.75rem', borderRadius: 8,
-            background: '#FEE2E2', border: '1px solid #FECACA',
-            color: '#DC2626', fontSize: '0.82rem',
+            background: 'var(--error-bg)', border: '1px solid var(--error-border)',
+            color: 'var(--error)', fontSize: '0.82rem',
           }}>
             {error}
           </div>
         )}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.5rem' }}>
           {[
-            { key: 'IN', label: '+ In', icon: PackagePlus, color: '#16a34a' },
-            { key: 'OUT', label: '- Out', icon: PackageMinus, color: '#dc2626' },
-            { key: 'ADJUST', label: '= Set', icon: RotateCcw, color: 'var(--primary)' },
+            { key: 'IN', label: '+ In', icon: PackagePlus, color: 'var(--success)' },
+            { key: 'OUT', label: '- Out', icon: PackageMinus, color: 'var(--error)' },
+            { key: 'ADJUST', label: '= Set', icon: RotateCcw, color: 'var(--accent)' },
           ].map(({ key, label, icon: Icon, color }) => (
             <label
               key={key}

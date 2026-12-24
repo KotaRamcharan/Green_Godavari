@@ -153,7 +153,7 @@ export const Modal: React.FC<ModalProps> = ({
                   alignItems: 'center',
                   justifyContent: 'flex-end',
                   gap: '0.75rem',
-                  background: 'var(--bg-overlay, #F2F6F0)',
+                  background: 'var(--bg-overlay, #EDF1E5)',
                   flexShrink: 0,
                 }}
               >

@@ -21,7 +21,7 @@ function PayslipRow({ record, onGeneratePDF }: any) {
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
           <div style={{
             width: 32, height: 32, borderRadius: '50%',
-            background: 'linear-gradient(135deg, #3E781D, #1E460E)',
+            background: 'linear-gradient(135deg, var(--accent), var(--accent-dark))',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             fontWeight: 700, fontSize: '0.72rem', color: '#fff', flexShrink: 0,
           }}>
@@ -30,7 +30,7 @@ function PayslipRow({ record, onGeneratePDF }: any) {
           <div>
             <div style={{ fontWeight: 700, fontSize: '0.85rem' }}>{record.staff?.firstName} {record.staff?.lastName}</div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginTop: 1 }}>
-              <span style={{ fontSize: '0.65rem', padding: '0.08rem 0.35rem', borderRadius: 4, background: 'rgba(62,120,29,0.08)', color: '#2E7D32', fontWeight: 600 }}>
+              <span style={{ fontSize: '0.65rem', padding: '0.08rem 0.35rem', borderRadius: 4, background: 'var(--accent-subtle)', color: 'var(--accent-dark)', fontWeight: 600 }}>
                 {dept}
               </span>
               <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{record.staff?.designation || 'Staff'}</span>
@@ -41,17 +41,17 @@ function PayslipRow({ record, onGeneratePDF }: any) {
 
       {/* Salary Type & Rate */}
       <td>
-        <div style={{ fontWeight: 600, fontSize: '0.8rem', color: '#182315' }}>
+        <div style={{ fontWeight: 600, fontSize: '0.8rem', color: 'var(--text-primary)' }}>
           {isDaily ? `₹${(record.rate || record.dailyWage || 500).toLocaleString('en-IN')}/d` : `₹${(record.rate || record.baseSalary || 0).toLocaleString('en-IN')}/m`}
         </div>
-        <div style={{ fontSize: '0.65rem', color: isDaily ? '#C47E08' : '#2E7D32', fontWeight: 600 }}>
+        <div style={{ fontSize: '0.65rem', color: isDaily ? 'var(--gold-dark)' : 'var(--accent)', fontWeight: 600 }}>
           {isDaily ? 'Daily Wage' : 'Fixed Monthly'}
         </div>
       </td>
 
       <td style={{ textAlign: 'right', fontWeight: 600, fontSize: '0.85rem' }}>₹{record.grossSalary?.toLocaleString('en-IN')}</td>
-      <td style={{ textAlign: 'right', color: '#DC2626', fontSize: '0.85rem' }}>-₹{record.deductions?.toLocaleString('en-IN')}</td>
-      <td style={{ textAlign: 'right', fontFamily: 'Outfit', fontWeight: 800, fontSize: '0.95rem', color: '#16A34A' }}>
+      <td style={{ textAlign: 'right', color: 'var(--error)', fontSize: '0.85rem' }}>-₹{record.deductions?.toLocaleString('en-IN')}</td>
+      <td style={{ textAlign: 'right', fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '0.95rem', color: 'var(--success)' }}>
         ₹{record.netPay?.toLocaleString('en-IN')}
       </td>
       <td style={{ textAlign: 'center', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
@@ -82,7 +82,7 @@ function MobilePayslipCard({ record, onGeneratePDF }: any) {
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
           <div style={{
             width: 34, height: 34, borderRadius: '50%',
-            background: 'linear-gradient(135deg, #3E781D, #1E460E)',
+            background: 'linear-gradient(135deg, var(--accent), var(--accent-dark))',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             fontWeight: 700, fontSize: '0.75rem', color: '#fff', flexShrink: 0,
           }}>
@@ -100,7 +100,7 @@ function MobilePayslipCard({ record, onGeneratePDF }: any) {
       </div>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', alignItems: 'center' }}>
-        <span style={{ fontSize: '0.65rem', padding: '0.12rem 0.4rem', borderRadius: 4, background: 'rgba(62,120,29,0.08)', color: '#2E7D32', fontWeight: 600 }}>
+        <span style={{ fontSize: '0.65rem', padding: '0.12rem 0.4rem', borderRadius: 4, background: 'var(--accent-subtle)', color: 'var(--accent-dark)', fontWeight: 600 }}>
           <Briefcase size={10} style={{ display: 'inline', marginRight: 2 }} /> {dept}
         </span>
         <span style={{ fontSize: '0.65rem', padding: '0.12rem 0.4rem', borderRadius: 4, background: 'var(--bg-overlay)', color: 'var(--text-secondary)', fontWeight: 600 }}>
@@ -121,7 +121,7 @@ function MobilePayslipCard({ record, onGeneratePDF }: any) {
         </div>
         <div style={{ textAlign: 'right' }}>
           <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>Net Payable</div>
-          <div style={{ fontFamily: 'Outfit', fontWeight: 800, fontSize: '1.05rem', color: '#16A34A' }}>
+          <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '1.05rem', color: 'var(--success)' }}>
             ₹{record.netPay?.toLocaleString('en-IN')}
           </div>
         </div>
@@ -271,7 +271,7 @@ export default function PayrollPage() {
           {/* Month navigator */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', background: 'var(--bg-overlay)', border: '1px solid var(--border)', borderRadius: 8, padding: '0.25rem 0.4rem' }}>
             <button className="btn btn-ghost btn-icon btn-sm" onClick={prevMonth} style={{ width: 28, height: 28 }}><ChevronLeft size={14} /></button>
-            <span style={{ fontFamily: 'Outfit', fontWeight: 600, fontSize: '0.875rem', minWidth: 84, textAlign: 'center', color: 'var(--text-primary)' }}>
+            <span style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: '0.875rem', minWidth: 84, textAlign: 'center', color: 'var(--text-primary)' }}>
               {MONTH_NAMES[month - 1]} {year}
             </span>
             <button className="btn btn-ghost btn-icon btn-sm" onClick={nextMonth} style={{ width: 28, height: 28 }} disabled={month === now.getMonth() + 1 && year === now.getFullYear()}>
@@ -280,8 +280,8 @@ export default function PayrollPage() {
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-            <button className="btn btn-ghost btn-sm" onClick={() => setShowWorkingDaysModal(true)} style={{ background: '#FFFFFF', border: '1px solid var(--border)', fontWeight: 600, fontSize: '0.8rem', gap: '0.35rem', height: '34px', borderRadius: 8 }}>
-              <CalendarDays size={14} style={{ color: '#3E781D' }} /> Working Days
+            <button className="btn btn-ghost btn-sm" onClick={() => setShowWorkingDaysModal(true)} style={{ background: 'var(--bg-raised)', border: '1px solid var(--border)', fontWeight: 600, fontSize: '0.8rem', gap: '0.35rem', height: '34px', borderRadius: 8 }}>
+              <CalendarDays size={14} style={{ color: 'var(--accent)' }} /> Working Days
             </button>
             <button className="btn btn-primary-owner btn-sm" onClick={bulkCalc} disabled={bulkLoading} style={{ height: '34px', fontSize: '0.8rem' }}>
               {bulkLoading ? <Loader2 size={14} className="animate-spin" /> : <><CalendarDays size={14} /> Run Payroll</>}
@@ -292,17 +292,17 @@ export default function PayrollPage() {
         {/* Summary cards (Minimized & Adaptive) */}
         <div className="responsive-stat-4">
           {[
-            { label: 'Staff Processed', value: `${filteredRecords.length} / ${allStaff.length}`, icon: Users, color: '#3E781D' },
-            { label: 'Total Gross', value: `₹${totalGross.toLocaleString('en-IN')}`, icon: CreditCard, color: '#16A34A' },
-            { label: 'Deductions', value: `₹${totalDeduct.toLocaleString('en-IN')}`, icon: CreditCard, color: '#DC2626' },
-            { label: 'Net Payable', value: `₹${totalNet.toLocaleString('en-IN')}`, icon: CreditCard, color: '#16A34A' },
+            { label: 'Staff Processed', value: `${filteredRecords.length} / ${allStaff.length}`, icon: Users, color: 'var(--accent)' },
+            { label: 'Total Gross', value: `₹${totalGross.toLocaleString('en-IN')}`, icon: CreditCard, color: 'var(--success)' },
+            { label: 'Deductions', value: `₹${totalDeduct.toLocaleString('en-IN')}`, icon: CreditCard, color: 'var(--error)' },
+            { label: 'Net Payable', value: `₹${totalNet.toLocaleString('en-IN')}`, icon: CreditCard, color: 'var(--success)' },
           ].map(({ label, value, icon: Icon, color }) => (
             <motion.div key={label} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
-              className="glass-owner" style={{ padding: '0.75rem 0.875rem', background: '#FFFFFF', borderColor: 'var(--border)' }}>
+              className="glass-owner" style={{ padding: '0.75rem 0.875rem', background: 'var(--bg-raised)', borderColor: 'var(--border)' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <div>
-                  <div style={{ fontSize: '0.65rem', opacity: 0.6, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.15rem' }}>{label}</div>
-                  <div style={{ fontSize: '1.05rem', fontWeight: 800, fontFamily: 'Outfit', color }}>{value}</div>
+                  <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.15rem', fontWeight: 600 }}>{label}</div>
+                  <div style={{ fontSize: '1.05rem', fontWeight: 800, fontFamily: 'var(--font-display)', color }}>{value}</div>
                 </div>
                 <Icon size={18} color={color} style={{ opacity: 0.6 }} />
               </div>
@@ -331,7 +331,7 @@ export default function PayrollPage() {
                 style={{
                   padding: '0.2rem 0.5rem', borderRadius: 6, fontSize: '0.7rem', fontWeight: 600,
                   border: 'none', cursor: 'pointer',
-                  background: salaryFilter === st ? '#3E781D' : 'transparent',
+                  background: salaryFilter === st ? 'var(--accent)' : 'transparent',
                   color: salaryFilter === st ? '#ffffff' : 'var(--text-muted)',
                 }}
               >

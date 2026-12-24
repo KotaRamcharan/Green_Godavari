@@ -13,31 +13,31 @@ const TYPE_CONFIG: Record<
 > = {
   success: {
     icon: CheckCircle2,
-    bg: '#F0FDF4',
-    border: '#86EFAC',
-    text: '#15803D',
-    badgeBg: '#DCFCE7',
+    bg: 'var(--success-bg)',
+    border: 'var(--success-border)',
+    text: 'var(--success)',
+    badgeBg: 'var(--success-bg)',
   },
   info: {
     icon: Info,
-    bg: '#F0FDF4',
-    border: '#A7F3D0',
-    text: '#047857',
-    badgeBg: '#D1FAE5',
+    bg: 'var(--info-bg)',
+    border: 'var(--info-border)',
+    text: 'var(--info)',
+    badgeBg: 'var(--info-bg)',
   },
   warning: {
     icon: AlertTriangle,
-    bg: '#FFFBEB',
-    border: '#FDE68A',
-    text: '#B45309',
-    badgeBg: '#FEF3C7',
+    bg: 'var(--warning-bg)',
+    border: 'var(--warning-border)',
+    text: 'var(--warning)',
+    badgeBg: 'var(--warning-bg)',
   },
   error: {
     icon: AlertCircle,
-    bg: '#FEF2F2',
-    border: '#FECACA',
-    text: '#B91C1C',
-    badgeBg: '#FEE2E2',
+    bg: 'var(--error-bg)',
+    border: 'var(--error-border)',
+    text: 'var(--error)',
+    badgeBg: 'var(--error-bg)',
   },
 };
 
@@ -242,7 +242,7 @@ export const NotificationBellButton: React.FC = () => {
               minWidth: 16,
               height: 16,
               borderRadius: 8,
-              background: '#EF4444',
+              background: 'var(--error)',
               color: '#FFFFFF',
               fontSize: '0.625rem',
               fontWeight: 700,
@@ -290,7 +290,7 @@ export const NotificationBellButton: React.FC = () => {
                   <span
                     style={{
                       fontSize: '0.7rem',
-                      background: 'rgba(62,120,29,0.12)',
+                      background: 'var(--accent-subtle)',
                       color: 'var(--accent)',
                       padding: '1px 6px',
                       borderRadius: 10,
@@ -348,7 +348,7 @@ export const NotificationBellButton: React.FC = () => {
                       background: 'none',
                       border: 'none',
                       fontSize: '0.75rem',
-                      color: '#EF4444',
+                      color: 'var(--error)',
                       cursor: 'pointer',
                       padding: 4,
                       display: 'flex',
@@ -395,11 +395,11 @@ export const NotificationBellButton: React.FC = () => {
                       key={n.id}
                       style={{
                         padding: '0.75rem 1rem',
-                        borderBottom: '1px solid var(--border-light, #F3F4F6)',
+                        borderBottom: '1px solid var(--border)',
                         display: 'flex',
                         alignItems: 'flex-start',
                         gap: '0.75rem',
-                        background: n.isRead ? '#FFFFFF' : 'rgba(62, 120, 29, 0.04)',
+                        background: n.isRead ? 'var(--bg-raised)' : 'var(--accent-subtle)',
                         transition: 'background 0.15s ease',
                       }}
                     >

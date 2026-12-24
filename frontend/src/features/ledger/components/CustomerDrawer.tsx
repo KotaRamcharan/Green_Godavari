@@ -166,7 +166,7 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
           width: 'min(500px, 100vw)',
           zIndex: 301,
           overflowY: 'auto',
-          background: 'var(--card-bg, #ffffff)',
+          background: 'var(--bg-raised)',
           borderLeft: '1px solid var(--border)',
           boxShadow: '-12px 0 36px rgba(0, 0, 0, 0.15)',
           display: 'flex',
@@ -180,7 +180,7 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
             borderBottom: '1px solid var(--border)',
             position: 'sticky',
             top: 0,
-            background: 'var(--card-bg, #ffffff)',
+            background: 'var(--bg-raised)',
             zIndex: 10,
             display: 'flex',
             alignItems: 'center',
@@ -195,8 +195,8 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
                 height: 44,
                 borderRadius: '0.75rem',
                 background: editCategory === 'SHOP'
-                  ? 'linear-gradient(135deg, #E89C15 0%, #C47E08 100%)'
-                  : 'linear-gradient(135deg, var(--primary) 0%, #16a34a 100%)',
+                  ? 'linear-gradient(135deg, var(--gold) 0%, var(--gold-dark) 100%)'
+                  : 'linear-gradient(135deg, var(--accent) 0%, var(--accent-dark) 100%)',
                 color: '#fff',
                 display: 'flex',
                 alignItems: 'center',
@@ -219,8 +219,8 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
                     fontWeight: 700,
                     padding: '2px 7px',
                     borderRadius: 99,
-                    background: editCategory === 'SHOP' ? 'rgba(232,156,21,0.12)' : 'rgba(62,120,29,0.1)',
-                    color: editCategory === 'SHOP' ? '#C47E08' : '#3E781D',
+                    background: editCategory === 'SHOP' ? 'var(--gold-subtle)' : 'var(--accent-subtle)',
+                    color: editCategory === 'SHOP' ? 'var(--gold-dark)' : 'var(--accent)',
                     textTransform: 'uppercase',
                   }}
                 >
@@ -228,7 +228,7 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
                 </span>
               </div>
               {activeVillage && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.74rem', color: '#059669', fontWeight: 600, marginTop: '2px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.74rem', color: 'var(--accent)', fontWeight: 600, marginTop: '2px' }}>
                   <MapPin size={12} style={{ flexShrink: 0 }} />
                   <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{activeVillage}</span>
                 </div>
@@ -255,7 +255,7 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
                   onClick={() => setShowDeleteModal(true)}
                   className="btn btn-ghost btn-sm"
                   title="Delete Customer"
-                  style={{ padding: '0.4rem 0.6rem', fontSize: '0.75rem', gap: '0.3rem', borderRadius: 6, color: '#dc2626' }}
+                  style={{ padding: '0.4rem 0.6rem', fontSize: '0.75rem', gap: '0.3rem', borderRadius: 6, color: 'var(--error)' }}
                 >
                   <Trash2 size={14} /> Delete
                 </button>
@@ -296,8 +296,8 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
             style={{
               padding: '1.1rem',
               borderRadius: '0.875rem',
-              background: balance >= 0 ? 'rgba(34, 197, 94, 0.06)' : 'rgba(239, 68, 68, 0.06)',
-              border: `1px solid ${balance >= 0 ? 'rgba(34, 197, 94, 0.22)' : 'rgba(239, 68, 68, 0.22)'}`,
+              background: balance >= 0 ? 'var(--success-bg)' : 'var(--error-bg)',
+              border: `1px solid ${balance >= 0 ? 'var(--success-border)' : 'var(--error-border)'}`,
               textAlign: 'center',
             }}
           >
@@ -308,10 +308,10 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
               style={{
                 fontSize: '1.85rem',
                 fontWeight: 800,
-                color: balance >= 0 ? '#16a34a' : '#dc2626',
+                color: balance >= 0 ? 'var(--success)' : 'var(--error)',
                 marginTop: '0.25rem',
                 letterSpacing: '-0.02em',
-                fontFamily: 'Outfit, sans-serif',
+                fontFamily: 'var(--font-display)',
               }}
             >
               {balance >= 0 ? '+' : '−'} {formatCurrency(Math.abs(balance))}
@@ -331,10 +331,10 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
                 border: '1px solid var(--border)',
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: '#16a34a', fontSize: '0.75rem', fontWeight: 600 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: 'var(--success)', fontSize: '0.75rem', fontWeight: 600 }}>
                 <TrendingUp size={14} /> Total Credit
               </div>
-              <div style={{ fontSize: '1.15rem', fontWeight: 700, marginTop: '0.35rem', color: 'var(--text-primary)', fontFamily: 'Outfit' }}>
+              <div style={{ fontSize: '1.15rem', fontWeight: 700, marginTop: '0.35rem', color: 'var(--text-primary)', fontFamily: 'var(--font-display)' }}>
                 {formatCurrency(totalCredit)}
               </div>
             </div>
@@ -343,14 +343,14 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
               style={{
                 padding: '0.875rem',
                 borderRadius: '0.625rem',
-                background: 'rgba(0, 0, 0, 0.02)',
+                background: 'var(--bg-overlay)',
                 border: '1px solid var(--border)',
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: '#dc2626', fontSize: '0.75rem', fontWeight: 600 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: 'var(--error)', fontSize: '0.75rem', fontWeight: 600 }}>
                 <TrendingDown size={14} /> Total Debit
               </div>
-              <div style={{ fontSize: '1.15rem', fontWeight: 700, marginTop: '0.35rem', color: 'var(--text-primary)', fontFamily: 'Outfit' }}>
+              <div style={{ fontSize: '1.15rem', fontWeight: 700, marginTop: '0.35rem', color: 'var(--text-primary)', fontFamily: 'var(--font-display)' }}>
                 {formatCurrency(totalDebit)}
               </div>
             </div>
@@ -423,9 +423,9 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
                               fontWeight: 700,
                               padding: '1px 6px',
                               borderRadius: 4,
-                              background: 'rgba(62, 120, 29, 0.1)',
-                              color: '#3E781D',
-                              border: '1px solid rgba(62, 120, 29, 0.2)',
+                              background: 'var(--accent-subtle)',
+                              color: 'var(--accent)',
+                              border: '1px solid var(--accent-glow)',
                             }}
                           >
                             <Package size={11} /> {e.totalPieces} pcs
@@ -440,8 +440,8 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
                             fontWeight: 600,
                             padding: '1px 6px',
                             borderRadius: '4px',
-                            background: e.category === 'SHOP' ? 'rgba(234, 179, 8, 0.12)' : 'rgba(34, 197, 94, 0.12)',
-                            color: e.category === 'SHOP' ? '#ca8a04' : '#16a34a',
+                            background: e.category === 'SHOP' ? 'var(--gold-subtle)' : 'var(--accent-subtle)',
+                            color: e.category === 'SHOP' ? 'var(--gold-dark)' : 'var(--accent)',
                           }}
                         >
                           {e.category === 'SHOP' ? 'Shop' : 'Hotels'}
@@ -474,7 +474,7 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
                             >
                               <span>{it.name === 'Puri' ? '🥟' : it.name === 'Parota' ? '🫓' : it.name === 'Chapathi' ? '🥞' : '📦'}</span>
                               <span>{it.name}:</span>
-                              <strong style={{ color: '#3E781D' }}>{it.pieces} pcs</strong>
+                              <strong style={{ color: 'var(--accent)' }}>{it.pieces} pcs</strong>
                               {it.rate ? <span style={{ color: 'var(--text-muted)' }}>@ ₹{it.rate}</span> : null}
                             </span>
                           ))}
@@ -487,8 +487,8 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
                         style={{
                           fontWeight: 700,
                           fontSize: '0.95rem',
-                          color: e.type === 'CREDIT' ? '#16a34a' : '#dc2626',
-                          fontFamily: 'Outfit',
+                          color: e.type === 'CREDIT' ? 'var(--success)' : 'var(--error)',
+                          fontFamily: 'var(--font-display)',
                         }}
                       >
                         {e.type === 'CREDIT' ? '+' : '−'} {formatCurrency(e.amount)}
@@ -705,7 +705,7 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
               >
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <div style={{ width: 36, height: 36, borderRadius: 8, background: 'rgba(62,120,29,0.1)', color: '#3E781D', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <div style={{ width: 36, height: 36, borderRadius: 8, background: 'var(--accent-subtle)', color: 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                       <Edit3 size={18} />
                     </div>
                     <div>
@@ -724,7 +724,7 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
 
                 <form onSubmit={handleUpdateCustomer} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                   {editError && (
-                    <div style={{ padding: '0.5rem 0.75rem', borderRadius: 6, background: '#FEE2E2', color: '#DC2626', fontSize: '0.78rem' }}>
+                    <div style={{ padding: '0.5rem 0.75rem', borderRadius: 6, background: 'var(--error-bg)', color: 'var(--error)', fontSize: '0.78rem' }}>
                       {editError}
                     </div>
                   )}
@@ -742,7 +742,7 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
 
                   <div className="form-group">
                     <label className="input-label" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                      <MapPin size={13} style={{ color: '#3E781D' }} /> Village / City
+                      <MapPin size={13} style={{ color: 'var(--accent)' }} /> Village / City
                     </label>
                     <input
                       className="input"
@@ -761,9 +761,9 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
                         style={{
                           padding: '0.625rem',
                           borderRadius: 8,
-                          border: `1.5px solid ${editCategory === 'HOTELS' ? '#3E781D' : 'var(--border)'}`,
-                          background: editCategory === 'HOTELS' ? 'rgba(62,120,29,0.08)' : 'transparent',
-                          color: editCategory === 'HOTELS' ? '#3E781D' : 'var(--text-secondary)',
+                          border: `1.5px solid ${editCategory === 'HOTELS' ? 'var(--accent)' : 'var(--border)'}`,
+                          background: editCategory === 'HOTELS' ? 'var(--accent-subtle)' : 'transparent',
+                          color: editCategory === 'HOTELS' ? 'var(--accent)' : 'var(--text-secondary)',
                           fontWeight: 700,
                           fontSize: '0.85rem',
                           display: 'flex',
@@ -781,9 +781,9 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
                         style={{
                           padding: '0.625rem',
                           borderRadius: 8,
-                          border: `1.5px solid ${editCategory === 'SHOP' ? '#C47E08' : 'var(--border)'}`,
-                          background: editCategory === 'SHOP' ? 'rgba(232,156,21,0.1)' : 'transparent',
-                          color: editCategory === 'SHOP' ? '#C47E08' : 'var(--text-secondary)',
+                          border: `1.5px solid ${editCategory === 'SHOP' ? 'var(--gold-dark)' : 'var(--border)'}`,
+                          background: editCategory === 'SHOP' ? 'var(--gold-subtle)' : 'transparent',
+                          color: editCategory === 'SHOP' ? 'var(--gold-dark)' : 'var(--text-secondary)',
                           fontWeight: 700,
                           fontSize: '0.85rem',
                           display: 'flex',

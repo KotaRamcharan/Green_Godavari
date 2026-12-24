@@ -40,12 +40,12 @@ function getStrength(pw: string): { score: number; label: string; color: string 
   if (/[0-9]/.test(pw)) score++;
   if (/[^A-Za-z0-9]/.test(pw)) score++;
   const levels = [
-    { label: '', color: 'rgba(255,255,255,0.1)' },
-    { label: 'Weak', color: '#EF4444' },
-    { label: 'Fair', color: '#F59E0B' },
-    { label: 'Good', color: '#3B82F6' },
-    { label: 'Strong', color: '#22C55E' },
-    { label: 'Very Strong', color: '#10B981' },
+    { label: '', color: 'var(--bg-subtle)' },
+    { label: 'Weak', color: 'var(--error)' },
+    { label: 'Fair', color: 'var(--warning)' },
+    { label: 'Good', color: 'var(--info)' },
+    { label: 'Strong', color: 'var(--success)' },
+    { label: 'Very Strong', color: 'var(--accent)' },
   ];
   return { score, ...levels[Math.min(score, 5)] };
 }
@@ -131,11 +131,11 @@ export default function RegisterPage() {
                 transition={{ type: 'spring', stiffness: 300, damping: 20 }}
                 style={{
                   width: 64, height: 64, borderRadius: '50%', margin: '0 auto 1.25rem',
-                  background: 'rgba(62,120,29,0.12)', border: '2px solid rgba(62,120,29,0.3)',
+                  background: 'var(--accent-subtle)', border: '2px solid var(--accent-glow)',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                 }}
               >
-                <CheckCircle2 size={32} color="#3E781D" />
+                <CheckCircle2 size={32} color="var(--accent)" />
               </motion.div>
               <h2 style={{ marginBottom: '0.5rem', color: 'var(--text-primary)' }}>Account Created!</h2>
               <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem' }}>
@@ -158,8 +158,8 @@ export default function RegisterPage() {
                   animate={{ opacity: 1, height: 'auto' }}
                   style={{
                     padding: '0.625rem 0.875rem', borderRadius: 8, marginBottom: '1.25rem',
-                    background: '#FEE2E2', border: '1px solid #FECACA',
-                    color: '#DC2626', fontSize: '0.85rem',
+                    background: 'var(--error-bg)', border: '1px solid var(--error-border)',
+                    color: 'var(--error)', fontSize: '0.85rem',
                   }}
                 >
                   {error}
@@ -278,7 +278,7 @@ export default function RegisterPage() {
                       id="toggle-password-visibility"
                       style={{
                         position: 'absolute', right: '0.75rem', top: '50%', transform: 'translateY(-50%)',
-                        background: 'none', border: 'none', cursor: 'pointer', color: '#94A3B8',
+                        background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)',
                       }}
                     >
                       {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -294,7 +294,7 @@ export default function RegisterPage() {
                             key={i}
                             style={{
                               flex: 1, height: 3, borderRadius: 99,
-                              background: i <= strength.score ? strength.color : '#E2E8F0',
+                              background: i <= strength.score ? strength.color : 'var(--bg-subtle)',
                               transition: 'background 0.3s',
                             }}
                           />
@@ -336,7 +336,7 @@ export default function RegisterPage() {
                       id="toggle-confirm-visibility"
                       style={{
                         position: 'absolute', right: '0.75rem', top: '50%', transform: 'translateY(-50%)',
-                        background: 'none', border: 'none', cursor: 'pointer', color: '#94A3B8',
+                        background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)',
                       }}
                     >
                       {showConfirm ? <EyeOff size={16} /> : <Eye size={16} />}

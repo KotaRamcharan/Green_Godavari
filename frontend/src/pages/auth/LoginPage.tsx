@@ -90,10 +90,12 @@ export default function LoginPage() {
                 fontWeight: 600, fontSize: '0.875rem', border: 'none',
                 transition: 'all 0.2s',
                 background: activePortal === portal
-                  ? 'var(--accent)'
+                  ? (portal === 'owner' ? 'var(--owner-primary)' : 'var(--staff-accent-raw)')
                   : 'transparent',
                 color: activePortal === portal ? '#fff' : 'var(--text-secondary)',
-                boxShadow: activePortal === portal ? '0 2px 6px rgba(62,120,29,0.25)' : 'none',
+                boxShadow: activePortal === portal
+                  ? (portal === 'owner' ? '0 2px 8px var(--owner-glow)' : '0 2px 8px var(--staff-accent-glow)')
+                  : 'none',
               }}
             >
               {portal === 'owner' ? '🏢 Owner' : '👤 Staff'}
@@ -116,8 +118,8 @@ export default function LoginPage() {
               animate={{ opacity: 1, height: 'auto' }}
               style={{
                 padding: '0.625rem 0.875rem', borderRadius: 8, marginBottom: '1rem',
-                background: '#FEE2E2', border: '1px solid #FECACA',
-                color: '#DC2626', fontSize: '0.85rem',
+                background: 'var(--error-bg)', border: '1px solid var(--error-border)',
+                color: 'var(--error)', fontSize: '0.85rem',
               }}
             >
               {error}
@@ -205,10 +207,10 @@ export default function LoginPage() {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
               <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
                 <div style={{ fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                  <Zap size={13} style={{ color: 'var(--accent)' }} />
+                  <Zap size={13} style={{ color: isOwner ? 'var(--owner-primary)' : 'var(--staff-accent-raw)' }} />
                   {isOwner ? 'Demo Owner Login' : 'Demo Staff Login'}
                 </div>
-                <div style={{ fontFamily: 'monospace', fontSize: '0.72rem', marginTop: '0.15rem' }}>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', marginTop: '0.15rem' }}>
                   {isOwner ? 'owner@greengodavari.com / REDACTED_DEMO_OWNER_PW' : 'staff@greengodavari.com / REDACTED_DEMO_STAFF_PW'}
                 </div>
               </div>

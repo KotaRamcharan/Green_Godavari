@@ -109,8 +109,8 @@ function AddStaffModal({ onClose }: { onClose: () => void }) {
           {submitError && (
             <div style={{
               padding: '0.625rem 0.75rem', borderRadius: 8,
-              background: '#FEE2E2', border: '1px solid #FECACA',
-              color: '#DC2626', fontSize: '0.8rem',
+              background: 'var(--error-bg)', border: '1px solid var(--error-border)',
+              color: 'var(--error)', fontSize: '0.8rem',
             }}>
               {submitError}
             </div>
@@ -141,7 +141,7 @@ function AddStaffModal({ onClose }: { onClose: () => void }) {
             gap: '0.625rem',
           }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#3E781D' }}>
+              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--accent)' }}>
                 🔑 Staff Sign-in Credentials
               </span>
               <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>
@@ -152,7 +152,7 @@ function AddStaffModal({ onClose }: { onClose: () => void }) {
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.625rem' }}>
               <div className="form-group">
                 <label className="input-label" style={{ fontSize: '0.72rem' }}>
-                  Mobile Number {!enteredEmail && <span style={{ color: '#DC2626' }}>*</span>}
+                  Mobile Number {!enteredEmail && <span style={{ color: 'var(--error)' }}>*</span>}
                 </label>
                 <input
                   {...register('phone')}
@@ -165,7 +165,7 @@ function AddStaffModal({ onClose }: { onClose: () => void }) {
 
               <div className="form-group">
                 <label className="input-label" style={{ fontSize: '0.72rem' }}>
-                  Email Address {!enteredPhone && <span style={{ color: '#DC2626' }}>*</span>}
+                  Email Address {!enteredPhone && <span style={{ color: 'var(--error)' }}>*</span>}
                 </label>
                 <input
                   {...register('email')}
@@ -209,7 +209,7 @@ function AddStaffModal({ onClose }: { onClose: () => void }) {
           {/* Department Selection */}
           <div className="form-group">
             <label className="input-label" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.75rem' }}>
-              <Briefcase size={12} style={{ color: '#3E781D' }} /> Department *
+              <Briefcase size={12} style={{ color: 'var(--accent)' }} /> Department *
             </label>
             <select
               value={selectedDept}
@@ -243,7 +243,7 @@ function AddStaffModal({ onClose }: { onClose: () => void }) {
           {/* Salary Structure Segmented Toggle */}
           <div className="form-group">
             <label className="input-label" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.75rem' }}>
-              <Wallet size={12} style={{ color: '#3E781D' }} /> Salary Type *
+              <Wallet size={12} style={{ color: 'var(--accent)' }} /> Salary Type *
             </label>
             <div style={{
               display: 'grid', gridTemplateColumns: '1fr 1fr',
@@ -257,7 +257,7 @@ function AddStaffModal({ onClose }: { onClose: () => void }) {
                   padding: '0.4rem 0.5rem', borderRadius: 6, fontSize: '0.75rem', fontWeight: 600,
                   border: 'none', cursor: 'pointer', transition: 'all 0.15s ease',
                   background: salaryType === 'DAILY' ? 'var(--bg-raised)' : 'transparent',
-                  color: salaryType === 'DAILY' ? '#3E781D' : 'var(--text-muted)',
+                  color: salaryType === 'DAILY' ? 'var(--accent)' : 'var(--text-muted)',
                   boxShadow: salaryType === 'DAILY' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
                 }}
               >
@@ -270,7 +270,7 @@ function AddStaffModal({ onClose }: { onClose: () => void }) {
                   padding: '0.4rem 0.5rem', borderRadius: 6, fontSize: '0.75rem', fontWeight: 600,
                   border: 'none', cursor: 'pointer', transition: 'all 0.15s ease',
                   background: salaryType === 'MONTHLY' ? 'var(--bg-raised)' : 'transparent',
-                  color: salaryType === 'MONTHLY' ? '#3E781D' : 'var(--text-muted)',
+                  color: salaryType === 'MONTHLY' ? 'var(--accent)' : 'var(--text-muted)',
                   boxShadow: salaryType === 'MONTHLY' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
                 }}
               >
@@ -296,7 +296,7 @@ function AddStaffModal({ onClose }: { onClose: () => void }) {
               />
             </div>
             {wageOrSalary && !isNaN(parseFloat(wageOrSalary)) && (
-              <div style={{ fontSize: '0.7rem', color: '#2E7D32', marginTop: '0.2rem', fontWeight: 500 }}>
+              <div style={{ fontSize: '0.7rem', color: 'var(--success)', marginTop: '0.2rem', fontWeight: 500 }}>
                 {salaryType === 'DAILY'
                   ? `≈ ₹${(parseFloat(wageOrSalary) * 26).toLocaleString('en-IN')} / month (calculated @ 26 working days)`
                   : `≈ ₹${Math.round(parseFloat(wageOrSalary) / 26).toLocaleString('en-IN')} / day (standard 26-day basis)`}
@@ -384,7 +384,7 @@ export default function StaffPage() {
                   style={{
                     padding: '0.25rem 0.5rem', borderRadius: 6, fontSize: '0.7rem', fontWeight: 600,
                     border: 'none', cursor: 'pointer',
-                    background: salaryFilter === st ? '#3E781D' : 'transparent',
+                    background: salaryFilter === st ? 'var(--accent)' : 'transparent',
                     color: salaryFilter === st ? '#ffffff' : 'var(--text-muted)',
                   }}
                 >
@@ -463,15 +463,15 @@ export default function StaffPage() {
                   <div style={{
                     position: 'absolute', top: 10, right: 10,
                     width: 7, height: 7, borderRadius: '50%',
-                    background: u.isActive ? '#16A34A' : '#EF4444',
-                    boxShadow: `0 0 0 2px ${u.isActive ? 'rgba(22,163,74,0.2)' : 'rgba(239,68,68,0.2)'}`,
+                    background: u.isActive ? 'var(--success)' : 'var(--error)',
+                    boxShadow: `0 0 0 2px ${u.isActive ? 'var(--success-bg)' : 'var(--error-bg)'}`,
                   }} />
 
                   {/* Header: Avatar, Name & Designation */}
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', marginBottom: '0.625rem' }}>
                     <div style={{
                       width: 38, height: 38, borderRadius: 10,
-                      background: 'linear-gradient(135deg, #3E781D 0%, #255010 100%)', flexShrink: 0,
+                      background: 'linear-gradient(135deg, var(--accent) 0%, var(--accent-dark) 100%)', flexShrink: 0,
                       display: 'flex', alignItems: 'center', justifyContent: 'center',
                       fontWeight: 800, fontSize: '0.85rem', color: '#fff',
                     }}>
@@ -492,7 +492,7 @@ export default function StaffPage() {
                     <span style={{
                       display: 'inline-flex', alignItems: 'center', gap: '0.25rem',
                       padding: '0.15rem 0.45rem', borderRadius: 6,
-                      background: 'rgba(62,120,29,0.08)', color: '#2E7D32',
+                      background: 'var(--accent-subtle)', color: 'var(--accent-dark)',
                       fontSize: '0.68rem', fontWeight: 600,
                     }}>
                       <Briefcase size={10} /> {dept}
@@ -502,7 +502,7 @@ export default function StaffPage() {
                       <span style={{
                         display: 'inline-flex', alignItems: 'center', gap: '0.25rem',
                         padding: '0.15rem 0.45rem', borderRadius: 6,
-                        background: 'rgba(232,156,21,0.1)', color: '#C47E08',
+                        background: 'var(--gold-subtle)', color: 'var(--gold-dark)',
                         fontSize: '0.68rem', fontWeight: 600,
                       }}>
                         <Truck size={10} /> {u.assignedVehicle}
@@ -534,7 +534,7 @@ export default function StaffPage() {
                     <span style={{ color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
                       <Wallet size={11} /> {isDaily ? 'Daily Wage' : 'Monthly Salary'}
                     </span>
-                    <span style={{ fontWeight: 700, color: '#3E781D', fontFamily: 'Outfit' }}>
+                    <span style={{ fontWeight: 700, color: 'var(--accent)', fontFamily: 'var(--font-display)' }}>
                       {isDaily
                         ? `₹${(u.dailyWage || 0).toLocaleString('en-IN')}/day`
                         : `₹${(u.baseSalary || 0).toLocaleString('en-IN')}/mo`}
@@ -542,7 +542,7 @@ export default function StaffPage() {
                   </div>
 
                   {/* View Details hint */}
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.2rem', marginTop: '0.45rem', fontSize: '0.68rem', color: '#3E781D', opacity: 0.85 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.2rem', marginTop: '0.45rem', fontSize: '0.68rem', color: 'var(--accent)', opacity: 0.85 }}>
                     Details <ChevronRight size={11} />
                   </div>
                 </motion.div>

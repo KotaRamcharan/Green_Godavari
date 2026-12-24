@@ -4,14 +4,17 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Inter', 'system-ui', 'sans-serif'],
-        display: ['Outfit', 'sans-serif'],
+        sans: ['Plus Jakarta Sans', 'system-ui', 'sans-serif'],
+        display: ['Bricolage Grotesque', 'Plus Jakarta Sans', 'sans-serif'],
+        mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
       },
       colors: {
-        owner: { primary: '#1A237E', light: '#3949AB', dark: '#0D1557', accent: '#5C6BC0', bg: '#0D1B4A' },
-        staff: { primary: '#00695C', light: '#00897B', dark: '#004D40', accent: '#4DB6AC', bg: '#003D36' },
+        owner: { primary: '#49751D', light: '#5D9227', dark: '#2C4A12', sprout: '#A9D66B', bg: '#F6F7F1' },
+        staff: { primary: '#1E6B52', light: '#288567', dark: '#134837', accent: '#6FC2A6', bg: '#F6F7F1' },
+        harvest: { DEFAULT: '#C87B12', light: '#E59826', dark: '#9E5E08' },
+        terracotta: { DEFAULT: '#D15B40', light: '#F08A6C' },
       },
-      borderRadius: { DEFAULT: '12px', sm: '8px', lg: '16px', xl: '24px' },
+      borderRadius: { DEFAULT: '10px', sm: '6px', lg: '14px', xl: '20px' },
       backdropBlur: { xs: '4px' },
     },
   },

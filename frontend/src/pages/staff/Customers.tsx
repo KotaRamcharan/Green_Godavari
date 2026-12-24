@@ -234,10 +234,10 @@ export default function StaffCustomersPage() {
               gap: '0.45rem',
               fontWeight: 700,
               fontSize: '0.85rem',
-              background: '#2E7D32',
+              background: 'var(--staff-accent-raw)',
               color: '#FFFFFF',
               border: 'none',
-              boxShadow: '0 3px 12px rgba(46, 125, 50, 0.32)',
+              boxShadow: '0 3px 12px var(--staff-accent-glow)',
               cursor: 'pointer',
               transition: 'all 0.15s ease',
             }}
@@ -257,10 +257,10 @@ export default function StaffCustomersPage() {
             ].map(({ key, label, icon: Icon, count }) => {
               const isActive = activeCategory === key;
               const isShop = key === 'SHOP';
-              const activeBorder = isShop ? '#D97706' : 'var(--staff-accent-raw, #2E7D32)';
-              const activeBg = isShop ? 'rgba(217, 119, 6, 0.14)' : 'rgba(46,125,50,0.14)';
-              const activeColor = isShop ? '#B45309' : 'var(--staff-accent-raw, #2E7D32)';
-              const activeBadgeBg = isShop ? 'rgba(217, 119, 6, 0.22)' : 'rgba(46,125,50,0.22)';
+              const activeBorder = isShop ? 'var(--gold-dark)' : 'var(--staff-accent-raw)';
+              const activeBg = isShop ? 'var(--gold-subtle)' : 'var(--staff-accent-subtle)';
+              const activeColor = isShop ? 'var(--gold-dark)' : 'var(--staff-accent-raw)';
+              const activeBadgeBg = isShop ? 'var(--gold-glow)' : 'var(--staff-accent-glow)';
 
               return (
                 <button
@@ -307,7 +307,7 @@ export default function StaffCustomersPage() {
                 padding: '0.35rem 0.65rem', borderRadius: 6, border: 'none',
                 cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600,
                 background: viewMode === 'CARDS' ? '#FFFFFF' : 'transparent',
-                color: viewMode === 'CARDS' ? 'var(--staff-accent-raw, #2E7D32)' : 'var(--text-muted)',
+                color: viewMode === 'CARDS' ? 'var(--staff-accent-raw)' : 'var(--text-muted)',
                 boxShadow: viewMode === 'CARDS' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
               }}
             >
@@ -320,7 +320,7 @@ export default function StaffCustomersPage() {
                 padding: '0.35rem 0.65rem', borderRadius: 6, border: 'none',
                 cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600,
                 background: viewMode === 'TABLE' ? '#FFFFFF' : 'transparent',
-                color: viewMode === 'TABLE' ? 'var(--staff-accent-raw, #2E7D32)' : 'var(--text-muted)',
+                color: viewMode === 'TABLE' ? 'var(--staff-accent-raw)' : 'var(--text-muted)',
                 boxShadow: viewMode === 'TABLE' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
               }}
             >
@@ -333,7 +333,7 @@ export default function StaffCustomersPage() {
                 padding: '0.35rem 0.65rem', borderRadius: 6, border: 'none',
                 cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600,
                 background: viewMode === 'CALENDAR' ? '#FFFFFF' : 'transparent',
-                color: viewMode === 'CALENDAR' ? 'var(--staff-accent-raw, #2E7D32)' : 'var(--text-muted)',
+                color: viewMode === 'CALENDAR' ? 'var(--staff-accent-raw)' : 'var(--text-muted)',
                 boxShadow: viewMode === 'CALENDAR' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
               }}
             >
@@ -345,19 +345,19 @@ export default function StaffCustomersPage() {
         {/* Summary (Compact 3-Column on Mobile) */}
         <div className="responsive-stat-3">
           {[
-            { label: 'Credit', value: totalCredit, color: '#16A34A', icon: TrendingUp },
-            { label: 'Debit',  value: totalDebit,  color: '#DC2626', icon: TrendingDown },
-            { label: 'Net Balance',  value: netBalance,  color: netBalance >= 0 ? '#16A34A' : '#DC2626', icon: netBalance >= 0 ? TrendingUp : TrendingDown },
-          ].map(({ label, value, color, icon: Icon }) => (
+            { label: 'Credit', value: totalCredit, color: 'var(--success)', icon: TrendingUp, bg: 'var(--success-bg)' },
+            { label: 'Debit',  value: totalDebit,  color: 'var(--error)', icon: TrendingDown, bg: 'var(--error-bg)' },
+            { label: 'Net Balance',  value: netBalance,  color: netBalance >= 0 ? 'var(--success)' : 'var(--error)', icon: netBalance >= 0 ? TrendingUp : TrendingDown, bg: netBalance >= 0 ? 'var(--success-bg)' : 'var(--error-bg)' },
+          ].map(({ label, value, color, bg, icon: Icon }) => (
             <motion.div key={label} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
               className="compact-stat-card">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                 <div style={{ minWidth: 0, flex: 1 }}>
                   <div className="stat-card-title" style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.25rem' }}>{label}</div>
-                  <div className="stat-card-val" style={{ fontSize: '1.35rem', fontWeight: 800, fontFamily: 'Outfit', color }}>{value < 0 ? '−' : ''}{fmt(value)}</div>
+                  <div className="stat-card-val" style={{ fontSize: '1.35rem', fontWeight: 800, fontFamily: 'var(--font-display)', color }}>{value < 0 ? '−' : ''}{fmt(value)}</div>
                 </div>
                 <div className="stat-card-icon" style={{
-                  width: 32, height: 32, borderRadius: 8, background: `${color}14`,
+                  width: 32, height: 32, borderRadius: 8, background: bg,
                   display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
                 }}>
                   <Icon size={16} style={{ color }} />
@@ -417,23 +417,23 @@ export default function StaffCustomersPage() {
                         >
                           <div style={{
                             width: 26, height: 26, borderRadius: '50%',
-                            background: 'var(--accent, #6366f1)', flexShrink: 0,
+                            background: 'var(--accent)', flexShrink: 0,
                             display: 'flex', alignItems: 'center', justifyContent: 'center',
                             fontSize: '0.62rem', fontWeight: 700, color: '#fff',
                           }}>
                             {(e.customerName || 'G')[0].toUpperCase()}
                           </div>
                           <div style={{ display: 'flex', flexDirection: 'column' }}>
-                            <span style={{ fontWeight: 600, fontSize: '0.85rem', color: 'var(--accent, #6366f1)' }}>
+                            <span style={{ fontWeight: 600, fontSize: '0.85rem', color: 'var(--accent)' }}>
                               {e.customerName || 'General'}
                             </span>
                             {e.customer?.address && (
-                              <span style={{ fontSize: '0.68rem', color: '#4B5563', display: 'flex', alignItems: 'center', gap: '2px', fontWeight: 500 }}>
-                                <MapPin size={10} style={{ color: '#059669' }} /> {e.customer.address}
+                              <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '2px', fontWeight: 500 }}>
+                                <MapPin size={10} style={{ color: 'var(--accent)' }} /> {e.customer.address}
                               </span>
                             )}
                             {e.totalPieces ? (
-                              <span style={{ fontSize: '0.65rem', color: '#16A34A', fontWeight: 700 }}>
+                              <span style={{ fontSize: '0.65rem', color: 'var(--success)', fontWeight: 700 }}>
                                 📦 {e.totalPieces} pcs {e.items && e.items.length > 0 ? `(${e.items.map((i: any) => i.name).join(', ')})` : ''}
                               </span>
                             ) : null}
@@ -444,30 +444,30 @@ export default function StaffCustomersPage() {
                         <span style={{
                           fontSize: '0.7rem', fontWeight: 600,
                           padding: '2px 8px', borderRadius: 4,
-                          background: e.category === 'SHOP' ? 'rgba(232,156,21,0.12)' : 'rgba(62,120,29,0.08)',
-                          color: e.category === 'SHOP' ? '#C47E08' : '#3E781D',
+                          background: e.category === 'SHOP' ? 'var(--gold-subtle)' : 'var(--accent-subtle)',
+                          color: e.category === 'SHOP' ? 'var(--gold-dark)' : 'var(--accent)',
                         }}>
                           {e.category === 'SHOP' ? 'Shop' : 'Hotels'}
                         </span>
                       </td>
                       <td style={{ textAlign: 'right' }}>
                         {e.type === 'CREDIT' ? (
-                          <span style={{ color: '#16A34A', fontWeight: 700, fontFamily: 'Outfit', fontSize: '0.925rem' }}>
+                          <span style={{ color: 'var(--success)', fontWeight: 700, fontFamily: 'var(--font-display)', fontSize: '0.925rem' }}>
                             + {fmt(e.amount)}
                           </span>
                         ) : <span style={{ color: 'var(--text-disabled)' }}>—</span>}
                       </td>
                       <td style={{ textAlign: 'right' }}>
                         {e.type === 'DEBIT' ? (
-                          <span style={{ color: '#DC2626', fontWeight: 700, fontFamily: 'Outfit', fontSize: '0.925rem' }}>
+                          <span style={{ color: 'var(--error)', fontWeight: 700, fontFamily: 'var(--font-display)', fontSize: '0.925rem' }}>
                             − {fmt(e.amount)}
                           </span>
                         ) : <span style={{ color: 'var(--text-disabled)' }}>—</span>}
                       </td>
                       <td style={{ textAlign: 'right' }}>
                         <span style={{
-                          fontWeight: 800, fontFamily: 'Outfit', fontSize: '0.925rem',
-                          color: (e.runningBalance ?? 0) >= 0 ? '#16A34A' : '#DC2626',
+                          fontWeight: 800, fontFamily: 'var(--font-display)', fontSize: '0.925rem',
+                          color: (e.runningBalance ?? 0) >= 0 ? 'var(--success)' : 'var(--error)',
                         }}>
                           {(e.runningBalance ?? 0) < 0 ? '−' : ''}{fmt(e.runningBalance ?? 0)}
                         </span>
@@ -538,9 +538,9 @@ export default function StaffCustomersPage() {
 
               <div style={{
                 display: 'flex', alignItems: 'center', gap: '0.5rem',
-                fontSize: '0.8rem', fontWeight: 600, color: 'var(--accent, #6366f1)',
-                background: 'rgba(99,102,241,0.08)', padding: '0.35rem 0.75rem',
-                borderRadius: 6, border: '1px solid rgba(99,102,241,0.2)',
+                fontSize: '0.8rem', fontWeight: 600, color: 'var(--accent)',
+                background: 'var(--accent-subtle)', padding: '0.35rem 0.75rem',
+                borderRadius: 6, border: '1px solid var(--accent-glow)',
               }}>
                 <CalendarIcon size={14} />
                 <span>
@@ -588,27 +588,27 @@ export default function StaffCustomersPage() {
                     Staff Range Summary
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-                    <div style={{ background: 'rgba(74,222,128,0.1)', padding: '0.625rem', borderRadius: 8, border: '1px solid rgba(74,222,128,0.25)' }}>
-                      <div style={{ fontSize: '0.65rem', color: '#16A34A', fontWeight: 600 }}>Credit</div>
-                      <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#16A34A', fontFamily: 'Outfit', marginTop: '0.15rem' }}>
+                    <div style={{ background: 'var(--success-bg)', padding: '0.625rem', borderRadius: 8, border: '1px solid var(--success-border)' }}>
+                      <div style={{ fontSize: '0.65rem', color: 'var(--success)', fontWeight: 600 }}>Credit</div>
+                      <div style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--success)', fontFamily: 'var(--font-display)', marginTop: '0.15rem' }}>
                         +{fmt(rangeCredit)}
                       </div>
                     </div>
-                    <div style={{ background: 'rgba(252,165,165,0.1)', padding: '0.625rem', borderRadius: 8, border: '1px solid rgba(252,165,165,0.25)' }}>
-                      <div style={{ fontSize: '0.65rem', color: '#DC2626', fontWeight: 600 }}>Debit</div>
-                      <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#DC2626', fontFamily: 'Outfit', marginTop: '0.15rem' }}>
+                    <div style={{ background: 'var(--error-bg)', padding: '0.625rem', borderRadius: 8, border: '1px solid var(--error-border)' }}>
+                      <div style={{ fontSize: '0.65rem', color: 'var(--error)', fontWeight: 600 }}>Debit</div>
+                      <div style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--error)', fontFamily: 'var(--font-display)', marginTop: '0.15rem' }}>
                         −{fmt(rangeDebit)}
                       </div>
                     </div>
                   </div>
                   <div style={{
                     padding: '0.625rem', borderRadius: 8,
-                    background: rangeNet >= 0 ? 'rgba(74,222,128,0.08)' : 'rgba(252,165,165,0.08)',
-                    border: `1px solid ${rangeNet >= 0 ? 'rgba(74,222,128,0.25)' : 'rgba(252,165,165,0.25)'}`,
+                    background: rangeNet >= 0 ? 'var(--success-bg)' : 'var(--error-bg)',
+                    border: `1px solid ${rangeNet >= 0 ? 'var(--success-border)' : 'var(--error-border)'}`,
                     display: 'flex', justifyContent: 'space-between', alignItems: 'center',
                   }}>
                     <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Net Balance:</span>
-                    <span style={{ fontSize: '1.05rem', fontWeight: 800, fontFamily: 'Outfit', color: rangeNet >= 0 ? '#16A34A' : '#DC2626' }}>
+                    <span style={{ fontSize: '1.05rem', fontWeight: 800, fontFamily: 'var(--font-display)', color: rangeNet >= 0 ? 'var(--success)' : 'var(--error)' }}>
                       {rangeNet < 0 ? '−' : '+'}{fmt(rangeNet)}
                     </span>
                   </div>
@@ -642,7 +642,7 @@ export default function StaffCustomersPage() {
                 <div style={{ maxHeight: 600, overflowY: 'auto' }}>
                   {rangeEntries.length === 0 ? (
                     <div style={{ textAlign: 'center', padding: '3.5rem 1rem', color: 'var(--text-disabled)' }}>
-                      <CalendarIcon size={36} style={{ margin: '0 auto 0.75rem', opacity: 0.3, color: 'var(--accent, #6366f1)' }} />
+                      <CalendarIcon size={36} style={{ margin: '0 auto 0.75rem', opacity: 0.3, color: 'var(--accent)' }} />
                       <div style={{ fontWeight: 600, fontSize: '0.925rem', color: 'var(--text-secondary)' }}>
                         No transactions found in this date range
                       </div>
@@ -667,7 +667,7 @@ export default function StaffCustomersPage() {
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flex: 1 }}>
                             <div style={{
                               width: 38, height: 38, borderRadius: 10,
-                              background: 'var(--accent, #6366f1)',
+                              background: 'var(--accent)',
                               color: '#fff',
                               display: 'flex', alignItems: 'center', justifyContent: 'center',
                               fontWeight: 800, fontSize: '0.85rem', flexShrink: 0,
@@ -678,14 +678,14 @@ export default function StaffCustomersPage() {
                               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                                 <span
                                   onClick={() => setSelectedCustomer(e.customerName)}
-                                  style={{ fontWeight: 700, fontSize: '0.875rem', color: 'var(--accent, #6366f1)', cursor: 'pointer', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}
+                                  style={{ fontWeight: 700, fontSize: '0.875rem', color: 'var(--accent)', cursor: 'pointer', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}
                                 >
                                   {e.customerName || 'General Customer'}
                                 </span>
                                 <span style={{
                                   fontSize: '0.65rem', fontWeight: 600, padding: '1px 6px', borderRadius: 4,
-                                  background: e.category === 'SHOP' ? 'rgba(232,156,21,0.12)' : 'rgba(99,102,241,0.08)',
-                                  color: e.category === 'SHOP' ? '#C47E08' : 'var(--accent, #6366f1)',
+                                  background: e.category === 'SHOP' ? 'var(--gold-subtle)' : 'var(--accent-subtle)',
+                                  color: e.category === 'SHOP' ? 'var(--gold-dark)' : 'var(--accent)',
                                 }}>
                                   {e.category === 'SHOP' ? 'Shop' : 'Hotels'}
                                 </span>
@@ -693,7 +693,7 @@ export default function StaffCustomersPage() {
                               <div style={{ display: 'flex', gap: '0.4rem', fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.15rem', flexWrap: 'wrap', alignItems: 'center' }}>
                                 <span>{new Date(e.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</span>
                                 {e.totalPieces ? (
-                                  <span style={{ fontWeight: 700, color: 'var(--accent, #6366f1)', background: 'rgba(99,102,241,0.1)', padding: '1px 5px', borderRadius: 4 }}>
+                                  <span style={{ fontWeight: 700, color: 'var(--accent)', background: 'var(--accent-subtle)', padding: '1px 5px', borderRadius: 4 }}>
                                     📦 {e.totalPieces} pcs
                                   </span>
                                 ) : null}
@@ -705,12 +705,12 @@ export default function StaffCustomersPage() {
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexShrink: 0 }}>
                             <div style={{ textAlign: 'right' }}>
                               <div style={{
-                                fontFamily: 'Outfit', fontWeight: 800, fontSize: '1rem',
-                                color: e.type === 'CREDIT' ? '#16A34A' : '#DC2626',
+                                fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '1rem',
+                                color: e.type === 'CREDIT' ? 'var(--success)' : 'var(--error)',
                               }}>
                                 {e.type === 'CREDIT' ? '+' : '−'}{fmt(e.amount)}
                               </div>
-                              <div style={{ fontSize: '0.65rem', fontWeight: 700, textTransform: 'uppercase', color: e.type === 'CREDIT' ? '#16A34A' : '#DC2626' }}>
+                              <div style={{ fontSize: '0.65rem', fontWeight: 700, textTransform: 'uppercase', color: e.type === 'CREDIT' ? 'var(--success)' : 'var(--error)' }}>
                                 {e.type}
                               </div>
                             </div>
@@ -758,8 +758,8 @@ export default function StaffCustomersPage() {
                   style={{
                     padding: '1.125rem',
                     cursor: 'pointer',
-                    background: '#FFFFFF',
-                    border: isShop ? '1px solid rgba(217, 119, 6, 0.25)' : '1px solid rgba(46, 125, 50, 0.22)',
+                    background: 'var(--bg-raised)',
+                    border: isShop ? '1px solid var(--gold-glow)' : '1px solid var(--staff-accent-glow)',
                     boxShadow: 'var(--shadow-sm)',
                     borderRadius: 'var(--radius-lg)',
                     position: 'relative',
@@ -774,8 +774,8 @@ export default function StaffCustomersPage() {
                     right: 0,
                     height: 3,
                     background: isShop
-                      ? 'linear-gradient(90deg, #D97706, #F59E0B)'
-                      : 'linear-gradient(90deg, #2E7D32, #4ADE80)',
+                      ? 'linear-gradient(90deg, var(--gold-dark), var(--gold-light))'
+                      : 'linear-gradient(90deg, var(--staff-accent-raw), var(--accent-sprout))',
                   }} />
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.75rem' }}>
@@ -784,8 +784,8 @@ export default function StaffCustomersPage() {
                       height: 42,
                       borderRadius: 12,
                       background: isShop
-                        ? 'linear-gradient(135deg, #D97706, #B45309)'
-                        : 'linear-gradient(135deg, #2E7D32, #1B5E20)',
+                        ? 'linear-gradient(135deg, var(--gold), var(--gold-dark))'
+                        : 'linear-gradient(135deg, var(--staff-accent-raw), var(--staff-accent-dark))',
                       flexShrink: 0,
                       display: 'flex',
                       alignItems: 'center',
@@ -794,8 +794,8 @@ export default function StaffCustomersPage() {
                       fontSize: '1.05rem',
                       color: '#fff',
                       boxShadow: isShop
-                        ? '0 2px 6px rgba(217, 119, 6, 0.25)'
-                        : '0 2px 6px rgba(46, 125, 50, 0.25)',
+                        ? '0 2px 6px var(--gold-glow)'
+                        : '0 2px 6px var(--staff-accent-glow)',
                     }}>
                       {name[0].toUpperCase()}
                     </div>
@@ -813,9 +813,9 @@ export default function StaffCustomersPage() {
                           fontSize: '0.66rem',
                           fontWeight: 700,
                           letterSpacing: '0.02em',
-                          background: isShop ? 'rgba(217,119,6,0.12)' : 'rgba(46,125,50,0.12)',
-                          color: isShop ? '#B45309' : '#2E7D32',
-                          border: `1px solid ${isShop ? 'rgba(217,119,6,0.25)' : 'rgba(46,125,50,0.25)'}`,
+                          background: isShop ? 'var(--gold-subtle)' : 'var(--staff-accent-subtle)',
+                          color: isShop ? 'var(--gold-dark)' : 'var(--staff-accent-raw)',
+                          border: `1px solid ${isShop ? 'var(--gold-glow)' : 'var(--staff-accent-glow)'}`,
                         }}>
                           {isShop ? <ShoppingBag size={10} /> : <Hotel size={10} />}
                           {isShop ? 'Shop' : 'Hotel'}
@@ -825,14 +825,14 @@ export default function StaffCustomersPage() {
                         {data.entries.length} entries recorded
                       </div>
                       {data.village && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.72rem', color: '#059669', fontWeight: 600, marginTop: '2px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.72rem', color: 'var(--accent)', fontWeight: 600, marginTop: '2px' }}>
                           <MapPin size={11} style={{ flexShrink: 0 }} />
                           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{data.village}</span>
                         </div>
                       )}
                     </div>
                     <div style={{ textAlign: 'right' }}>
-                      <div style={{ fontWeight: 800, fontSize: '1.05rem', color: balance >= 0 ? '#16A34A' : '#DC2626', fontFamily: 'Outfit' }}>
+                      <div style={{ fontWeight: 800, fontSize: '1.05rem', color: balance >= 0 ? 'var(--success)' : 'var(--error)', fontFamily: 'var(--font-display)' }}>
                         {balance < 0 ? '−' : ''}{fmt(balance)}
                       </div>
                     </div>
@@ -840,19 +840,19 @@ export default function StaffCustomersPage() {
 
                   <div style={{ display: 'flex', gap: '0.875rem', fontSize: '0.75rem' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                      <TrendingUp size={12} style={{ color: '#4ADE80' }} />
-                      <span style={{ color: '#4ADE80', fontWeight: 600 }}>+{fmt(data.credit)}</span>
+                      <TrendingUp size={12} style={{ color: 'var(--success)' }} />
+                      <span style={{ color: 'var(--success)', fontWeight: 600 }}>+{fmt(data.credit)}</span>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                      <TrendingDown size={12} style={{ color: '#FCA5A5' }} />
-                      <span style={{ color: '#FCA5A5', fontWeight: 600 }}>−{fmt(data.debit)}</span>
+                      <TrendingDown size={12} style={{ color: 'var(--error)' }} />
+                      <span style={{ color: 'var(--error)', fontWeight: 600 }}>−{fmt(data.debit)}</span>
                     </div>
                   </div>
 
                   {(data.credit + data.debit > 0) && (
-                    <div style={{ display: 'flex', height: 3, borderRadius: 99, overflow: 'hidden', marginTop: '0.625rem', gap: 1 }}>
-                      <div style={{ flex: data.credit, background: '#4ADE80', borderRadius: 99, minWidth: data.credit > 0 ? 4 : 0 }} />
-                      <div style={{ flex: data.debit, background: '#FCA5A5', borderRadius: 99, minWidth: data.debit > 0 ? 4 : 0 }} />
+                    <div style={{ display: 'flex', height: 4, borderRadius: 99, overflow: 'hidden', marginTop: '0.625rem', gap: 1 }}>
+                      <div style={{ flex: data.credit, background: 'var(--success)', borderRadius: 99, minWidth: data.credit > 0 ? 4 : 0 }} />
+                      <div style={{ flex: data.debit, background: 'var(--error)', borderRadius: 99, minWidth: data.debit > 0 ? 4 : 0 }} />
                     </div>
                   )}
                 </motion.div>

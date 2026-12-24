@@ -17,9 +17,9 @@ type Category = 'ALL' | 'HOTELS' | 'SHOP';
 type ViewMode = 'CARDS' | 'TABLE' | 'CALENDAR';
 
 const CATEGORIES: { key: Category; label: string; icon: any; color: string; bg: string }[] = [
-  { key: 'ALL',    label: 'All',    icon: BookOpen,    color: '#3E781D', bg: 'rgba(62,120,29,0.08)'  },
-  { key: 'HOTELS', label: 'Hotels', icon: Hotel,       color: '#3E781D', bg: 'rgba(62,120,29,0.08)'  },
-  { key: 'SHOP',   label: 'Shops',  icon: ShoppingBag, color: '#C47E08', bg: 'rgba(232,156,21,0.1)'  },
+  { key: 'ALL',    label: 'All',    icon: BookOpen,    color: 'var(--accent)', bg: 'var(--accent-subtle)' },
+  { key: 'HOTELS', label: 'Hotels', icon: Hotel,       color: 'var(--accent)', bg: 'var(--accent-subtle)' },
+  { key: 'SHOP',   label: 'Shops',  icon: ShoppingBag, color: 'var(--gold)',   bg: 'var(--gold-subtle)'   },
 ];
 
 // ── Main Ledger Page ───────────────────────────────────────────
@@ -280,10 +280,10 @@ export default function LedgerPage() {
               gap: '0.45rem',
               fontWeight: 700,
               fontSize: '0.85rem',
-              background: '#3E781D',
+              background: 'var(--accent)',
               color: '#FFFFFF',
               border: 'none',
-              boxShadow: '0 3px 12px rgba(62, 120, 29, 0.32)',
+              boxShadow: '0 3px 12px var(--accent-glow)',
               cursor: 'pointer',
               transition: 'all 0.15s ease',
             }}
@@ -301,9 +301,9 @@ export default function LedgerPage() {
           {/* Category Tabs */}
           <div className="scrollable-tabs-row" style={{ display: 'flex', gap: '0.375rem' }}>
             {[
-              { key: 'ALL' as Category,    label: 'All Customers', icon: BookOpen,    color: '#3E781D', bg: 'rgba(62,120,29,0.12)',  count: counts.all },
-              { key: 'HOTELS' as Category, label: 'Hotels',        icon: Hotel,       color: '#3E781D', bg: 'rgba(62,120,29,0.12)',  count: counts.hotels },
-              { key: 'SHOP' as Category,   label: 'Shops',         icon: ShoppingBag, color: '#C47E08', bg: 'rgba(232,156,21,0.14)', count: counts.shops },
+              { key: 'ALL' as Category,    label: 'All Customers', icon: BookOpen,    color: 'var(--accent)', bg: 'var(--accent-subtle)',  count: counts.all },
+              { key: 'HOTELS' as Category, label: 'Hotels',        icon: Hotel,       color: 'var(--accent)', bg: 'var(--accent-subtle)',  count: counts.hotels },
+              { key: 'SHOP' as Category,   label: 'Shops',         icon: ShoppingBag, color: 'var(--gold-dark)', bg: 'var(--gold-subtle)', count: counts.shops },
             ].map(({ key, label, icon: Icon, color, bg, count }) => {
               const isActive = activeCategory === key;
               return (
@@ -350,9 +350,9 @@ export default function LedgerPage() {
                 display: 'flex', alignItems: 'center', gap: '0.35rem',
                 padding: '0.35rem 0.65rem', borderRadius: 6, border: 'none',
                 cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600,
-                background: viewMode === 'CARDS' ? '#FFFFFF' : 'transparent',
-                color: viewMode === 'CARDS' ? '#3E781D' : 'var(--text-muted)',
-                boxShadow: viewMode === 'CARDS' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+                background: viewMode === 'CARDS' ? 'var(--bg-raised)' : 'transparent',
+                color: viewMode === 'CARDS' ? 'var(--accent)' : 'var(--text-muted)',
+                boxShadow: viewMode === 'CARDS' ? 'var(--shadow-xs)' : 'none',
               }}
             >
               <LayoutGrid size={13} /> Customers
@@ -363,9 +363,9 @@ export default function LedgerPage() {
                 display: 'flex', alignItems: 'center', gap: '0.35rem',
                 padding: '0.35rem 0.65rem', borderRadius: 6, border: 'none',
                 cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600,
-                background: viewMode === 'TABLE' ? '#FFFFFF' : 'transparent',
-                color: viewMode === 'TABLE' ? '#3E781D' : 'var(--text-muted)',
-                boxShadow: viewMode === 'TABLE' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+                background: viewMode === 'TABLE' ? 'var(--bg-raised)' : 'transparent',
+                color: viewMode === 'TABLE' ? 'var(--accent)' : 'var(--text-muted)',
+                boxShadow: viewMode === 'TABLE' ? 'var(--shadow-xs)' : 'none',
               }}
             >
               <List size={13} /> Table
@@ -376,9 +376,9 @@ export default function LedgerPage() {
                 display: 'flex', alignItems: 'center', gap: '0.35rem',
                 padding: '0.35rem 0.65rem', borderRadius: 6, border: 'none',
                 cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600,
-                background: viewMode === 'CALENDAR' ? '#FFFFFF' : 'transparent',
-                color: viewMode === 'CALENDAR' ? '#3E781D' : 'var(--text-muted)',
-                boxShadow: viewMode === 'CALENDAR' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+                background: viewMode === 'CALENDAR' ? 'var(--bg-raised)' : 'transparent',
+                color: viewMode === 'CALENDAR' ? 'var(--accent)' : 'var(--text-muted)',
+                boxShadow: viewMode === 'CALENDAR' ? 'var(--shadow-xs)' : 'none',
               }}
             >
               <CalendarIcon size={13} /> Calendar
@@ -392,24 +392,24 @@ export default function LedgerPage() {
             {
               label: 'Credit',
               value: totalCredit,
-              color: '#16A34A',
-              bg: 'rgba(22,163,74,0.08)',
+              color: 'var(--success)',
+              bg: 'var(--success-bg)',
               icon: TrendingUp,
               badge: `${categoryEntries.filter((e) => e.type === 'CREDIT').length} entries`,
             },
             {
               label: 'Debit',
               value: totalDebit,
-              color: '#DC2626',
-              bg: 'rgba(220,38,38,0.08)',
+              color: 'var(--error)',
+              bg: 'var(--error-bg)',
               icon: TrendingDown,
               badge: `${categoryEntries.filter((e) => e.type === 'DEBIT').length} entries`,
             },
             {
               label: 'Net Balance',
               value: netBalance,
-              color: netBalance >= 0 ? '#16A34A' : '#DC2626',
-              bg: netBalance >= 0 ? 'rgba(22,163,74,0.08)' : 'rgba(220,38,38,0.08)',
+              color: netBalance >= 0 ? 'var(--success)' : 'var(--error)',
+              bg: netBalance >= 0 ? 'var(--success-bg)' : 'var(--error-bg)',
               icon: netBalance >= 0 ? TrendingUp : TrendingDown,
               badge: netBalance >= 0 ? 'Surplus' : 'Receivable',
             },
@@ -430,7 +430,7 @@ export default function LedgerPage() {
                   </div>
                   <div className="stat-card-val" style={{
                     fontSize: '1.35rem', fontWeight: 800,
-                    fontFamily: 'Outfit', color, letterSpacing: '-0.02em',
+                    fontFamily: 'var(--font-display)', color, letterSpacing: '-0.02em',
                   }}>
                     {value < 0 ? '−' : ''}{fmt(value)}
                   </div>
@@ -459,8 +459,8 @@ export default function LedgerPage() {
                 onClick={() => setTypeFilter(t)}
                 className={`btn btn-sm ${typeFilter === t ? 'btn-primary-owner' : 'btn-ghost'}`}
                 style={
-                  typeFilter === t && t === 'CREDIT' ? { background: 'rgba(22,163,74,0.1)', color: '#16A34A', border: '1px solid rgba(22,163,74,0.3)' } :
-                  typeFilter === t && t === 'DEBIT'  ? { background: 'rgba(220,38,38,0.1)', color: '#DC2626', border: '1px solid rgba(220,38,38,0.3)' } : {}
+                  typeFilter === t && t === 'CREDIT' ? { background: 'var(--success-bg)', color: 'var(--success)', border: '1px solid var(--success-border)' } :
+                  typeFilter === t && t === 'DEBIT'  ? { background: 'var(--error-bg)', color: 'var(--error)', border: '1px solid var(--error-border)' } : {}
                 }
               >
                 {t === 'CREDIT' ? <TrendingUp size={12} /> : t === 'DEBIT' ? <TrendingDown size={12} /> : null}
@@ -504,9 +504,9 @@ export default function LedgerPage() {
                     whileTap={{ scale: 0.99 }}
                     onClick={() => setSelectedCustomer(name)}
                     style={{
-                      background: '#FFFFFF',
+                      background: 'var(--bg-raised)',
                       borderRadius: 'var(--radius-lg)',
-                      border: isShop ? '1px solid rgba(217, 119, 6, 0.25)' : '1px solid rgba(62, 120, 29, 0.22)',
+                      border: isShop ? '1px solid var(--gold-glow)' : '1px solid var(--accent-glow)',
                       padding: '1.25rem',
                       cursor: 'pointer',
                       transition: 'border-color 0.15s ease, box-shadow 0.15s ease',
@@ -523,19 +523,19 @@ export default function LedgerPage() {
                       right: 0,
                       height: 3,
                       background: isShop
-                        ? 'linear-gradient(90deg, #D97706, #F59E0B)'
-                        : 'linear-gradient(90deg, #3E781D, #4ADE80)',
+                        ? 'linear-gradient(90deg, var(--gold-dark), var(--gold-light))'
+                        : 'linear-gradient(90deg, var(--accent), var(--accent-sprout))',
                     }} />
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.875rem' }}>
                       <div style={{
                         width: 42, height: 42, borderRadius: 12,
                         background: isShop
-                          ? 'linear-gradient(135deg, #D97706 0%, #B45309 100%)'
-                          : 'linear-gradient(135deg, #3E781D 0%, #2A5413 100%)',
+                          ? 'linear-gradient(135deg, var(--gold) 0%, var(--gold-dark) 100%)'
+                          : 'linear-gradient(135deg, var(--accent) 0%, var(--accent-dark) 100%)',
                         flexShrink: 0, display: 'flex', alignItems: 'center',
                         justifyContent: 'center', fontWeight: 800, fontSize: '1.05rem', color: '#fff',
-                        boxShadow: isShop ? '0 3px 8px rgba(217,119,6,0.2)' : '0 3px 8px rgba(62,120,29,0.2)',
+                        boxShadow: isShop ? '0 3px 8px var(--gold-glow)' : '0 3px 8px var(--accent-glow)',
                       }}>
                         {name[0].toUpperCase()}
                       </div>
@@ -553,9 +553,9 @@ export default function LedgerPage() {
                             fontSize: '0.66rem',
                             fontWeight: 700,
                             letterSpacing: '0.02em',
-                            background: isShop ? 'rgba(217,119,6,0.12)' : 'rgba(62,120,29,0.12)',
-                            color: isShop ? '#B45309' : '#3E781D',
-                            border: `1px solid ${isShop ? 'rgba(217,119,6,0.25)' : 'rgba(62,120,29,0.25)'}`,
+                            background: isShop ? 'var(--gold-subtle)' : 'var(--accent-subtle)',
+                            color: isShop ? 'var(--gold-dark)' : 'var(--accent)',
+                            border: `1px solid ${isShop ? 'var(--gold-glow)' : 'var(--accent-glow)'}`,
                           }}>
                             {isShop ? <ShoppingBag size={10} /> : <Hotel size={10} />}
                             {isShop ? 'Shop' : 'Hotel'}
@@ -565,7 +565,7 @@ export default function LedgerPage() {
                           {data.entries.length} recorded entries
                         </div>
                         {data.village && (
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.72rem', color: '#059669', fontWeight: 600, marginTop: '2px' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.72rem', color: 'var(--accent)', fontWeight: 600, marginTop: '2px' }}>
                             <MapPin size={11} style={{ flexShrink: 0 }} />
                             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{data.village}</span>
                           </div>
@@ -574,16 +574,16 @@ export default function LedgerPage() {
                       <div style={{ textAlign: 'right' }}>
                         <div style={{
                           fontWeight: 800, fontSize: '1.05rem',
-                          color: balance >= 0 ? '#16A34A' : '#DC2626',
-                          fontFamily: 'Outfit',
+                          color: balance >= 0 ? 'var(--success)' : 'var(--error)',
+                          fontFamily: 'var(--font-display)',
                         }}>
                           {balance < 0 ? '−' : ''}{fmt(balance)}
                         </div>
                         <span style={{
                           fontSize: '0.62rem', fontWeight: 700,
                           padding: '2px 6px', borderRadius: 4,
-                          background: balance >= 0 ? 'rgba(22,163,74,0.1)' : 'rgba(220,38,38,0.1)',
-                          color: balance >= 0 ? '#16A34A' : '#DC2626',
+                          background: balance >= 0 ? 'var(--success-bg)' : 'var(--error-bg)',
+                          color: balance >= 0 ? 'var(--success)' : 'var(--error)',
                           display: 'inline-block', marginTop: '2px',
                         }}>
                           {balance >= 0 ? 'NET CREDIT' : 'NET DEBIT'}
@@ -598,20 +598,20 @@ export default function LedgerPage() {
                       borderRadius: 8, fontSize: '0.75rem',
                     }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                        <TrendingUp size={12} style={{ color: '#16A34A' }} />
-                        <span style={{ color: '#16A34A', fontWeight: 600 }}>+{fmt(data.credit)}</span>
+                        <TrendingUp size={12} style={{ color: 'var(--success)' }} />
+                        <span style={{ color: 'var(--success)', fontWeight: 600 }}>+{fmt(data.credit)}</span>
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                        <TrendingDown size={12} style={{ color: '#DC2626' }} />
-                        <span style={{ color: '#DC2626', fontWeight: 600 }}>−{fmt(data.debit)}</span>
+                        <TrendingDown size={12} style={{ color: 'var(--error)' }} />
+                        <span style={{ color: 'var(--error)', fontWeight: 600 }}>−{fmt(data.debit)}</span>
                       </div>
                     </div>
 
                     {/* Ratio Bar */}
                     {(data.credit + data.debit > 0) && (
                       <div style={{ display: 'flex', height: 4, borderRadius: 99, overflow: 'hidden', marginTop: '0.75rem', gap: 1 }}>
-                        <div style={{ flex: data.credit, background: '#16A34A', minWidth: data.credit > 0 ? 4 : 0 }} />
-                        <div style={{ flex: data.debit, background: '#DC2626', minWidth: data.debit > 0 ? 4 : 0 }} />
+                        <div style={{ flex: data.credit, background: 'var(--success)', minWidth: data.credit > 0 ? 4 : 0 }} />
+                        <div style={{ flex: data.debit, background: 'var(--error)', minWidth: data.debit > 0 ? 4 : 0 }} />
                       </div>
                     )}
                   </motion.div>
@@ -681,23 +681,23 @@ export default function LedgerPage() {
                           >
                             <div style={{
                               width: 26, height: 26, borderRadius: '50%',
-                              background: '#3E781D', flexShrink: 0,
+                              background: 'var(--accent)', flexShrink: 0,
                               display: 'flex', alignItems: 'center', justifyContent: 'center',
                               fontSize: '0.62rem', fontWeight: 700, color: '#fff',
                             }}>
                               {e.customerName[0].toUpperCase()}
                             </div>
                             <div style={{ display: 'flex', flexDirection: 'column' }}>
-                              <span style={{ fontWeight: 600, fontSize: '0.85rem', color: '#3E781D' }}>
+                              <span style={{ fontWeight: 600, fontSize: '0.85rem', color: 'var(--accent)' }}>
                                 {e.customerName}
                               </span>
                               {e.customer?.address && (
-                                <span style={{ fontSize: '0.68rem', color: '#4B5563', display: 'flex', alignItems: 'center', gap: '2px', fontWeight: 500 }}>
-                                  <MapPin size={10} style={{ color: '#059669' }} /> {e.customer.address}
+                                <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '2px', fontWeight: 500 }}>
+                                  <MapPin size={10} style={{ color: 'var(--accent)' }} /> {e.customer.address}
                                 </span>
                               )}
                               {e.totalPieces ? (
-                                <span style={{ fontSize: '0.65rem', color: '#3E781D', fontWeight: 700 }}>
+                                <span style={{ fontSize: '0.65rem', color: 'var(--accent)', fontWeight: 700 }}>
                                   📦 {e.totalPieces} pcs {e.items && e.items.length > 0 ? `(${e.items.map((i: any) => i.name).join(', ')})` : ''}
                                 </span>
                               ) : null}
@@ -713,8 +713,8 @@ export default function LedgerPage() {
                         <span style={{
                           fontSize: '0.7rem', fontWeight: 600,
                           padding: '2px 8px', borderRadius: 4,
-                          background: e.category === 'SHOP' ? 'rgba(232,156,21,0.12)' : 'rgba(62,120,29,0.08)',
-                          color: e.category === 'SHOP' ? '#C47E08' : '#3E781D',
+                          background: e.category === 'SHOP' ? 'var(--gold-subtle)' : 'var(--accent-subtle)',
+                          color: e.category === 'SHOP' ? 'var(--gold-dark)' : 'var(--accent)',
                         }}>
                           {e.category === 'SHOP' ? 'Shop' : 'Hotels'}
                         </span>
@@ -723,7 +723,7 @@ export default function LedgerPage() {
                       {/* Credit */}
                       <td style={{ textAlign: 'right' }}>
                         {e.type === 'CREDIT' ? (
-                          <span style={{ color: '#16A34A', fontWeight: 700, fontFamily: 'Outfit', fontSize: '0.925rem' }}>
+                          <span style={{ color: 'var(--success)', fontWeight: 700, fontFamily: 'var(--font-display)', fontSize: '0.925rem' }}>
                             + {fmt(e.amount)}
                           </span>
                         ) : <span style={{ color: 'var(--text-disabled)' }}>—</span>}
@@ -732,7 +732,7 @@ export default function LedgerPage() {
                       {/* Debit */}
                       <td style={{ textAlign: 'right' }}>
                         {e.type === 'DEBIT' ? (
-                          <span style={{ color: '#DC2626', fontWeight: 700, fontFamily: 'Outfit', fontSize: '0.925rem' }}>
+                          <span style={{ color: 'var(--error)', fontWeight: 700, fontFamily: 'var(--font-display)', fontSize: '0.925rem' }}>
                             − {fmt(e.amount)}
                           </span>
                         ) : <span style={{ color: 'var(--text-disabled)' }}>—</span>}
@@ -741,8 +741,8 @@ export default function LedgerPage() {
                       {/* Running Balance */}
                       <td style={{ textAlign: 'right' }}>
                         <span style={{
-                          fontWeight: 800, fontFamily: 'Outfit', fontSize: '0.925rem',
-                          color: (e.runningBalance ?? 0) >= 0 ? '#16A34A' : '#DC2626',
+                          fontWeight: 800, fontFamily: 'var(--font-display)', fontSize: '0.925rem',
+                          color: (e.runningBalance ?? 0) >= 0 ? 'var(--success)' : 'var(--error)',
                         }}>
                           {(e.runningBalance ?? 0) < 0 ? '−' : ''}{fmt(e.runningBalance ?? 0)}
                         </span>
@@ -816,9 +816,9 @@ export default function LedgerPage() {
 
               <div style={{
                 display: 'flex', alignItems: 'center', gap: '0.5rem',
-                fontSize: '0.8rem', fontWeight: 600, color: '#3E781D',
-                background: 'rgba(62,120,29,0.08)', padding: '0.35rem 0.75rem',
-                borderRadius: 6, border: '1px solid rgba(62,120,29,0.2)',
+                fontSize: '0.8rem', fontWeight: 600, color: 'var(--accent)',
+                background: 'var(--accent-subtle)', padding: '0.35rem 0.75rem',
+                borderRadius: 6, border: '1px solid var(--accent-glow)',
               }}>
                 <CalendarIcon size={14} />
                 <span>
@@ -867,29 +867,29 @@ export default function LedgerPage() {
                     Performance In Selected Range
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-                    <div style={{ background: 'rgba(22,163,74,0.06)', padding: '0.625rem', borderRadius: 8, border: '1px solid rgba(22,163,74,0.15)' }}>
-                      <div style={{ fontSize: '0.65rem', color: '#16A34A', fontWeight: 600 }}>Credit Received</div>
-                      <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#16A34A', fontFamily: 'Outfit', marginTop: '0.15rem' }}>
+                    <div style={{ background: 'var(--success-bg)', padding: '0.625rem', borderRadius: 8, border: '1px solid var(--success-border)' }}>
+                      <div style={{ fontSize: '0.65rem', color: 'var(--success)', fontWeight: 600 }}>Credit Received</div>
+                      <div style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--success)', fontFamily: 'var(--font-display)', marginTop: '0.15rem' }}>
                         +{fmt(rangeCredit)}
                       </div>
                     </div>
-                    <div style={{ background: 'rgba(220,38,38,0.06)', padding: '0.625rem', borderRadius: 8, border: '1px solid rgba(220,38,38,0.15)' }}>
-                      <div style={{ fontSize: '0.65rem', color: '#DC2626', fontWeight: 600 }}>Debit Given</div>
-                      <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#DC2626', fontFamily: 'Outfit', marginTop: '0.15rem' }}>
+                    <div style={{ background: 'var(--error-bg)', padding: '0.625rem', borderRadius: 8, border: '1px solid var(--error-border)' }}>
+                      <div style={{ fontSize: '0.65rem', color: 'var(--error)', fontWeight: 600 }}>Debit Given</div>
+                      <div style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--error)', fontFamily: 'var(--font-display)', marginTop: '0.15rem' }}>
                         −{fmt(rangeDebit)}
                       </div>
                     </div>
                   </div>
                   <div style={{
                     padding: '0.625rem', borderRadius: 8,
-                    background: rangeNet >= 0 ? 'rgba(22,163,74,0.06)' : 'rgba(220,38,38,0.06)',
-                    border: `1px solid ${rangeNet >= 0 ? 'rgba(22,163,74,0.2)' : 'rgba(220,38,38,0.2)'}`,
+                    background: rangeNet >= 0 ? 'var(--success-bg)' : 'var(--error-bg)',
+                    border: `1px solid ${rangeNet >= 0 ? 'var(--success-border)' : 'var(--error-border)'}`,
                     display: 'flex', justifyContent: 'space-between', alignItems: 'center',
                   }}>
                     <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Net Cashflow:</span>
                     <span style={{
-                      fontSize: '1.05rem', fontWeight: 800, fontFamily: 'Outfit',
-                      color: rangeNet >= 0 ? '#16A34A' : '#DC2626',
+                      fontSize: '1.05rem', fontWeight: 800, fontFamily: 'var(--font-display)',
+                      color: rangeNet >= 0 ? 'var(--success)' : 'var(--error)',
                     }}>
                       {rangeNet < 0 ? '−' : '+'}{fmt(rangeNet)}
                     </span>
@@ -947,7 +947,7 @@ export default function LedgerPage() {
                 <div style={{ maxHeight: 600, overflowY: 'auto' }}>
                   {rangeEntries.length === 0 ? (
                     <div style={{ textAlign: 'center', padding: '3.5rem 1rem', color: 'var(--text-disabled)' }}>
-                      <CalendarIcon size={36} style={{ margin: '0 auto 0.75rem', opacity: 0.3, color: '#3E781D' }} />
+                      <CalendarIcon size={36} style={{ margin: '0 auto 0.75rem', opacity: 0.3, color: 'var(--accent)' }} />
                       <div style={{ fontWeight: 600, fontSize: '0.925rem', color: 'var(--text-secondary)' }}>
                         No transactions found in this date range
                       </div>
@@ -972,9 +972,9 @@ export default function LedgerPage() {
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                             <div style={{
                               width: 38, height: 38, borderRadius: 10,
-                              background: e.category === 'SHOP' ? 'rgba(232,156,21,0.1)' : 'rgba(62,120,29,0.08)',
-                              color: e.category === 'SHOP' ? '#C47E08' : '#3E781D',
-                              border: `1px solid ${e.category === 'SHOP' ? 'rgba(232,156,21,0.2)' : 'rgba(62,120,29,0.2)'}`,
+                              background: e.category === 'SHOP' ? 'var(--gold-subtle)' : 'var(--accent-subtle)',
+                              color: e.category === 'SHOP' ? 'var(--gold-dark)' : 'var(--accent)',
+                              border: `1px solid ${e.category === 'SHOP' ? 'var(--gold-glow)' : 'var(--accent-glow)'}`,
                               display: 'flex', alignItems: 'center', justifyContent: 'center',
                               fontWeight: 800, fontSize: '0.85rem', flexShrink: 0,
                             }}>
@@ -984,14 +984,14 @@ export default function LedgerPage() {
                               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                                 <span
                                   onClick={() => setSelectedCustomer(e.customerName)}
-                                  style={{ fontWeight: 700, fontSize: '0.875rem', color: '#3E781D', cursor: 'pointer' }}
+                                  style={{ fontWeight: 700, fontSize: '0.875rem', color: 'var(--accent)', cursor: 'pointer' }}
                                 >
                                   {e.customerName || 'General Customer'}
                                 </span>
                                 <span style={{
                                   fontSize: '0.65rem', fontWeight: 600, padding: '1px 6px', borderRadius: 4,
-                                  background: e.category === 'SHOP' ? 'rgba(232,156,21,0.12)' : 'rgba(62,120,29,0.08)',
-                                  color: e.category === 'SHOP' ? '#C47E08' : '#3E781D',
+                                  background: e.category === 'SHOP' ? 'var(--gold-subtle)' : 'var(--accent-subtle)',
+                                  color: e.category === 'SHOP' ? 'var(--gold-dark)' : 'var(--accent)',
                                 }}>
                                   {e.category === 'SHOP' ? 'Shop' : 'Hotels'}
                                 </span>
@@ -999,7 +999,7 @@ export default function LedgerPage() {
                               <div style={{ display: 'flex', gap: '0.4rem', fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.15rem', flexWrap: 'wrap', alignItems: 'center' }}>
                                 <span>{new Date(e.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</span>
                                 {e.totalPieces ? (
-                                  <span style={{ fontWeight: 700, color: '#3E781D', background: 'rgba(62,120,29,0.1)', padding: '1px 5px', borderRadius: 4 }}>
+                                  <span style={{ fontWeight: 700, color: 'var(--accent)', background: 'var(--accent-subtle)', padding: '1px 5px', borderRadius: 4 }}>
                                     📦 {e.totalPieces} pcs
                                   </span>
                                 ) : null}
@@ -1011,12 +1011,12 @@ export default function LedgerPage() {
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                             <div style={{ textAlign: 'right' }}>
                               <div style={{
-                                fontFamily: 'Outfit', fontWeight: 800, fontSize: '1rem',
-                                color: e.type === 'CREDIT' ? '#16A34A' : '#DC2626',
+                                fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '1rem',
+                                color: e.type === 'CREDIT' ? 'var(--success)' : 'var(--error)',
                               }}>
                                 {e.type === 'CREDIT' ? '+' : '−'}{fmt(e.amount)}
                               </div>
-                              <div style={{ fontSize: '0.65rem', fontWeight: 700, textTransform: 'uppercase', color: e.type === 'CREDIT' ? '#16A34A' : '#DC2626' }}>
+                              <div style={{ fontSize: '0.65rem', fontWeight: 700, textTransform: 'uppercase', color: e.type === 'CREDIT' ? 'var(--success)' : 'var(--error)' }}>
                                 {e.type}
                               </div>
                             </div>

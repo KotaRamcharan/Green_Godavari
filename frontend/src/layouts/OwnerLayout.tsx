@@ -3,7 +3,7 @@ import Loader from '@/components/ui/Loader';
 import AnimatedLogo from '@/components/ui/AnimatedLogo';
 import { Outlet, NavLink, Link, useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useAuthStore } from '@/stores';
 import {
   LayoutDashboard, Users, ClipboardCheck, BookOpen,
@@ -50,6 +50,11 @@ export default function OwnerLayout() {
   const [ledgerOpen, setLedgerOpen] = useState(true);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
 
+  useEffect(() => {
+    document.body.dataset.portal = 'owner';
+    return () => { delete document.body.dataset.portal; };
+  }, []);
+
 
   const handleLogout = async () => {
     logout();
@@ -93,7 +98,7 @@ export default function OwnerLayout() {
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
-                      <Icon size={16} strokeWidth={isParentActive ? 2.2 : 1.8} style={{ color: isParentActive ? '#3E781D' : 'inherit' }} />
+                      <Icon size={16} strokeWidth={isParentActive ? 2.2 : 1.8} style={{ color: isParentActive ? 'var(--accent)' : 'inherit' }} />
                       <span>{item.label}</span>
                     </div>
                     <ChevronDown
@@ -151,8 +156,8 @@ export default function OwnerLayout() {
                                     width: 6,
                                     height: 6,
                                     borderRadius: '50%',
-                                    background: '#3E781D',
-                                    boxShadow: '0 0 0 2px rgba(62,120,29,0.25)',
+                                    background: 'var(--accent)',
+                                    boxShadow: '0 0 0 2px var(--accent-glow)',
                                   }}
                                 />
                               )}
@@ -188,7 +193,7 @@ export default function OwnerLayout() {
           <Settings size={16} />
           Settings
         </NavLink>
-        <button className="nav-item" onClick={handleLogout} style={{ color: '#DC2626' }}>
+        <button className="nav-item" onClick={handleLogout} style={{ color: 'var(--error)' }}>
           <LogOut size={16} />
           Logout
         </button>
@@ -320,7 +325,7 @@ export default function OwnerLayout() {
                     <button className="nav-item" onClick={() => { navigate('/owner/settings'); setUserMenuOpen(false); }}>
                       <UserCircle size={15} /> Profile
                     </button>
-                    <button className="nav-item" style={{ color: '#DC2626' }} onClick={handleLogout}>
+                    <button className="nav-item" style={{ color: 'var(--error)' }} onClick={handleLogout}>
                       <LogOut size={15} /> Logout
                     </button>
                   </motion.div>

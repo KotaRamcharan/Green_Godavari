@@ -80,15 +80,15 @@ function StaffPermissionRow({ staff }: { staff: any }) {
                   <button key={key} onClick={() => toggle(key)}
                     style={{
                       display: 'flex', alignItems: 'flex-start', gap: '0.625rem', padding: '0.625rem 0.75rem', borderRadius: 8, cursor: 'pointer',
-                      border: `1px solid ${enabled ? 'rgba(62,120,29,0.4)' : 'var(--border)'}`,
-                      background: enabled ? 'rgba(62,120,29,0.08)' : 'var(--bg-overlay)',
+                      border: `1px solid ${enabled ? 'var(--accent-glow)' : 'var(--border)'}`,
+                      background: enabled ? 'var(--accent-subtle)' : 'var(--bg-overlay)',
                       transition: 'all 0.15s', textAlign: 'left',
                     }}>
-                    <div style={{ width: 18, height: 18, borderRadius: 4, border: `2px solid ${enabled ? '#3E781D' : 'var(--border-strong)'}`, background: enabled ? '#3E781D' : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: 1, transition: 'all 0.15s' }}>
+                    <div style={{ width: 18, height: 18, borderRadius: 4, border: `2px solid ${enabled ? 'var(--accent)' : 'var(--border-strong)'}`, background: enabled ? 'var(--accent)' : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: 1, transition: 'all 0.15s' }}>
                       {enabled && <Check size={11} color="#fff" strokeWidth={3} />}
                     </div>
                     <div>
-                      <div style={{ fontSize: '0.82rem', fontWeight: 600, color: enabled ? '#2C5814' : 'var(--text-secondary)' }}>{label}</div>
+                      <div style={{ fontSize: '0.82rem', fontWeight: 600, color: enabled ? 'var(--accent-dark)' : 'var(--text-secondary)' }}>{label}</div>
                       <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: '0.1rem', lineHeight: 1.3 }}>{desc}</div>
                     </div>
                   </button>
@@ -138,7 +138,7 @@ function BusinessProfile() {
       <button type="submit" disabled={saveMutation.isPending} className="btn btn-primary-owner" style={{ alignSelf: 'flex-start' }}>
         {saveMutation.isPending ? <Loader2 size={15} className="animate-spin" /> : <><Save size={15} /> Save Profile</>}
       </button>
-      {saveMutation.isSuccess && <span style={{ color: '#4ADE80', fontSize: '0.82rem' }}>✓ Saved successfully</span>}
+      {saveMutation.isSuccess && <span style={{ color: 'var(--success)', fontSize: '0.82rem', fontWeight: 600 }}>✓ Saved successfully</span>}
     </form>
   );
 }
@@ -162,7 +162,7 @@ function DepartmentsSection() {
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
         {depts.map((d: any) => (
-          <div key={d.id} style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', padding: '0.375rem 0.75rem', borderRadius: 99, background: 'rgba(92,107,192,0.12)', border: '1px solid rgba(92,107,192,0.3)', fontSize: '0.82rem' }}>
+          <div key={d.id} style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', padding: '0.375rem 0.75rem', borderRadius: 99, background: 'var(--accent-subtle)', border: '1px solid var(--accent-glow)', fontSize: '0.82rem', color: 'var(--accent-dark)', fontWeight: 600 }}>
             {d.name}
             <span style={{ opacity: 0.35, fontSize: '0.7rem' }}>({d._count?.users || 0})</span>
           </div>
@@ -209,11 +209,11 @@ function SecuritySection() {
             </div>
             <div style={{ flex: 1 }}>
               <p style={{ fontSize: '0.8rem', opacity: 0.6, marginBottom: '0.5rem' }}>Or enter secret manually:</p>
-              <code style={{ fontSize: '0.8rem', background: 'rgba(255,255,255,0.06)', padding: '0.375rem 0.625rem', borderRadius: 6, display: 'block', marginBottom: '0.875rem', letterSpacing: '0.15em' }}>{qrData.secret}</code>
+              <code style={{ fontSize: '0.8rem', fontFamily: 'var(--font-mono)', background: 'var(--bg-overlay)', border: '1px solid var(--border)', padding: '0.375rem 0.625rem', borderRadius: 6, display: 'block', marginBottom: '0.875rem', letterSpacing: '0.15em' }}>{qrData.secret}</code>
               <div className="form-group">
                 <label className="input-label">Enter 6-digit code to verify</label>
                 <div style={{ display: 'flex', gap: '0.5rem' }}>
-                  <input className="input" value={totp} onChange={(e) => setTotp(e.target.value)} maxLength={6} placeholder="000000" style={{ fontFamily: 'monospace', fontSize: '1.1rem', letterSpacing: '0.2em', width: 140, textAlign: 'center' }} />
+                  <input className="input" value={totp} onChange={(e) => setTotp(e.target.value)} maxLength={6} placeholder="000000" style={{ fontFamily: 'var(--font-mono)', fontSize: '1.1rem', letterSpacing: '0.2em', width: 140, textAlign: 'center' }} />
                   <button className="btn btn-primary-owner" onClick={() => verifyMutation.mutate(totp)} disabled={totp.length !== 6 || verifyMutation.isPending}>
                     {verifyMutation.isPending ? <Loader2 size={15} className="animate-spin" /> : 'Verify & Enable'}
                   </button>
@@ -378,7 +378,7 @@ export default function SettingsPage() {
                 style={{
                   display: 'flex', alignItems: 'center', gap: '0.625rem', padding: '0.625rem 0.875rem', borderRadius: 8,
                   cursor: 'pointer', border: 'none', textAlign: 'left', width: '100%', transition: 'all 0.15s',
-                  background: active === key ? 'rgba(62,120,29,0.1)' : 'transparent',
+                  background: active === key ? 'var(--accent-subtle)' : 'transparent',
                   color: active === key ? 'var(--accent)' : 'var(--text-secondary)',
                   borderLeft: `3px solid ${active === key ? 'var(--accent)' : 'transparent'}`,
                 }}>
