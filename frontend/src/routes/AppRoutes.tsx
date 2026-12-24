@@ -2,29 +2,28 @@ import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAuthStore } from '@/stores';
 import { ProtectedRoute } from './ProtectedRoute';
+import Loader from '@/components/ui/Loader';
 
 // Layouts
 import { OwnerLayout, StaffLayout, AuthLayout } from '@/layouts';
 
-// Pages
-import {
-  LoginPage,
-  RegisterPage,
-  OwnerDashboard,
-  AttendancePage,
-  StaffPage,
-  LedgerPage,
-  InventoryPage,
-  PayrollPage,
-  SettingsPage,
-  StaffAttendance,
-  StaffCustomers,
-} from '@/pages';
+const LoginPage = React.lazy(() => import('@/pages/auth/LoginPage'));
+const RegisterPage = React.lazy(() => import('@/pages/auth/RegisterPage'));
+const OwnerDashboard = React.lazy(() => import('@/pages/owner/Dashboard'));
+const AttendancePage = React.lazy(() => import('@/pages/owner/Attendance'));
+const StaffPage = React.lazy(() => import('@/pages/owner/Staff'));
+const LedgerPage = React.lazy(() => import('@/pages/owner/Ledger'));
+const InventoryPage = React.lazy(() => import('@/pages/owner/Inventory'));
+const PayrollPage = React.lazy(() => import('@/pages/owner/Payroll'));
+const SettingsPage = React.lazy(() => import('@/pages/owner/Settings'));
+const StaffAttendance = React.lazy(() => import('@/pages/staff/Attendance'));
+const StaffCustomers = React.lazy(() => import('@/pages/staff/Customers'));
 
 export const AppRoutes: React.FC = () => {
   const { user } = useAuthStore();
 
   return (
+    <React.Suspense fallback={<Loader />}>
     <Routes>
       {/* ── Auth Routes ─────────────────────────────────────────── */}
       <Route element={<AuthLayout />}>
@@ -97,5 +96,6 @@ export const AppRoutes: React.FC = () => {
 
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </React.Suspense>
   );
 };

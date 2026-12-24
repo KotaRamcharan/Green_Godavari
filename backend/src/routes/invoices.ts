@@ -166,6 +166,7 @@ router.patch('/:id/status', requireOwner, async (req: AuthRequest, res: Response
   });
 
   cacheDelPattern('invoices:*').catch(() => {});
+  cacheDelPattern('dashboard:*').catch(() => {});
   return res.json(invoice);
 });
 
@@ -188,8 +189,12 @@ router.post('/:id/payment', requireOwner, async (req: AuthRequest, res: Response
   });
   if (!invoice) return res.status(404).json({ error: 'Invoice not found' });
 
+  if (invoice.status === 'CANCELLED') return res.status(400).json({ error: 'This invoice is cancelled' });
+  const due = invoice.totalAmount - invoice.paidAmount;
+  if (numAmount > due + 0.01) return res.status(400).json({ error: `Amount is more than the ${due.toFixed(2)} due` });
+
   const newPaid = invoice.paidAmount + numAmount;
-  const newStatus = newPaid >= invoice.totalAmount ? 'PAID' : 'SENT';
+  const newStatus = newPaid >= invoice.totalAmount - 0.01 ? 'PAID' : 'SENT';
 
   await prisma.$transaction([
     prisma.payment.create({
@@ -205,11 +210,12 @@ router.post('/:id/payment', requireOwner, async (req: AuthRequest, res: Response
     }),
     prisma.invoice.update({
       where: { id: invoice.id },
-      data: { paidAmount: newPaid, status: newStatus },
+      data: { paidAmount: { increment: numAmount }, status: newStatus },
     }),
   ]);
 
   cacheDelPattern('invoices:*').catch(() => {});
+  cacheDelPattern('dashboard:*').catch(() => {});
   return res.json({ message: 'Payment recorded', paidAmount: newPaid, status: newStatus });
 });
 

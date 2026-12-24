@@ -72,6 +72,7 @@ router.post('/', requireOwner, async (req: AuthRequest, res: Response) => {
     },
   });
   cacheDelPattern('inventory:*').catch(() => {});
+  cacheDelPattern('dashboard:*').catch(() => {});
   return res.status(201).json(item);
 });
 
@@ -86,9 +87,10 @@ router.put('/:id/stock', requireOwner, async (req: AuthRequest, res: Response) =
   const numQty = parseFloat(quantity);
   if (isNaN(numQty) || numQty <= 0) return res.status(400).json({ error: 'Valid positive quantity required' });
 
+  if (type === 'OUT' && numQty > item.quantity) return res.status(400).json({ error: `Only ${item.quantity} in stock` });
   const newQty = type === 'IN' ? item.quantity + numQty : type === 'OUT' ? item.quantity - numQty : numQty;
   const [updated] = await prisma.$transaction([
-    prisma.inventoryItem.update({ where: { id: item.id }, data: { quantity: Math.max(0, newQty) } }),
+    prisma.inventoryItem.update({ where: { id: item.id }, data: { quantity: type === 'IN' ? { increment: numQty } : type === 'OUT' ? { decrement: numQty } : newQty } }),
     prisma.stockMovement.create({
       data: {
         itemId: item.id,
@@ -101,6 +103,7 @@ router.put('/:id/stock', requireOwner, async (req: AuthRequest, res: Response) =
     }),
   ]);
   cacheDelPattern('inventory:*').catch(() => {});
+  cacheDelPattern('dashboard:*').catch(() => {});
   return res.json(updated);
 });
 

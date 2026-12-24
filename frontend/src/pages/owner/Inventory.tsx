@@ -12,6 +12,8 @@ export default function InventoryPage() {
   const [stockModal, setStockModal] = useState<any>(null);
   const [addModal, setAddModal] = useState(false);
 
+  const [stockError, setStockError] = useState('');
+
   const { data, isLoading } = useQuery({
     queryKey: ['inventory'],
     queryFn: () => inventoryApi.list().then((r) => r.data),
@@ -24,8 +26,16 @@ export default function InventoryPage() {
   });
 
   const stockMutation = useMutation({
-    mutationFn: ({ id, data }: any) => inventoryApi.updateStock(id, { ...data, quantity: parseInt(data.quantity) }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['inventory'] }); setStockModal(null); },
+    mutationFn: ({ id, data }: any) => inventoryApi.updateStock(id, { ...data, quantity: parseFloat(data.quantity) }),
+    onSuccess: () => {
+      setStockError('');
+      qc.invalidateQueries({ queryKey: ['inventory'] });
+      qc.invalidateQueries({ queryKey: ['dashboard'] });
+      setStockModal(null);
+    },
+    onError: (err: any) => {
+      setStockError(err.response?.data?.error || 'Failed to update stock');
+    },
   });
 
   const createMutation = useMutation({
@@ -131,7 +141,7 @@ export default function InventoryPage() {
                           </td>
                           <td style={{ textAlign: 'right', opacity: 0.7, fontSize: '0.85rem' }}>₹{item.costPrice}</td>
                           <td>
-                            <button className="btn btn-ghost btn-sm" onClick={() => setStockModal(item)}>
+                            <button className="btn btn-ghost btn-sm" onClick={() => { setStockError(''); setStockModal(item); }}>
                               <PackagePlus size={13} /> Stock
                             </button>
                           </td>
@@ -147,9 +157,10 @@ export default function InventoryPage() {
       {/* Stock update modal */}
       <AnimatePresence>
         {stockModal && (
-          <StockModal item={stockModal} onClose={() => setStockModal(null)}
-            onUpdate={(id: string, data: any) => stockMutation.mutate({ id, data })}
-            loading={stockMutation.isPending} />
+          <StockModal item={stockModal} onClose={() => { setStockError(''); setStockModal(null); }}
+            onUpdate={(id: string, data: any) => { setStockError(''); stockMutation.mutate({ id, data }); }}
+            loading={stockMutation.isPending}
+            error={stockError} />
         )}
       </AnimatePresence>
 

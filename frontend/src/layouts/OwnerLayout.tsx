@@ -1,3 +1,6 @@
+import { Suspense } from 'react';
+import Loader from '@/components/ui/Loader';
+import AnimatedLogo from '@/components/ui/AnimatedLogo';
 import { Outlet, NavLink, Link, useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useState } from 'react';
@@ -57,9 +60,7 @@ export default function OwnerLayout() {
     <aside className={`sidebar ${isMobile ? 'mobile-sidebar' : ''}`}>
       {/* Brand Logo */}
       <div className="sidebar-logo" style={{ padding: '0.75rem 1rem 1rem', display: 'flex', alignItems: 'center' }}>
-        <img
-          src="/green_godavari_transparent.png"
-          alt="Green Godavari"
+        <AnimatedLogo
           style={{ height: 38, width: 'auto', maxWidth: '100%', objectFit: 'contain' }}
         />
       </div>
@@ -265,9 +266,7 @@ export default function OwnerLayout() {
               <Menu size={18} />
             </button>
             <div className="mobile-only" style={{ alignItems: 'center' }}>
-              <img
-                src="/green_godavari_transparent.png"
-                alt="Green Godavari"
+              <AnimatedLogo
                 style={{ height: 26, width: 'auto', objectFit: 'contain' }}
               />
             </div>
@@ -341,7 +340,7 @@ export default function OwnerLayout() {
             transition={{ duration: 0.25 }}
             style={{ width: '100%', minWidth: 0, maxWidth: '100%', flex: 1, display: 'flex', flexDirection: 'column' }}
           >
-            <Outlet />
+            <Suspense fallback={<Loader />}><Outlet /></Suspense>
           </motion.div>
         </AnimatePresence>
       </div>

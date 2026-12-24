@@ -1,3 +1,4 @@
+import AnimatedLogo from '@/components/ui/AnimatedLogo';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
@@ -107,9 +108,7 @@ export default function RegisterPage() {
       >
         {/* ── Brand Logo ── */}
         <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '1.25rem' }}>
-          <img
-            src="/green_godavari_transparent.png"
-            alt="Green Godavari"
+          <AnimatedLogo
             style={{ height: 44, width: 'auto', objectFit: 'contain' }}
           />
         </div>

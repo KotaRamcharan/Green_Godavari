@@ -281,7 +281,8 @@ router.patch('/:id', async (req: AuthRequest, res: Response) => {
   const user = await prisma.user.update({ where: { id: targetUser.id }, data });
   cacheDelPattern(`user:${targetId}`).catch(() => {});
   cacheDelPattern('users:*').catch(() => {});
-  return res.json(user);
+  const { passwordHash: _hash, twoFASecret: _secret, ...safeUser } = user;
+  return res.json(safeUser);
 });
 
 /**
@@ -344,10 +345,13 @@ router.delete('/:id', requireOwner, async (req: AuthRequest, res: Response) => {
     return res.status(403).json({ error: 'Cannot delete the business owner' });
   }
 
-  // Delete dependent records
-  await prisma.attendance.deleteMany({ where: { staffId: targetId } });
-  await prisma.payrollRecord.deleteMany({ where: { staffId: targetId } });
-  await prisma.user.delete({ where: { id: targetId } });
+  // Delete dependent records atomically
+  await prisma.$transaction([
+    prisma.attendance.deleteMany({ where: { staffId: targetId } }),
+    prisma.payrollRecord.deleteMany({ where: { staffId: targetId } }),
+    prisma.message.deleteMany({ where: { OR: [{ senderId: targetId }, { receiverId: targetId }] } }),
+    prisma.user.delete({ where: { id: targetId } }),
+  ]);
 
   cacheDelPattern(`user:${targetId}`).catch(() => {});
   cacheDelPattern('users:*').catch(() => {});

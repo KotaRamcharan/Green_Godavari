@@ -9,6 +9,7 @@ export interface StockModalProps {
   onClose: () => void;
   onUpdate: (id: string, data: any) => void;
   loading?: boolean;
+  error?: string;
 }
 
 export const StockModal: React.FC<StockModalProps> = ({
@@ -17,6 +18,7 @@ export const StockModal: React.FC<StockModalProps> = ({
   onClose,
   onUpdate,
   loading = false,
+  error = '',
 }) => {
   const { register, handleSubmit, reset, watch } = useForm<any>({
     defaultValues: { type: 'IN', quantity: 1, reason: 'PURCHASE' },
@@ -49,6 +51,15 @@ export const StockModal: React.FC<StockModalProps> = ({
         onSubmit={handleSubmit((d) => onUpdate(item.id, d))}
         style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}
       >
+        {error && (
+          <div style={{
+            padding: '0.625rem 0.75rem', borderRadius: 8,
+            background: '#FEE2E2', border: '1px solid #FECACA',
+            color: '#DC2626', fontSize: '0.82rem',
+          }}>
+            {error}
+          </div>
+        )}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.5rem' }}>
           {[
             { key: 'IN', label: '+ In', icon: PackagePlus, color: '#16a34a' },
