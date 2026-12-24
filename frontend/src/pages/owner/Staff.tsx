@@ -358,8 +358,8 @@ export default function StaffPage() {
   });
 
   return (
-    <div>
-      <div className="page-body" style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
+    <div style={{ width: '100%', maxWidth: '100%', minWidth: 0, overflowX: 'hidden' }}>
+      <div className="page-body" style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem', width: '100%', maxWidth: '100%', minWidth: 0 }}>
         
         {/* Controls Bar: Search & Add button */}
         <div style={{ display: 'flex', gap: '0.625rem', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>

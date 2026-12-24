@@ -42,8 +42,8 @@ export default function InventoryPage() {
   const stockPct = (item: any) => Math.min(100, (item.quantity / Math.max(item.lowStockThreshold * 3, 1)) * 100);
 
   return (
-    <div>
-      <div className="page-body">
+    <div style={{ width: '100%', maxWidth: '100%', minWidth: 0, overflowX: 'hidden' }}>
+      <div className="page-body" style={{ width: '100%', maxWidth: '100%', minWidth: 0 }}>
         {/* Top Action Bar */}
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '1rem' }}>
           <button className="btn btn-primary-owner" onClick={() => setAddModal(true)}><Plus size={16} /> Add Item</button>

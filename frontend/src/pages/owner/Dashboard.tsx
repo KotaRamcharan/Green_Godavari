@@ -72,10 +72,10 @@ export default function OwnerDashboard() {
 
 
   return (
-    <div>
-      <div className="page-body">
+    <div style={{ width: '100%', maxWidth: '100%', minWidth: 0, overflowX: 'hidden' }}>
+      <div className="page-body" style={{ width: '100%', maxWidth: '100%', minWidth: 0 }}>
         {/* ─── Stat Cards ─────────────────────────────────── */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.875rem', marginBottom: '1.5rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: '0.875rem', marginBottom: '1.5rem', width: '100%', minWidth: 0 }}>
           {loadingOverview ? (
             Array.from({ length: 5 }).map((_, i) => <SkeletonCard key={i} />)
           ) : (
@@ -104,7 +104,7 @@ export default function OwnerDashboard() {
 
 
         {/* ─── Alerts & Activity ──────────────────────────── */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '1rem', width: '100%', minWidth: 0 }}>
           {/* Operational Alerts / Inventory Status */}
           <motion.div
             initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}

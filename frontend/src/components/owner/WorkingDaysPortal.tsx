@@ -149,7 +149,7 @@ export const WorkingDaysPortal: React.FC<WorkingDaysPortalProps> = ({
   };
 
   const content = (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', width: '100%', maxWidth: '100%', minWidth: 0, boxSizing: 'border-box' }}>
       {/* ── Header & Context Banner ─────────────────────── */}
       <div
         style={{
@@ -233,7 +233,7 @@ export const WorkingDaysPortal: React.FC<WorkingDaysPortalProps> = ({
       </div>
 
       {/* ── Key Metrics Overview ────────────────────────── */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.875rem' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: '0.875rem', width: '100%', maxWidth: '100%', minWidth: 0 }}>
         {/* Metric 1: Configured Working Days */}
         <div
           style={{

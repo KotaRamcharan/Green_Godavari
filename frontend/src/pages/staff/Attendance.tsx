@@ -84,8 +84,8 @@ export default function StaffAttendance() {
   const nextMonth = () => { if (month === 12) { setMonth(1); setYear((y) => y + 1); } else setMonth((m) => m + 1); };
 
   return (
-    <div>
-      <div className="page-body" style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
+    <div style={{ width: '100%', maxWidth: '100%', minWidth: 0, overflowX: 'hidden' }}>
+      <div className="page-body" style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem', width: '100%', maxWidth: '100%', minWidth: 0 }}>
         {/* Controls Toolbar */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
           {/* View Mode Switcher */}
@@ -155,7 +155,7 @@ export default function StaffAttendance() {
               ))}
             </div>
 
-            <div className="responsive-split-grid">
+            <div className="responsive-split-grid" style={{ width: '100%', maxWidth: '100%', minWidth: 0 }}>
               {/* Left: Annual heatmap */}
               <div className="glass" style={{ padding: '1.125rem', borderRadius: 12, background: 'rgba(0,105,92,0.06)', border: '1px solid rgba(0,137,123,0.15)' }}>
                 <p style={{ fontSize: '0.78rem', opacity: 0.5, marginBottom: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Attendance — Past Year</p>

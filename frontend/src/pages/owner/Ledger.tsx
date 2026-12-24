@@ -226,9 +226,9 @@ export default function LedgerPage() {
   };
 
   return (
-    <div style={{ paddingBottom: '5.5rem' }}>
+    <div style={{ paddingBottom: '5.5rem', width: '100%', maxWidth: '100%', minWidth: 0, overflowX: 'hidden' }}>
       {/* ── Page Body ─────────────────────────────────── */}
-      <div className="page-body" style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
+      <div className="page-body" style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem', width: '100%', maxWidth: '100%', minWidth: 0 }}>
 
         {/* ── Top Search & Quick Action Bar (Easy Top Search) ── */}
         <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>

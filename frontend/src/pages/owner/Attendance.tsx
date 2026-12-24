@@ -824,10 +824,10 @@ export default function AttendancePage() {
   };
 
   return (
-    <div>
-      <div className="page-body" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+    <div style={{ width: '100%', maxWidth: '100%', minWidth: 0, overflowX: 'hidden' }}>
+      <div className="page-body" style={{ display: 'flex', flexDirection: 'column', gap: '1rem', width: '100%', maxWidth: '100%', minWidth: 0 }}>
         {/* Tab switcher */}
-        <div className="scrollable-tabs-row" style={{ display: 'flex', background: 'var(--bg-overlay)', border: '1px solid var(--border)', borderRadius: 8, padding: '0.25rem', gap: '0.25rem', maxWidth: '100%', overflowX: 'auto', whiteSpace: 'nowrap' }}>
+        <div className="scrollable-tabs-row" style={{ display: 'flex', background: 'var(--bg-overlay)', border: '1px solid var(--border)', borderRadius: 8, padding: '0.25rem', gap: '0.25rem', width: '100%', maxWidth: '100%', minWidth: 0, overflowX: 'auto', whiteSpace: 'nowrap' }}>
           {[
             { key: 'mark', label: '📋 Owner Attendance Desk' },
             { key: 'dashboard', label: '📊 Daily Logs' },
@@ -870,27 +870,28 @@ export default function AttendancePage() {
 
         {/* ── MARK TAB (OWNER MANUAL ATTENDANCE DESK) ── */}
         {activeTab === 'mark' && (
-          <div className="responsive-split-grid">
+          <div className="responsive-split-grid" style={{ width: '100%', maxWidth: '100%', minWidth: 0 }}>
 
             {/* Left: Staff Selector + Manual Entry Card + Monthly Summary */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', width: '100%', maxWidth: '100%', minWidth: 0 }}>
 
               {/* Today summary chips */}
-              <div className="responsive-chips-4">
+              <div className="responsive-chips-4" style={{ width: '100%', maxWidth: '100%', minWidth: 0 }}>
                 {Object.entries(statusCounts).map(([status, count]) => (
                   <div key={status} style={{
                     padding: '0.75rem 0.5rem', borderRadius: 10, textAlign: 'center',
                     background: STATUS_BG[status] || 'rgba(0,0,0,0.03)',
                     border: `1px solid ${STATUS_COLOR[status]}30`,
+                    minWidth: 0,
                   }}>
                     <div style={{ fontSize: '1.5rem', fontWeight: 800, fontFamily: 'Outfit', color: STATUS_COLOR[status] }}>{count as number}</div>
-                    <div style={{ fontSize: '0.62rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.07em', marginTop: '0.2rem' }}>{status}</div>
+                    <div style={{ fontSize: '0.62rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.07em', marginTop: '0.2rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{status}</div>
                   </div>
                 ))}
               </div>
 
               {/* Staff picker */}
-              <div className="glass" style={{ padding: '1.125rem' }}>
+              <div className="glass responsive-card-desk" style={{ width: '100%', maxWidth: '100%', minWidth: 0, boxSizing: 'border-box' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                     <ShieldCheck size={16} style={{ color: 'var(--accent)' }} />
@@ -1011,37 +1012,38 @@ export default function AttendancePage() {
               </div>
 
               {/* Owner Manual Entry Desk */}
-              <div className="glass" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <div style={{ width: 32, height: 32, borderRadius: 8, background: 'var(--accent-subtle)', border: '1px solid var(--accent-glow)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <div className="glass responsive-card-desk" style={{ display: 'flex', flexDirection: 'column', gap: '1rem', width: '100%', maxWidth: '100%', minWidth: 0, boxSizing: 'border-box' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', width: '100%' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: 0 }}>
+                    <div style={{ width: 32, height: 32, borderRadius: 8, background: 'var(--accent-subtle)', border: '1px solid var(--accent-glow)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                       <ClipboardCheck size={17} style={{ color: 'var(--accent-light)' }} />
                     </div>
-                    <div>
-                      <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>Owner Manual Entry Desk</div>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 700, fontSize: '0.9rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Owner Manual Entry Desk</div>
                       <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Owner rights: direct entry for any date</div>
                     </div>
                   </div>
-                  <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '0.2rem 0.5rem', borderRadius: 99, background: 'rgba(62,120,29,0.1)', color: '#3E781D', border: '1px solid rgba(62,120,29,0.2)' }}>
+                  <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '0.2rem 0.5rem', borderRadius: 99, background: 'rgba(62,120,29,0.1)', color: '#3E781D', border: '1px solid rgba(62,120,29,0.2)', flexShrink: 0 }}>
                     Owner Exclusive
                   </span>
                 </div>
 
                 {/* Date Input */}
-                <div className="form-group">
+                <div className="form-group" style={{ width: '100%', minWidth: 0 }}>
                   <label className="input-label">Attendance Date</label>
                   <input
                     className="input"
                     type="date"
                     value={manualDate}
                     onChange={(e) => setManualDate(e.target.value)}
+                    style={{ width: '100%', minWidth: 0, boxSizing: 'border-box' }}
                   />
                 </div>
 
                 {/* Status Selection Cards */}
-                <div className="form-group">
+                <div className="form-group" style={{ width: '100%', minWidth: 0 }}>
                   <label className="input-label">Select Attendance Status</label>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '0.35rem' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: '0.35rem', width: '100%' }}>
                     {[
                       { status: 'PRESENT', label: 'Present', icon: '✓', color: '#16A34A', bg: 'rgba(74,222,128,0.15)' },
                       { status: 'HALF_DAY', label: 'Half', icon: '½', color: '#2563EB', bg: 'rgba(96,165,250,0.15)' },
@@ -1057,16 +1059,19 @@ export default function AttendancePage() {
                           onClick={() => setManualStatus(s.status)}
                           style={{
                             display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-                            padding: '0.5rem 0.2rem', borderRadius: 8, cursor: 'pointer',
+                            padding: '0.45rem 0.15rem', borderRadius: 8, cursor: 'pointer',
                             background: isSelected ? s.color : s.bg,
                             color: isSelected ? '#FFFFFF' : s.color,
                             border: `1.5px solid ${s.color}`,
                             boxShadow: isSelected ? '0 2px 6px rgba(0,0,0,0.15)' : 'none',
                             transition: 'all 0.15s ease',
+                            minWidth: 0,
+                            width: '100%',
+                            boxSizing: 'border-box',
                           }}
                         >
-                          <span style={{ fontSize: '0.95rem', fontWeight: 800 }}>{s.icon}</span>
-                          <span style={{ fontSize: '0.62rem', fontWeight: 700, marginTop: '0.15rem' }}>{s.label}</span>
+                          <span style={{ fontSize: '0.9rem', fontWeight: 800, lineHeight: 1 }}>{s.icon}</span>
+                          <span style={{ fontSize: '0.6rem', fontWeight: 700, marginTop: '0.15rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%', textAlign: 'center' }}>{s.label}</span>
                         </button>
                       );
                     })}
@@ -1074,9 +1079,9 @@ export default function AttendancePage() {
                 </div>
 
                 {/* Times Row */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.625rem' }}>
-                  <div className="form-group">
-                    <label className="input-label">
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '0.625rem', width: '100%', minWidth: 0 }}>
+                  <div className="form-group" style={{ minWidth: 0, width: '100%' }}>
+                    <label className="input-label" style={{ whiteSpace: 'nowrap' }}>
                       <Clock size={11} style={{ display: 'inline', marginRight: 4 }} />
                       Check-In Time
                     </label>
@@ -1085,10 +1090,11 @@ export default function AttendancePage() {
                       type="time"
                       value={manualCheckIn}
                       onChange={(e) => setManualCheckIn(e.target.value)}
+                      style={{ width: '100%', minWidth: 0, boxSizing: 'border-box' }}
                     />
                   </div>
-                  <div className="form-group">
-                    <label className="input-label">
+                  <div className="form-group" style={{ minWidth: 0, width: '100%' }}>
+                    <label className="input-label" style={{ whiteSpace: 'nowrap' }}>
                       <Clock size={11} style={{ display: 'inline', marginRight: 4 }} />
                       Check-Out Time
                     </label>
@@ -1097,18 +1103,20 @@ export default function AttendancePage() {
                       type="time"
                       value={manualCheckOut}
                       onChange={(e) => setManualCheckOut(e.target.value)}
+                      style={{ width: '100%', minWidth: 0, boxSizing: 'border-box' }}
                     />
                   </div>
                 </div>
 
                 {/* Notes Input */}
-                <div className="form-group">
+                <div className="form-group" style={{ width: '100%', minWidth: 0 }}>
                   <label className="input-label">Owner Note / Purpose</label>
                   <input
                     className="input"
                     value={manualNotes}
                     onChange={(e) => setManualNotes(e.target.value)}
-                    placeholder="e.g. Regular duty, Delivery duty, Authorized by Owner"
+                    placeholder="e.g. Regular duty, Authorized by Owner"
+                    style={{ width: '100%', minWidth: 0, boxSizing: 'border-box' }}
                   />
                 </div>
 
@@ -1118,7 +1126,7 @@ export default function AttendancePage() {
                   className="btn btn-primary-owner"
                   disabled={!selectedStaff || ownerManualDeskMutation.isPending}
                   onClick={() => ownerManualDeskMutation.mutate()}
-                  style={{ width: '100%', justifyContent: 'center', padding: '0.7rem', fontSize: '0.88rem' }}
+                  style={{ width: '100%', justifyContent: 'center', padding: '0.75rem 0.5rem', fontSize: '0.88rem', whiteSpace: 'normal', textAlign: 'center', minHeight: 44, boxSizing: 'border-box' }}
                 >
                   {ownerManualDeskMutation.isPending ? (
                     <><Loader2 size={16} className="animate-spin" /> Recording Attendance...</>
@@ -1156,7 +1164,7 @@ export default function AttendancePage() {
             </div>
 
             {/* Right: Daily Staff Roster & Fast 1-Click Operations */}
-            <div className="glass" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <div className="glass responsive-card-desk" style={{ display: 'flex', flexDirection: 'column', gap: '1rem', width: '100%', maxWidth: '100%', minWidth: 0, boxSizing: 'border-box' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -1237,7 +1245,7 @@ export default function AttendancePage() {
               </div>
 
               {/* Interactive Roster Table */}
-              <div className="table-container" style={{ margin: 0, maxHeight: '680px', overflowY: 'auto' }}>
+              <div className="table-container" style={{ margin: 0, maxHeight: '680px', overflowY: 'auto', overflowX: 'auto', width: '100%', maxWidth: '100%', minWidth: 0 }}>
                 <table>
                   <thead>
                     <tr>

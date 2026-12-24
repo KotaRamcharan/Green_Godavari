@@ -367,9 +367,9 @@ export default function SettingsPage() {
   });
 
   return (
-    <div>
-      <div className="page-body">
-        <div className="responsive-settings-grid">
+    <div style={{ width: '100%', maxWidth: '100%', minWidth: 0, overflowX: 'hidden' }}>
+      <div className="page-body" style={{ width: '100%', maxWidth: '100%', minWidth: 0 }}>
+        <div className="responsive-settings-grid" style={{ width: '100%', maxWidth: '100%', minWidth: 0 }}>
 
           {/* Sidebar nav */}
           <div className="settings-nav-container" style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
