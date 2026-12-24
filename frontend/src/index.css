@@ -1343,3 +1343,37 @@ hr { border: none; border-top: 1px solid var(--border); }
     box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.28) !important;
   }
 }
+/* ─── Animated bridge logo ─── */
+.gg-logo{display:inline-block;position:relative;aspect-ratio:3437/996;flex-shrink:0;max-width:100%}
+.gg-logo img{position:absolute;max-width:none;height:auto;animation:.6s cubic-bezier(.2,.8,.2,1) both}
+.gg-logo .gg-wipe{animation-name:ggWipe;animation-duration:1.2s}
+.gg-logo .gg-grow{animation-name:ggGrow;transform-origin:bottom}
+.gg-logo .gg-drop{animation-name:ggDrop}.gg-logo .gg-rise{animation-name:ggRise}
+.gg-logo .gg-pop{animation-name:ggPop;animation-timing-function:cubic-bezier(.3,1.8,.5,1)}
+@keyframes ggWipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+@keyframes ggGrow{from{transform:scaleY(0)}}
+@keyframes ggDrop{from{opacity:0;transform:translateY(-60%)}}
+@keyframes ggRise{from{opacity:0;transform:translateY(50%)}}
+@keyframes ggPop{from{opacity:0;transform:translateY(-300%)}}
+/* ─── Motion across pages ─── */
+.page-body>*,.auth-card{animation:ggIn .45s ease both}
+.page-body>*:nth-child(2){animation-delay:.06s}.page-body>*:nth-child(n+3){animation-delay:.12s}
+@keyframes ggIn{from{opacity:0;translate:0 12px}}
+.modal-container{animation:ggIn .25s ease both}
+.btn{transition:transform .15s,box-shadow .15s}.btn:hover{transform:translateY(-1px)}.btn:active{transform:scale(.97)}
+.river{background:#2C4A12;color:#fff;border-radius:24px 24px 56px 24px;padding:1.75rem}
+.river strong{display:block;font-size:clamp(2.2rem,7vw,3.6rem)}
+.flow{height:10px;border-radius:9px;background:#F08A6C;overflow:hidden;margin:1rem 0 .5rem}
+.flow i{display:block;height:100%;background:#A9D66B;transition:width .8s}
+.row{display:flex;justify-content:space-between;width:100%;padding:1rem .25rem;background:none;border:0;border-bottom:1px solid var(--border);cursor:pointer;font:inherit;color:inherit;text-align:left}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ─── Inside the app ─── */
+.gg-loader{display:grid;place-items:center;min-height:60vh}
+.nav-item{transition:padding .2s,background .2s}.nav-item:hover{padding-left:1.1rem}
+.nav-item.active{box-shadow:inset 4px 0 #49751D}
+.stat-card{transition:transform .2s,box-shadow .2s}.stat-card:hover{transform:translateY(-3px);box-shadow:var(--shadow-lg)}
+.table-container{border-radius:16px}.table-container tbody tr{transition:background .15s;animation:ggIn .35s ease both}
+.table-container tbody tr:hover{background:#49751D0F}
+.input:focus{box-shadow:0 0 0 4px #49751D26}
+.mobile-bottom-nav a,.mobile-bottom-nav button{transition:transform .15s}.mobile-bottom-nav a:active,.mobile-bottom-nav button:active{transform:scale(.9)}

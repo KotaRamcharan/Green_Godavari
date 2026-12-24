@@ -201,7 +201,7 @@ router.post('/', async (req: AuthRequest, res: Response) => {
     currentBalance = customer.balance;
   }
 
-  if (data.supplierId && !customerId) {
+  if (data.supplierId) {
     const supplier = await prisma.supplier.findFirst({
       where: { id: data.supplierId, businessId: bizId },
       select: { id: true, balance: true },
@@ -210,33 +210,23 @@ router.post('/', async (req: AuthRequest, res: Response) => {
     currentBalance = supplier.balance;
   }
 
-  // 2. Running balance
-  const balance = data.type === 'CREDIT' ? currentBalance + data.amount : currentBalance - data.amount;
-
   const { customerName: _cName, category: _cat, note, totalPieces, items, ...restData } = data;
   const description = data.description || note;
 
-  // 3. Parallel insert and balance update
-  const [entry] = await Promise.all([
-    prisma.ledgerEntry.create({
-      data: {
-        ...restData,
-        businessId: bizId,
-        description,
-        customerId,
-        balance,
-        date: data.date ? new Date(data.date) : new Date(),
-      },
-      include: {
-        customer: { select: { id: true, name: true, phone: true, address: true } },
-      },
-    }),
-    customerId
-      ? prisma.customer.update({ where: { id: customerId }, data: { balance } })
+  // Balance and entry change together, so simultaneous entries can't overwrite each other
+  const delta = data.type === 'CREDIT' ? data.amount : -data.amount;
+  const entry = await prisma.$transaction(async (tx) => {
+    const change = { data: { balance: { increment: delta } }, select: { balance: true } };
+    const party = customerId
+      ? await tx.customer.update({ where: { id: customerId }, ...change })
       : data.supplierId
-      ? prisma.supplier.update({ where: { id: data.supplierId }, data: { balance } })
-      : Promise.resolve(null),
-  ]);
+      ? await tx.supplier.update({ where: { id: data.supplierId }, ...change })
+      : null;
+    return tx.ledgerEntry.create({
+      data: { ...restData, businessId: bizId, description, customerId, balance: party?.balance ?? delta, date: data.date ? new Date(data.date) : new Date() },
+      include: { customer: { select: { id: true, name: true, phone: true, address: true } } },
+    });
+  });
 
   // Non-blocking background cache flush
   cacheDelPattern('ledger:*').catch(() => {});
