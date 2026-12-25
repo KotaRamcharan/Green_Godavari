@@ -196,10 +196,13 @@ export default function OwnerLayout() {
             transition={{ duration: 0.25 }}
             style={{ width: '100%', minWidth: 0, maxWidth: '100%', flex: 1, display: 'flex', flexDirection: 'column' }}
           >
-            <Suspense fallback={<Loader />}><Outlet /></Suspense><VoiceAgent />
+            <Suspense fallback={<Loader />}><Outlet /></Suspense>
           </motion.div>
         </AnimatePresence>
       </div>
+
+      {/* Persistent App-Wide Voice Assistant */}
+      <VoiceAgent />
 
       {/* Mobile Bottom Navigation with Hover */}
       <MobileBottomNav items={mobileNavItems} portal="owner" />
