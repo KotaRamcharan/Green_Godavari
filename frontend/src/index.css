@@ -1484,3 +1484,18 @@ hr { border: none; border-top: 1px solid var(--border); }
 .gg-cards td{display:flex;justify-content:space-between;align-items:center;gap:1rem;border:0!important;padding:.35rem 0!important;text-align:right!important}
 .gg-cards td::before{content:attr(data-label);opacity:.65;text-align:left}
 }
+
+/* ─── Delivery entry and calmer phone toolbar ─── */
+.gg-deliver{display:flex;flex-direction:column;gap:.75rem;max-width:560px;margin:auto}
+.gg-cust{display:flex;justify-content:space-between;align-items:center;min-height:60px;padding:0 1.1rem;border:1px solid var(--border);border-radius:18px;background:#fff;font:inherit;text-align:left;cursor:pointer}
+.gg-item{display:grid;grid-template-columns:2fr 1fr;gap:.5rem}.gg-item .gg-step{grid-column:1/-1}
+.gg-step{display:flex;gap:.4rem}.gg-step .input{flex:1;min-width:0;text-align:center;font-size:1.2rem}
+.gg-save{position:sticky;bottom:90px;min-height:56px;justify-content:center;z-index:5}
+.gg-ok{background:#E3F2E8;color:#14532D;border-radius:16px;padding:1rem}
+@media(max-width:700px){
+.scrollable-tabs-row{display:grid!important;grid-template-columns:repeat(3,1fr);width:100%;overflow:visible!important}
+.scrollable-tabs-row button{justify-content:center;padding-inline:.3rem!important;min-width:0}
+.scrollable-tabs-row button svg{display:none}
+.gg-views{margin-left:auto}.gg-views button{font-size:0!important;min-width:44px;min-height:36px;justify-content:center}
+}
+.gg-save:not(:disabled){background:#1E6B4F;color:#fff}

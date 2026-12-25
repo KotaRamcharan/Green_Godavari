@@ -7,6 +7,7 @@ import Loader from '@/components/ui/Loader';
 // Layouts
 import { OwnerLayout, StaffLayout, AuthLayout } from '@/layouts';
 
+const Delivery = React.lazy(() => import('@/pages/staff/Delivery'));
 const LoginPage = React.lazy(() => import('@/pages/auth/LoginPage'));
 const RegisterPage = React.lazy(() => import('@/pages/auth/RegisterPage'));
 const OwnerDashboard = React.lazy(() => import('@/pages/owner/Dashboard'));
@@ -61,7 +62,8 @@ export const AppRoutes: React.FC = () => {
         }
       >
         <Route index element={<Navigate to="customers" replace />} />
-        <Route path="dashboard" element={<Navigate to="/staff/customers" replace />} />
+        <Route path="dashboard" element={<Navigate to="/staff/delivery" replace />} />
+        <Route path="delivery" element={<Delivery />} />
         <Route path="attendance" element={<StaffAttendance />} />
         <Route path="customers" element={<StaffCustomers />} />
       </Route>

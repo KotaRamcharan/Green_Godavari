@@ -1,3 +1,4 @@
+import { Truck } from 'lucide-react';
 import { Suspense } from 'react';
 import Loader from '@/components/ui/Loader';
 import AnimatedLogo from '@/components/ui/AnimatedLogo';
@@ -13,15 +14,12 @@ import { useState, useEffect } from 'react';
 import { MobileBottomNav, NotificationBellButton, ScreenPopups } from '@/components/ui';
 
 const NAV_ITEMS = [
+  { to: '/staff/delivery', icon: Truck, label: 'Deliver' },
   {
     to: '/staff/customers',
     icon: BookOpen,
     label: 'Customer Accounts',
-    children: [
-      { to: '/staff/customers',                icon: BookOpen,    label: 'All Accounts' },
-      { to: '/staff/customers?category=HOTELS', icon: Hotel,       label: 'Hotels' },
-      { to: '/staff/customers?category=SHOP',   icon: ShoppingBag, label: 'Shops' },
-    ],
+    children: undefined as undefined | any[],
   },
   { to: '/staff/attendance', icon: ClipboardCheck, label: 'Attendance' },
 ];
@@ -192,23 +190,12 @@ export default function StaffLayout() {
   );
 
   const mobileNavItems = [
+    { id: 'nav-deliver', label: 'Deliver', icon: Truck, to: '/staff/delivery' },
     {
       id: 'customers',
-      label: 'Accounts',
+      label: 'Customers',
       icon: Users,
       to: '/staff/customers',
-    },
-    {
-      id: 'hotels',
-      label: 'Hotels',
-      icon: Building2,
-      to: '/staff/customers?category=HOTELS',
-    },
-    {
-      id: 'shops',
-      label: 'Shops',
-      icon: Store,
-      to: '/staff/customers?category=SHOP',
     },
     {
       id: 'attendance',

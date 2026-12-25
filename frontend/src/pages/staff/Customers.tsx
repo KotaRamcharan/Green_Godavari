@@ -299,7 +299,7 @@ export default function StaffCustomersPage() {
           </div>
 
           {/* View switcher */}
-          <div style={{ display: 'flex', background: 'var(--bg-overlay)', padding: '3px', borderRadius: 8, border: '1px solid var(--border)' }}>
+          <div className="gg-views" style={{ display: 'flex', background: 'var(--bg-overlay)', padding: '3px', borderRadius: 8, border: '1px solid var(--border)' }}>
             <button
               onClick={() => setViewMode('CARDS')}
               style={{
