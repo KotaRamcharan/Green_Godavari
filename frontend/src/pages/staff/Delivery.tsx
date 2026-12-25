@@ -6,6 +6,8 @@ import { ledgerApi } from '@/lib';
 type Row = { name: string; pieces: number; rate: string; last?: number };
 const rows = (d: any): any[] => (Array.isArray(d) ? d : d?.data ?? []);
 const money = (n: number) => `₹${n.toLocaleString('en-IN')}`;
+// The server keeps items only as text, e.g. "Puri: 100 pcs (@ ₹5) · …"
+const itemsOf = (d = '') => Array.from(d.matchAll(/([^·|:]+): (\d+) pcs(?: \(@ ₹([\d.]+)\))?/g), (m) => ({ name: m[1].trim(), pieces: Number(m[2]), rate: m[3] ?? '' }));
 const today = () => new Date().toLocaleDateString('en-CA');
 
 export default function Delivery() {
@@ -22,8 +24,8 @@ export default function Delivery() {
   const done = new Set(bills.filter((e: any) => String(e.date).startsWith(today())).map((e: any) => e.customer?.name));
 
   const open = (c: any) => {
-    const last = bills.find((e: any) => e.customer?.name === c.name && e.items?.length);
-    setItems(last ? last.items.map((i: any) => ({ name: i.name, rate: String(i.rate ?? ''), pieces: 0, last: i.pieces }))
+    const last = bills.find((e: any) => e.customer?.name === c.name && itemsOf(e.description).length);
+    setItems(last ? itemsOf(last.description).map((i) => ({ ...i, pieces: 0, last: i.pieces }))
       : ['Puri', 'Parota', 'Chapathi'].map((name) => ({ name, pieces: 0, rate: '' })));
     setCust(c); setPaid(''); setMsg('');
   };

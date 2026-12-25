@@ -1,3 +1,4 @@
+import VoiceAgent from '@/components/VoiceAgent';
 import { Suspense } from 'react';
 import Loader from '@/components/ui/Loader';
 import AnimatedLogo from '@/components/ui/AnimatedLogo';
@@ -195,7 +196,7 @@ export default function OwnerLayout() {
             transition={{ duration: 0.25 }}
             style={{ width: '100%', minWidth: 0, maxWidth: '100%', flex: 1, display: 'flex', flexDirection: 'column' }}
           >
-            <Suspense fallback={<Loader />}><Outlet /></Suspense>
+            <Suspense fallback={<Loader />}><Outlet /></Suspense><VoiceAgent />
           </motion.div>
         </AnimatePresence>
       </div>

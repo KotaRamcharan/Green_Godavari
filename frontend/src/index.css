@@ -1499,3 +1499,11 @@ hr { border: none; border-top: 1px solid var(--border); }
 .gg-views{margin-left:auto}.gg-views button{font-size:0!important;min-width:44px;min-height:36px;justify-content:center}
 }
 .gg-save:not(:disabled){background:#1E6B4F;color:#fff}
+
+/* ─── Voice assistant ─── */
+.gg-mic{position:fixed;right:16px;bottom:96px;width:60px;height:60px;border-radius:50%;border:0;background:#1E6B4F;color:#fff;display:grid;place-items:center;box-shadow:0 8px 24px #0005;z-index:60;cursor:pointer}
+.gg-agent{position:fixed;right:12px;left:12px;bottom:12px;max-width:440px;margin-left:auto;max-height:82vh;overflow:auto;background:#fff;color:#14261C;border-radius:28px;padding:1rem;display:grid;gap:.6rem;box-shadow:0 16px 50px #0004;z-index:300}
+.gg-agent header{display:flex;justify-content:space-between}
+.gg-turns{max-height:32vh;overflow:auto;display:grid;gap:.4rem}
+.gg-turns p{margin:0;padding:.6rem .9rem;border-radius:16px;background:#EEF4EF}.gg-turns p[data-me=true]{background:#1E6B4F;color:#fff;justify-self:end}
+.gg-talk{justify-self:center;width:72px;height:72px;border-radius:50%;border:0;background:#1E6B4F;color:#fff;display:grid;place-items:center;cursor:pointer}
