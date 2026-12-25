@@ -9,11 +9,11 @@ import { useAuthStore } from '@/stores';
 import {
   LayoutDashboard, Users, ClipboardCheck, BookOpen,
   Package, CreditCard,
-  Settings, LogOut, Menu, X, Bell,
-  Building2, UserCircle, Zap,
+  Settings, LogOut, Menu,
+  UserCircle,
   CalendarCheck2, LayoutGrid,
 } from 'lucide-react';
-import { MobileBottomNav, NotificationBellButton, ScreenPopups } from '@/components/ui';
+import { MobileBottomNav } from '@/components/ui';
 
 const NAV_SECTIONS = [
   {
@@ -136,9 +136,6 @@ export default function OwnerLayout() {
 
   return (
     <div className="page-layout">
-      {/* Floating On-Screen Popups */}
-      <ScreenPopups />
-
       {/* Sidebar */}
       <Sidebar />
 
@@ -178,9 +175,6 @@ export default function OwnerLayout() {
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
-            {/* On-Screen Notifications Bell */}
-            <NotificationBellButton />
-
             {/* Account: direct settings link */}
             <button className="btn btn-outline" aria-label="Settings" onClick={() => navigate('/owner/settings')}><UserCircle size={16} /><span className="desktop-only">{user?.firstName}</span></button>
           </div>

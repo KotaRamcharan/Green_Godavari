@@ -1,6 +1,6 @@
 import { UserRole } from './auth';
 
-export type AttendanceStatus = 'PRESENT' | 'ABSENT' | 'LEAVE' | 'HALF_DAY';
+export type AttendanceStatus = 'PRESENT' | 'ABSENT' | 'LEAVE' | 'HALF_DAY' | 'LATE';
 export type AttendanceMode = 'MANUAL';
 
 export interface AttendanceRecord {

@@ -1,26 +1,19 @@
 import { useQuery } from '@tanstack/react-query';
-import { motion } from 'framer-motion';
 import { useState } from 'react';
-import { Clock, CheckCircle, Calendar as CalendarIcon, AlertTriangle, CalendarDays, LayoutList } from 'lucide-react';
+import { Calendar as CalendarIcon, CalendarDays, LayoutList } from 'lucide-react';
 import { type DateRange } from 'react-day-picker';
 import { Calendar as CalendarUI } from '@/components/ui/calendar';
-import CalendarHeatmap from 'react-calendar-heatmap';
 import 'react-calendar-heatmap/dist/styles.css';
 import MonthView from './MonthView';
-import { attendanceApi } from '@/lib';
+import {
+  attendanceApi, toLocalDateStr,
+  type AttendanceStatus as AttStatus,
+  MONTH_NAMES_SHORT as MONTH_NAMES,
+  ATTENDANCE_STATUS_COLOR as STATUS_COLOR,
+  ATTENDANCE_STATUS_BG as STATUS_BG,
+  ATTENDANCE_STATUS_ICON as STATUS_ICON,
+} from '@/lib';
 import { useAuthStore } from '@/stores';
-
-const MONTH_NAMES = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-type AttStatus = 'PRESENT' | 'ABSENT' | 'LEAVE' | 'HALF_DAY';
-const STATUS_COLOR: Record<AttStatus, string> = {
-  PRESENT: 'var(--success)', ABSENT: 'var(--error)', LEAVE: 'var(--plum)', HALF_DAY: 'var(--info)',
-};
-const STATUS_BG: Record<AttStatus, string> = {
-  PRESENT: 'var(--success-bg)', ABSENT: 'var(--error-bg)', LEAVE: 'var(--plum-subtle)', HALF_DAY: 'var(--info-bg)',
-};
-const STATUS_ICON: Record<AttStatus, string> = {
-  PRESENT: '✅', ABSENT: '❌', LEAVE: '🏖', HALF_DAY: '🌓',
-};
 
 export default function StaffAttendance() {
   const { user } = useAuthStore();
@@ -60,8 +53,8 @@ export default function StaffAttendance() {
     enabled: !!user?.id,
   });
 
-  const rangeFromStr = rangeDate?.from ? rangeDate.from.toISOString().split('T')[0] : '';
-  const rangeToStr   = rangeDate?.to   ? rangeDate.to.toISOString().split('T')[0]   : rangeFromStr;
+  const rangeFromStr = rangeDate?.from ? toLocalDateStr(rangeDate.from) : '';
+  const rangeToStr   = rangeDate?.to   ? toLocalDateStr(rangeDate.to)   : rangeFromStr;
 
   const { data: rangeData, isLoading: rangeLoading } = useQuery({
     queryKey: ['attendance', 'my-range', user?.id, rangeFromStr, rangeToStr],
@@ -78,11 +71,6 @@ export default function StaffAttendance() {
   const rangePresent = rangeRecords.filter((r: any) => r.status === 'PRESENT').length;
   const rangeAbsent  = rangeRecords.filter((r: any) => r.status === 'ABSENT').length;
   const rangeHalfDay = rangeRecords.filter((r: any) => r.status === 'HALF_DAY').length;
-  const rangeLeave   = rangeRecords.filter((r: any) => r.status === 'LEAVE').length;
-
-  const attendanceList = (records?.data || []).filter((r: any) =>
-    statusFilter === 'ALL' || r.status === statusFilter
-  );
 
   const prevMonth = () => { if (month === 1) { setMonth(12); setYear((y) => y - 1); } else setMonth((m) => m - 1); };
   const nextMonth = () => { if (month === 12) { setMonth(1); setYear((y) => y + 1); } else setMonth((m) => m + 1); };
@@ -326,7 +314,7 @@ export default function StaffAttendance() {
                           <div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                               <span style={{ fontWeight: 700, fontSize: '0.875rem', color: 'var(--text-primary)' }}>
-                                {new Date(r.date).toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' })}
+                                {new Date(`${String(r.date).slice(0, 10)}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' })}
                               </span>
                               <span style={{
                                 fontSize: '0.68rem', padding: '1px 7px', borderRadius: 99, fontWeight: 700,

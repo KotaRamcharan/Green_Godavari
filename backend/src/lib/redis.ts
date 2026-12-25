@@ -9,8 +9,10 @@ export function getRedis(): Redis {
 
 export async function connectRedis(): Promise<void> {
   try {
-    redis = new Redis(process.env.REDIS_URL || 'redis://localhost:6379', {
+    const redisUrl = process.env.REDIS_URL || 'redis://localhost:6379';
+    redis = new Redis(redisUrl, {
       password: process.env.REDIS_PASSWORD || undefined,
+      tls: redisUrl.startsWith('rediss://') ? {} : undefined,
       retryStrategy: (times) => {
         if (times > 3) return null; // stop reconnecting if Redis is unavailable
         return Math.min(times * 200, 1000);

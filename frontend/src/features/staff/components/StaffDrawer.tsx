@@ -1,13 +1,10 @@
 import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
-import {
-  X, Phone, Calendar, IndianRupee, Clock, CheckCircle, XCircle,
-  Trash2, AlertTriangle, Shield, Lock, Truck,
-} from 'lucide-react';
-import { attendanceApi, payrollApi, formatCurrency, formatDate, usersApi } from '@/lib';
+import { X, Phone, Trash2, AlertTriangle, Lock, Truck } from 'lucide-react';
+import { attendanceApi, formatDate, usersApi } from '@/lib';
 import { StaffMember } from '@/types';
-import { useAuthStore, useNotificationStore } from '@/stores';
+import { useAuthStore } from '@/stores';
 
 export interface StaffDrawerProps {
   staff: StaffMember | any;
@@ -47,16 +44,9 @@ export const StaffDrawer: React.FC<StaffDrawerProps> = ({ staff, isOpen = true, 
     enabled: !!staff?.id && isOpen,
   });
 
-  const { data: payrollData } = useQuery({
-    queryKey: ['payroll', 'staff', staff?.id],
-    queryFn: () => payrollApi.list({ staffId: staff!.id, limit: 6 }).then((r) => r.data),
-    enabled: !!staff?.id && isOpen,
-  });
-
   if (!isOpen || !staff) return null;
 
   const records = attData?.data || [];
-  const payrolls = payrollData?.data || [];
   const initials = `${staff.firstName?.[0] ?? ''}${staff.lastName?.[0] ?? ''}`;
   const fullName = `${staff.firstName} ${staff.lastName}`;
 
@@ -66,11 +56,6 @@ export const StaffDrawer: React.FC<StaffDrawerProps> = ({ staff, isOpen = true, 
     setIsDeleting(true);
     try {
       await usersApi.delete(staff.id);
-      useNotificationStore.getState().triggerScreenPopup({
-        title: 'Staff Member Deleted',
-        message: `${fullName} has been removed from the business account.`,
-        type: 'info',
-      });
       qc.invalidateQueries({ queryKey: ['users'] });
       setShowDeleteModal(false);
       if (onStaffDeleted) onStaffDeleted(staff.id);

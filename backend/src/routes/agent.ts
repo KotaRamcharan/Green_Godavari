@@ -18,7 +18,7 @@ const bodySchema = z
         mimeType: z.string().min(5).max(80),
       })
       .optional(),
-    lang: z.enum(['te-IN', 'en-IN']).default('te-IN'),
+    lang: z.enum(['auto', 'te-IN', 'en-IN']).default('auto'),
     history: z
       .array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().max(1500) }))
       .max(10)
@@ -743,7 +743,9 @@ router.post('/', async (req: AuthRequest, res: Response) => {
   const replyLangRule =
     lang === 'en-IN'
       ? 'Reply concisely in plain, natural English (1–3 short sentences), with amounts in ₹.'
-      : 'Reply concisely in simple everyday spoken Telugu (Telugu script, 1–3 short sentences), with amounts in ₹.';
+      : lang === 'te-IN'
+      ? 'Reply concisely in simple everyday spoken Telugu (Telugu script, 1–3 short sentences), with amounts in ₹.'
+      : 'LANGUAGE AUTO-DETECTION: Analyze the language of each message automatically. If the user speaks or writes mainly Telugu (Telugu script OR romanized Telugu like entha, cheyyi, pettu, unna, kavali, ki, lo, ani, ivvu, vundi, ayindi), reply in simple everyday spoken Telugu (Telugu script, 1–3 short sentences). If the user speaks or writes English, reply in plain natural English (1–3 short sentences). Always format amounts in ₹.';
 
   const systemText = `You are the hands-free voice assistant for Green Godavari (food delivery to hotels and shops).
 The signed-in user role is ${isOwner ? 'OWNER (full access)' : 'STAFF (deliveries/payments, customers, own attendance)'}.
@@ -753,7 +755,7 @@ ${replyLangRule}
 CRITICAL BEHAVIOR — DIRECT BULK EXECUTION:
 - When the user asks to record deliveries, payments, add customers, update inventory, or mark attendance (single OR bulk list of many entries at once), IMMEDIATELY call the appropriate bulk tool (record_bulk_entries, add_bulk_customers, update_bulk_inventory, mark_bulk_attendance) right away so it SAVES IMMEDIATELY without asking them to click Save or confirm!
 - Never say something was saved unless the tool returned status='saved'. Report the exact counts and summarize any skipped/ambiguous items briefly.
-- Never invent missing quantities, prices, or names. If a customer delivery omits rate (price per piece), check get_customer first to see if that customer has a previous rate for that item; if still unknown, skip that item and ask.
+- Never invent missing quantities, prices, or names, and never use generic placeholder names like "Items" with rate=1. If a customer delivery omits rate (price per piece), check get_customer first to see if that customer has a previous rate for that item; if still unknown, skip that item and ask.
 - For "all staff present" use mark_bulk_attendance with allActiveStaff=true.
 - If the user asks to open a page (e.g. inventory, ledger, delivery, attendance, staff, payroll, dashboard, settings), call navigate.
 - Today (IST) is ${todayStr}.
@@ -795,7 +797,7 @@ CRITICAL BEHAVIOR — DIRECT BULK EXECUTION:
 
     if (!apiResult.ok) {
       console.error('Assistant API error', apiResult.status, apiResult.text);
-      return res.status(502).json({ error: lang === 'en-IN' ? 'Assistant is temporarily unavailable. Please try again.' : 'అసిస్టెంట్ ప్రస్తుతం అందుబాటులో లేదు. మళ్లీ ప్రయత్నించండి.' });
+      return res.status(502).json({ error: 'Assistant is temporarily unavailable. Please try again.' });
     }
 
     const content = apiResult.data?.candidates?.[0]?.content;
@@ -808,9 +810,11 @@ CRITICAL BEHAVIOR — DIRECT BULK EXECUTION:
         .map((p) => p.text)
         .join(' ')
         .trim();
-      const fallback = lang === 'en-IN' ? 'Sorry, please say that again.' : 'క్షమించండి, మళ్లీ చెప్పండి.';
+      const finalReply = reply || (lang === 'te-IN' ? 'క్షమించండి, మళ్లీ చెప్పండి.' : 'Sorry, please say that again.');
+      const replyLang: 'te-IN' | 'en-IN' = /[\u0C00-\u0C7F]/.test(finalReply) ? 'te-IN' : 'en-IN';
       return res.json({
-        reply: reply || fallback,
+        reply: finalReply,
+        replyLang,
         actions,
         mutatedQueries: Array.from(mutatedQueries),
         navigateTo,
@@ -835,7 +839,8 @@ CRITICAL BEHAVIOR — DIRECT BULK EXECUTION:
   }
 
   return res.json({
-    reply: lang === 'en-IN' ? 'Done processing. Check the saved items below.' : 'పూర్తయింది. కింద సేవ్ అయిన వివరాలు చూడండి.',
+    reply: lang === 'te-IN' ? 'పూర్తయింది. కింద సేవ్ అయిన వివరాలు చూడండి.' : 'Done. Check the saved items below.',
+    replyLang: lang === 'te-IN' ? 'te-IN' : 'en-IN',
     actions,
     mutatedQueries: Array.from(mutatedQueries),
     navigateTo,

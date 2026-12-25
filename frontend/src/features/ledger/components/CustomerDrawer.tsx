@@ -2,11 +2,12 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   X, Plus, TrendingUp, TrendingDown, Calendar, Hotel, ShoppingBag,
-  Trash2, Edit3, ShieldAlert, AlertTriangle, Check, Lock, Package, MapPin,
+  Trash2, Edit3, AlertTriangle, Lock, Package, MapPin,
 } from 'lucide-react';
 import { LedgerEntry } from '@/types';
 import { formatCurrency, formatDate, ledgerApi } from '@/lib';
-import { useAuthStore, useNotificationStore } from '@/stores';
+import { useAuthStore } from '@/stores';
+import { EntryItemsModal, parseEntryItems } from './EntryItemsModal';
 
 export interface CustomerDrawerProps {
   name: string;
@@ -14,6 +15,7 @@ export interface CustomerDrawerProps {
   isOpen?: boolean;
   isOwner?: boolean;
   village?: string;
+  routeSuggestions?: string[];
   onClose: () => void;
   onAddEntry: () => void;
   onCustomerDeleted?: (customerName: string) => void;
@@ -26,6 +28,7 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
   isOpen = true,
   isOwner: isOwnerProp,
   village,
+  routeSuggestions = [],
   onClose,
   onAddEntry,
   onCustomerDeleted,
@@ -43,6 +46,7 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
   const [showEditModal, setShowEditModal] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
+  const [selectedEntry, setSelectedEntry] = useState<any | null>(null);
 
   // Edit form state
   const currentCategory = entries[0]?.category || 'HOTELS';
@@ -57,6 +61,7 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
   React.useEffect(() => {
     setActiveName(name);
     setEditName(name);
+    setSelectedEntry(null);
     const resolvedV = village || entries.find((e: any) => e.customer?.address)?.customer?.address || '';
     setActiveVillage(resolvedV);
     setEditVillage(resolvedV);
@@ -85,11 +90,6 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
     setIsDeleting(true);
     try {
       await ledgerApi.deleteCustomer(activeName);
-      useNotificationStore.getState().triggerScreenPopup({
-        title: 'Customer Account Removed',
-        message: `${activeName} and their ledger records were permanently deleted.`,
-        type: 'info',
-      });
       setShowDeleteModal(false);
       if (onCustomerDeleted) onCustomerDeleted(activeName);
       onClose();
@@ -118,11 +118,6 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
         category: editCategory,
         village: trimmedVillage,
         address: trimmedVillage,
-      });
-      useNotificationStore.getState().triggerScreenPopup({
-        title: 'Customer Profile Updated',
-        message: `Account details for ${trimmedNew} updated successfully.`,
-        type: 'success',
       });
       setActiveName(trimmedNew);
       setActiveVillage(trimmedVillage);
@@ -176,7 +171,7 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
         {/* Header */}
         <div
           style={{
-            padding: '1.25rem 1.5rem',
+            padding: '1rem 1.25rem',
             borderBottom: '1px solid var(--border)',
             position: 'sticky',
             top: 0,
@@ -185,14 +180,14 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            gap: '0.75rem',
+            gap: '0.625rem',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.875rem', minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flex: 1 }}>
             <div
               style={{
-                width: 44,
-                height: 44,
+                width: 40,
+                height: 40,
                 borderRadius: '0.75rem',
                 background: editCategory === 'SHOP'
                   ? 'linear-gradient(135deg, var(--gold) 0%, var(--gold-dark) 100%)'
@@ -201,27 +196,28 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                fontSize: '1.1rem',
+                fontSize: '1.05rem',
                 fontWeight: 700,
                 flexShrink: 0,
               }}
             >
               {activeName ? activeName[0].toUpperCase() : 'C'}
             </div>
-            <div style={{ minWidth: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <h3 style={{ fontSize: '1.05rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', minWidth: 0 }}>
+                <h3 style={{ fontSize: '1rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {activeName}
                 </h3>
                 <span
                   style={{
-                    fontSize: '0.65rem',
+                    fontSize: '0.62rem',
                     fontWeight: 700,
                     padding: '2px 7px',
                     borderRadius: 99,
                     background: editCategory === 'SHOP' ? 'var(--gold-subtle)' : 'var(--accent-subtle)',
                     color: editCategory === 'SHOP' ? 'var(--gold-dark)' : 'var(--accent)',
                     textTransform: 'uppercase',
+                    flexShrink: 0,
                   }}
                 >
                   {editCategory === 'SHOP' ? 'Shop' : 'Hotel'}
@@ -233,58 +229,31 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
                   <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{activeVillage}</span>
                 </div>
               )}
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+              <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
                 {entries.length} recorded {entries.length === 1 ? 'transaction' : 'transactions'}
               </span>
             </div>
           </div>
 
           {/* Header Action Buttons */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }}>
-            {isOwner ? (
-              <>
-                <button
-                  onClick={() => setShowEditModal(true)}
-                  className="btn btn-ghost btn-sm"
-                  title="Edit Customer"
-                  style={{ padding: '0.4rem 0.6rem', fontSize: '0.75rem', gap: '0.3rem', borderRadius: 6, color: 'var(--text-primary)' }}
-                >
-                  <Edit3 size={14} /> Edit
-                </button>
-                <button
-                  onClick={() => setShowDeleteModal(true)}
-                  className="btn btn-ghost btn-sm"
-                  title="Delete Customer"
-                  style={{ padding: '0.4rem 0.6rem', fontSize: '0.75rem', gap: '0.3rem', borderRadius: 6, color: 'var(--error)' }}
-                >
-                  <Trash2 size={14} /> Delete
-                </button>
-              </>
-            ) : (
-              <span
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.3rem',
-                  fontSize: '0.7rem',
-                  padding: '3px 8px',
-                  borderRadius: 6,
-                  background: 'rgba(0,0,0,0.04)',
-                  color: 'var(--text-muted)',
-                }}
-                title="Only Business Owner has permissions to edit or delete customer accounts"
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexShrink: 0 }}>
+            {isOwner && (
+              <button
+                onClick={() => setShowEditModal(true)}
+                className="btn btn-ghost btn-sm"
+                title="Edit Customer"
+                style={{ minHeight: 34, height: 34, padding: '0 0.7rem', fontSize: '0.75rem', gap: '0.3rem', borderRadius: 99, color: 'var(--text-primary)' }}
               >
-                <Lock size={11} /> Staff Mode
-              </span>
+                <Edit3 size={14} /> Edit
+              </button>
             )}
 
             <button
               onClick={onClose}
-              className="btn btn-ghost btn-sm"
-              style={{ borderRadius: '50%', padding: '0.4rem', lineHeight: 0 }}
+              className="gg-icon-btn"
               aria-label="Close drawer"
             >
-              <X size={18} />
+              <X size={16} />
             </button>
           </div>
         </div>
@@ -395,110 +364,96 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                {withRunningBalance.map((e, idx) => (
-                  <div
-                    key={e.id || idx}
-                    style={{
-                      padding: '0.75rem',
-                      borderRadius: '0.5rem',
-                      border: '1px solid var(--border)',
-                      background: 'rgba(0, 0, 0, 0.01)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '0.75rem',
-                    }}
-                  >
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', fontWeight: 600, flexWrap: 'wrap' }}>
-                        <Calendar size={13} style={{ color: 'var(--text-secondary)' }} />
-                        <span>{formatDate(e.date)}</span>
-                        {e.totalPieces ? (
-                          <span
-                            style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '0.25rem',
-                              fontSize: '0.68rem',
-                              fontWeight: 700,
-                              padding: '1px 6px',
-                              borderRadius: 4,
-                              background: 'var(--accent-subtle)',
-                              color: 'var(--accent)',
-                              border: '1px solid var(--accent-glow)',
-                            }}
-                          >
-                            <Package size={11} /> {e.totalPieces} pcs
-                          </span>
-                        ) : null}
-                      </div>
+                {withRunningBalance.map((e: any, idx) => {
+                  const rowKey = String(e.id || idx);
+                  const parsedItems = parseEntryItems(e);
+                  const totalPcs = parsedItems.reduce((s, it) => s + it.pieces, 0);
+                  const rawNote = e.note || e.description || '';
 
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginTop: '0.2rem', flexWrap: 'wrap' }}>
-                        <span
-                          style={{
-                            fontSize: '0.7rem',
-                            fontWeight: 600,
-                            padding: '1px 6px',
-                            borderRadius: '4px',
-                            background: e.category === 'SHOP' ? 'var(--gold-subtle)' : 'var(--accent-subtle)',
-                            color: e.category === 'SHOP' ? 'var(--gold-dark)' : 'var(--accent)',
-                          }}
-                        >
-                          {e.category === 'SHOP' ? 'Shop' : 'Hotels'}
-                        </span>
-                        {e.note && (
-                          <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
-                            · {e.note}
-                          </span>
-                        )}
-                      </div>
-
-                      {/* Item piece counts breakdown chips */}
-                      {e.items && e.items.length > 0 && (
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem', marginTop: '0.4rem' }}>
-                          {e.items.map((it: any, i: number) => (
+                  return (
+                    <button
+                      key={rowKey}
+                      type="button"
+                      onClick={() => setSelectedEntry(e)}
+                      style={{
+                        width: '100%',
+                        padding: '0.75rem',
+                        borderRadius: '0.625rem',
+                        border: '1px solid var(--border)',
+                        background: 'var(--bg-raised)',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '0.75rem',
+                        textAlign: 'left',
+                        font: 'inherit',
+                        transition: 'border-color 0.15s, background 0.15s',
+                      }}
+                    >
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', fontWeight: 600, flexWrap: 'wrap', color: 'var(--text-primary)' }}>
+                          <Calendar size={13} style={{ color: 'var(--text-secondary)' }} />
+                          <span>{formatDate(e.date)}</span>
+                          {totalPcs > 0 && (
                             <span
-                              key={i}
                               style={{
-                                fontSize: '0.68rem',
-                                fontWeight: 600,
-                                padding: '2px 7px',
-                                borderRadius: 4,
-                                background: '#FFFFFF',
-                                border: '1px solid var(--border)',
-                                color: 'var(--text-primary)',
                                 display: 'inline-flex',
                                 alignItems: 'center',
                                 gap: '0.25rem',
+                                fontSize: '0.68rem',
+                                fontWeight: 700,
+                                padding: '1px 6px',
+                                borderRadius: 99,
+                                background: 'var(--accent-subtle)',
+                                color: 'var(--accent)',
+                                border: '1px solid var(--accent-glow)',
                               }}
                             >
-                              <span>{it.name === 'Puri' ? '🥟' : it.name === 'Parota' ? '🫓' : it.name === 'Chapathi' ? '🥞' : '📦'}</span>
-                              <span>{it.name}:</span>
-                              <strong style={{ color: 'var(--accent)' }}>{it.pieces} pcs</strong>
-                              {it.rate ? <span style={{ color: 'var(--text-muted)' }}>@ ₹{it.rate}</span> : null}
+                              <Package size={11} /> {totalPcs} pcs
                             </span>
-                          ))}
+                          )}
                         </div>
-                      )}
-                    </div>
 
-                    <div style={{ textAlign: 'right' }}>
-                      <div
-                        style={{
-                          fontWeight: 700,
-                          fontSize: '0.95rem',
-                          color: e.type === 'CREDIT' ? 'var(--success)' : 'var(--error)',
-                          fontFamily: 'var(--font-display)',
-                        }}
-                      >
-                        {e.type === 'CREDIT' ? '+' : '−'} {formatCurrency(e.amount)}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginTop: '0.2rem', flexWrap: 'wrap' }}>
+                          <span
+                            style={{
+                              fontSize: '0.68rem',
+                              fontWeight: 600,
+                              padding: '1px 6px',
+                              borderRadius: 99,
+                              background: e.type === 'CREDIT' ? 'var(--success-bg)' : (e.category === 'SHOP' ? 'var(--gold-subtle)' : 'var(--accent-subtle)'),
+                              color: e.type === 'CREDIT' ? 'var(--success)' : (e.category === 'SHOP' ? 'var(--gold-dark)' : 'var(--accent)'),
+                            }}
+                          >
+                            {e.type === 'CREDIT' ? 'Payment' : (e.category === 'SHOP' ? 'Shop Bill' : 'Hotel Bill')}
+                          </span>
+                          {rawNote && (
+                            <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 220 }}>
+                              · {rawNote}
+                            </span>
+                          )}
+                        </div>
                       </div>
-                      <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>
-                        bal: {formatCurrency(e.runningBalance)}
+
+                      <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                        <div
+                          style={{
+                            fontWeight: 700,
+                            fontSize: '0.95rem',
+                            color: e.type === 'CREDIT' ? 'var(--success)' : 'var(--error)',
+                            fontFamily: 'var(--font-display)',
+                          }}
+                        >
+                          {e.type === 'CREDIT' ? '+' : '−'} {formatCurrency(e.amount)}
+                        </div>
+                        <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary)' }}>
+                          bal: {formatCurrency(e.runningBalance)}
+                        </div>
                       </div>
-                    </div>
-                  </div>
-                ))}
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -742,14 +697,20 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
 
                   <div className="form-group">
                     <label className="input-label" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                      <MapPin size={13} style={{ color: 'var(--accent)' }} /> Village / City
+                      <MapPin size={13} style={{ color: 'var(--accent)' }} /> Route / Village / Area
                     </label>
                     <input
                       className="input"
+                      list="gg-drawer-route-suggestions"
                       value={editVillage}
                       onChange={(e) => setEditVillage(e.target.value)}
-                      placeholder="e.g. Morampudi, Rajahmundry"
+                      placeholder="e.g. Morampudi, Danavaipeta, Kakinada Road"
                     />
+                    {routeSuggestions.length > 0 && (
+                      <datalist id="gg-drawer-route-suggestions">
+                        {routeSuggestions.map((r) => <option key={r} value={r} />)}
+                      </datalist>
+                    )}
                   </div>
 
                   <div className="form-group">
@@ -820,6 +781,7 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
           )}
         </AnimatePresence>
       </motion.aside>
+      <EntryItemsModal entry={selectedEntry} customerName={activeName} onClose={() => setSelectedEntry(null)} />
     </AnimatePresence>
   );
 };

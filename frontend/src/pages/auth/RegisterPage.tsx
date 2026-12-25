@@ -6,7 +6,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import {
-  Eye, EyeOff, Zap, ArrowRight, Building2, User, Mail,
+  Eye, EyeOff, ArrowRight, Building2, User, Mail,
   Phone, Lock, CheckCircle2, Loader2, Shield,
 } from 'lucide-react';
 import { authApi } from '@/lib';
@@ -248,7 +248,7 @@ export default function RegisterPage() {
                     className="input"
                     id="register-phone"
                     type="tel"
-                    placeholder="+91 9876543210"
+                    placeholder="+91 XXXXX XXXXX"
                     autoComplete="tel"
                   />
                 </div>

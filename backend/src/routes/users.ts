@@ -5,8 +5,10 @@ import bcrypt from 'bcryptjs';
 const generateTempPassword = () => `${crypto.randomBytes(6).toString('base64url')}!1A`;
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
+import { revokeAllUserTokens } from '../lib/jwt';
 import { authenticate, requireOwner, AuthRequest } from '../middleware/auth';
-import { cacheGet, cacheSet, cacheDelPattern } from '../lib/redis';
+import { cacheGet, cacheSet, cacheDel, cacheDelPattern } from '../lib/redis';
+import { disconnectUser } from '../socket';
 
 const router = Router();
 router.use(authenticate);
@@ -19,13 +21,13 @@ router.use(authenticate);
  *     tags: [Users]
  */
 router.get('/', requireOwner, async (req: AuthRequest, res: Response) => {
-  const { page = '1', limit = '20', search, departmentId, isActive, role } = req.query as Record<string, string>;
+  const { page = '1', limit = '20', search, isActive, role } = req.query as Record<string, string>;
   const take = Math.max(1, Math.min(parseInt(limit) || 20, 100));
   const parsedPage = Math.max(1, parseInt(page) || 1);
   const skip = (parsedPage - 1) * take;
   const bizId = req.user!.businessId;
 
-  const cacheKey = `users:list:${bizId}:${search || ''}:${departmentId || ''}:${isActive ?? ''}:${role || ''}:${parsedPage}:${take}`;
+  const cacheKey = `users:list:${bizId}:${search || ''}:${isActive ?? ''}:${role || ''}:${parsedPage}:${take}`;
   const cached = await cacheGet(cacheKey);
   if (cached) return res.json(cached);
 
@@ -44,7 +46,6 @@ router.get('/', requireOwner, async (req: AuthRequest, res: Response) => {
       { employeeCode: { contains: search, mode: 'insensitive' } },
     ];
   }
-  if (departmentId) where.departmentId = departmentId;
   if (isActive !== undefined) where.isActive = isActive === 'true';
 
   const [users, total] = await Promise.all([
@@ -55,7 +56,6 @@ router.get('/', requireOwner, async (req: AuthRequest, res: Response) => {
         role: true, designation: true, employeeCode: true,
         avatarUrl: true, phone: true, assignedVehicle: true, isActive: true, joiningDate: true,
         baseSalary: true, permissions: true, lastSeenAt: true,
-        department: { select: { id: true, name: true } },
         branch: { select: { id: true, name: true } },
         _count: { select: { attendance: true } },
       },
@@ -82,30 +82,12 @@ const createStaffSchema = z.object({
   dailyWage: z.coerce.number().optional(),
   baseSalary: z.coerce.number().nonnegative().optional(),
   joiningDate: z.string().optional(),
-  departmentId: z.string().optional(),
-  departmentName: z.string().optional(),
   branchId: z.string().optional(),
   permissions: z.array(z.string()).default([]),
   role: z.literal('STAFF').default('STAFF'),
 }).refine((d) => (d.phone && d.phone.trim().length > 0) || (d.email && d.email.trim().length > 0), {
   message: 'Please provide either a mobile number or email address to create the staff account.',
   path: ['phone'],
-});
-
-/**
- * @swagger
- * /users/departments:
- *   get:
- *     summary: List all departments for the business
- *     tags: [Users]
- */
-router.get('/departments', requireOwner, async (req: AuthRequest, res: Response) => {
-  const departments = await prisma.department.findMany({
-    where: { businessId: req.user!.businessId },
-    select: { id: true, name: true, description: true },
-    orderBy: { name: 'asc' },
-  });
-  return res.json({ data: departments });
 });
 
 /**
@@ -159,21 +141,6 @@ router.post('/', requireOwner, async (req: AuthRequest, res: Response) => {
   // Calculate baseSalary from dailyWage if needed
   const baseSalary = result.data.baseSalary ?? (result.data.dailyWage ? result.data.dailyWage * 26 : 0);
 
-  // Resolve or create Department if departmentName given
-  let departmentId = result.data.departmentId;
-  if (!departmentId && result.data.departmentName?.trim()) {
-    const trimmedDept = result.data.departmentName.trim();
-    let existingDept = await prisma.department.findFirst({
-      where: { businessId: req.user!.businessId, name: { equals: trimmedDept, mode: 'insensitive' } },
-    });
-    if (!existingDept) {
-      existingDept = await prisma.department.create({
-        data: { businessId: req.user!.businessId, name: trimmedDept },
-      });
-    }
-    departmentId = existingDept.id;
-  }
-
   // Staff Account Password
   const plainPassword = result.data.password?.trim() || generateTempPassword();
   const passwordHash = await bcrypt.hash(plainPassword, 12);
@@ -188,18 +155,17 @@ router.post('/', requireOwner, async (req: AuthRequest, res: Response) => {
       designation: result.data.designation?.trim() || 'Staff',
       employeeCode: result.data.employeeCode?.trim() || null,
       baseSalary,
-      departmentId,
       branchId: result.data.branchId,
       permissions: result.data.permissions,
       role: 'STAFF',
       businessId: req.user!.businessId,
       passwordHash,
+      mustChangePassword: true,
       joiningDate: result.data.joiningDate ? new Date(result.data.joiningDate) : new Date(),
     },
     select: {
       id: true, email: true, firstName: true, lastName: true,
       role: true, designation: true, employeeCode: true, permissions: true, assignedVehicle: true, phone: true, baseSalary: true,
-      department: { select: { id: true, name: true } },
     },
   });
 
@@ -241,7 +207,6 @@ router.get('/:id', async (req: AuthRequest, res: Response) => {
       role: true, designation: true, employeeCode: true,
       avatarUrl: true, phone: true, assignedVehicle: true, isActive: true, joiningDate: true,
       baseSalary: true, permissions: true, lastSeenAt: true, darkMode: true, language: true,
-      department: { select: { id: true, name: true } },
       branch: { select: { id: true, name: true } },
     },
   });
@@ -272,7 +237,7 @@ router.patch('/:id', async (req: AuthRequest, res: Response) => {
   if (!targetUser) return res.status(404).json({ error: 'User not found' });
 
   const allowedFields = isOwner
-    ? ['firstName', 'lastName', 'phone', 'assignedVehicle', 'designation', 'baseSalary', 'permissions', 'departmentId', 'branchId', 'isActive', 'employeeCode', 'joiningDate']
+    ? ['firstName', 'lastName', 'phone', 'assignedVehicle', 'designation', 'baseSalary', 'permissions', 'branchId', 'isActive', 'employeeCode', 'joiningDate']
     : ['firstName', 'lastName', 'phone', 'darkMode', 'language', 'avatarUrl'];
 
   const data: Record<string, unknown> = {};
@@ -282,6 +247,13 @@ router.patch('/:id', async (req: AuthRequest, res: Response) => {
   if (data.joiningDate) data.joiningDate = new Date(data.joiningDate as string);
 
   const user = await prisma.user.update({ where: { id: targetUser.id }, data });
+  if (isOwner && data.isActive === false) {
+    await revokeAllUserTokens(targetUser.id);
+    await cacheSet(`auth:status:${targetId}`, 'revoked', 960).catch(() => {});
+    disconnectUser(targetUser.id);
+  } else if (isOwner && data.isActive === true) {
+    await cacheDel(`auth:status:${targetId}`).catch(() => {});
+  }
   cacheDelPattern(`user:${targetId}`).catch(() => {});
   cacheDelPattern('users:*').catch(() => {});
   const { passwordHash: _hash, twoFASecret: _secret, ...safeUser } = user;
@@ -303,7 +275,8 @@ router.post('/:id/reset-password', requireOwner, async (req: AuthRequest, res: R
 
   const tempPassword = generateTempPassword();
   const passwordHash = await bcrypt.hash(tempPassword, 12);
-  await prisma.user.update({ where: { id: targetUser.id }, data: { passwordHash } });
+  await prisma.user.update({ where: { id: targetUser.id }, data: { passwordHash, mustChangePassword: true } });
+  await revokeAllUserTokens(targetUser.id);
   cacheDelPattern(`user:${targetUser.id}`).catch(() => {});
   cacheDelPattern('users:*').catch(() => {});
   return res.json({ tempPassword, message: 'Password reset. Share with staff securely.' });
@@ -326,9 +299,12 @@ router.post('/:id/deactivate', requireOwner, async (req: AuthRequest, res: Respo
   }
 
   await prisma.user.update({ where: { id: targetUser.id }, data: { isActive: false } });
+  await revokeAllUserTokens(targetUser.id);
+  await cacheSet(`auth:status:${targetUser.id}`, 'revoked', 960).catch(() => {});
+  disconnectUser(targetUser.id);
   cacheDelPattern(`user:${targetUser.id}`).catch(() => {});
   cacheDelPattern('users:*').catch(() => {});
-  return res.json({ message: 'Staff account deactivated' });
+  return res.json({ message: 'Staff account deactivated and app access revoked.' });
 });
 
 /**
@@ -348,17 +324,21 @@ router.delete('/:id', requireOwner, async (req: AuthRequest, res: Response) => {
     return res.status(403).json({ error: 'Cannot delete the business owner' });
   }
 
-  // Delete dependent records atomically
+  // Revoke all active tokens and delete dependent records atomically
+  await revokeAllUserTokens(targetId);
   await prisma.$transaction([
+    prisma.refreshToken.deleteMany({ where: { userId: targetId } }),
     prisma.attendance.deleteMany({ where: { staffId: targetId } }),
     prisma.payrollRecord.deleteMany({ where: { staffId: targetId } }),
     prisma.message.deleteMany({ where: { OR: [{ senderId: targetId }, { receiverId: targetId }] } }),
     prisma.user.delete({ where: { id: targetId } }),
   ]);
 
+  await cacheSet(`auth:status:${targetId}`, 'revoked', 960).catch(() => {});
+  disconnectUser(targetId);
   cacheDelPattern(`user:${targetId}`).catch(() => {});
   cacheDelPattern('users:*').catch(() => {});
-  return res.json({ message: 'Staff member permanently deleted' });
+  return res.json({ message: 'Staff member permanently deleted and app access revoked.' });
 });
 
 export default router;

@@ -1,28 +1,32 @@
 import AnimatedLogo from '@/components/ui/AnimatedLogo';
+import { InstallAppPrompt } from '@/components/ui';
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Eye, EyeOff, Zap, ArrowRight, Shield, Loader2 } from 'lucide-react';
+import { Eye, EyeOff, ArrowRight, Loader2 } from 'lucide-react';
 import { authApi } from '@/lib';
 import { useAuthStore } from '@/stores';
 
 const loginSchema = z.object({
   email: z.string().min(1, 'Email or mobile number is required'),
   password: z.string().min(1, 'Password is required'),
-  totpCode: z.string().optional(),
   portal: z.enum(['owner', 'staff']),
 });
 type LoginForm = z.infer<typeof loginSchema>;
 
 export default function LoginPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { setAuth } = useAuthStore();
   const [showPass, setShowPass] = useState(false);
-  const [twoFARequired, setTwoFARequired] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(() =>
+    searchParams.get('reason') === 'removed'
+      ? 'Your access to Green Godavari has been removed by the owner.'
+      : ''
+  );
   const [activePortal, setActivePortal] = useState<'owner' | 'staff'>('owner');
 
   const { register, handleSubmit, formState: { errors, isSubmitting }, setValue } = useForm<LoginForm>({
@@ -33,7 +37,7 @@ export default function LoginPage() {
   const onSubmit = async (data: LoginForm) => {
     setError('');
     try {
-      const res = await authApi.login(data.email, data.password, data.totpCode);
+      const res = await authApi.login(data.email, data.password);
       const { user, accessToken, refreshToken } = res.data;
 
       // Validate portal match
@@ -45,20 +49,17 @@ export default function LoginPage() {
       }
 
       setAuth(user, accessToken, refreshToken);
-      navigate(user.role === 'OWNER' ? '/owner/dashboard' : '/staff/customers');
-    } catch (err: any) {
-      if (err.response?.data?.twoFARequired) {
-        setTwoFARequired(true);
+      if (user.mustChangePassword) {
+        navigate('/change-password', { replace: true });
       } else {
-        setError(err.response?.data?.error || 'Login failed. Try again.');
+        navigate(user.role === 'OWNER' ? '/owner/dashboard' : '/staff/customers');
       }
+    } catch (err: any) {
+      setError(err.response?.data?.error || 'Login failed. Try again.');
     }
   };
 
   const isOwner = activePortal === 'owner';
-  const demoEmail = isOwner ? import.meta.env.VITE_DEMO_OWNER_EMAIL : import.meta.env.VITE_DEMO_STAFF_EMAIL;
-  const demoPassword = isOwner ? import.meta.env.VITE_DEMO_OWNER_PASSWORD : import.meta.env.VITE_DEMO_STAFF_PASSWORD;
-  const hasDemoCreds = Boolean(demoEmail && demoPassword);
 
   return (
     <div className="auth-container">
@@ -132,20 +133,28 @@ export default function LoginPage() {
           <form onSubmit={handleSubmit(onSubmit)} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             <div className="form-group">
               <label className="input-label">
-                {isOwner ? 'Email' : 'Mobile Number or Email'}
+                Mobile Number or Email
               </label>
               <input
                 {...register('email')}
                 className="input"
                 type="text"
-                placeholder={isOwner ? "owner@company.com" : "staff@company.com"}
+                placeholder="Enter mobile number or email"
                 autoComplete="username"
               />
               {errors.email && <span className="input-error">{errors.email.message}</span>}
             </div>
 
             <div className="form-group">
-              <label className="input-label">Password</label>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <label className="input-label" style={{ marginBottom: 0 }}>Password</label>
+                <Link
+                  to="/forgot-password"
+                  style={{ fontSize: '0.76rem', color: 'var(--accent)', fontWeight: 600, textDecoration: 'none' }}
+                >
+                  Forgot password?
+                </Link>
+              </div>
               <div style={{ position: 'relative' }}>
                 <input
                   {...register('password')}
@@ -169,22 +178,6 @@ export default function LoginPage() {
               {errors.password && <span className="input-error">{errors.password.message}</span>}
             </div>
 
-            {twoFARequired && (
-              <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} className="form-group">
-                <label className="input-label" style={{ display: 'flex', alignItems: 'center', gap: '0.375rem' }}>
-                  <Shield size={13} /> 2FA Code (Authenticator)
-                </label>
-                <input
-                  {...register('totpCode')}
-                  className="input"
-                  type="text"
-                  placeholder="000000"
-                  maxLength={6}
-                  autoFocus
-                />
-              </motion.div>
-            )}
-
             <button
               type="submit"
               disabled={isSubmitting}
@@ -199,42 +192,6 @@ export default function LoginPage() {
             </button>
           </form>
 
-          {/* Demo Portal Login (only shown when local .env demo credentials are configured) */}
-          {hasDemoCreds && (
-            <div style={{
-              marginTop: '1.125rem',
-              padding: '0.75rem',
-              borderRadius: 10,
-              background: 'var(--bg-overlay)',
-              border: '1px solid var(--border)',
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
-                  <div style={{ fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                    <Zap size={13} style={{ color: isOwner ? 'var(--owner-primary)' : 'var(--staff-accent-raw)' }} />
-                    {isOwner ? 'Demo Owner Login' : 'Demo Staff Login'}
-                  </div>
-                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', marginTop: '0.15rem' }}>
-                    {demoEmail}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  id={isOwner ? 'demo-owner-login-btn' : 'demo-staff-login-btn'}
-                  disabled={isSubmitting}
-                  className="btn btn-outline btn-sm"
-                  onClick={() => {
-                    setValue('email', demoEmail);
-                    setValue('password', demoPassword);
-                    void onSubmit({ email: demoEmail, password: demoPassword, portal: activePortal });
-                  }}
-                >
-                  Use Demo
-                </button>
-              </div>
-            </div>
-          )}
-
           {isOwner && (
             <div style={{ textAlign: 'center', marginTop: '1.25rem', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
               New business?{' '}
@@ -245,7 +202,9 @@ export default function LoginPage() {
           )}
         </div>
 
-        <p style={{ textAlign: 'center', marginTop: '1.5rem', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+        <InstallAppPrompt />
+
+        <p style={{ textAlign: 'center', marginTop: '1.25rem', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
           © Green Godavari Business System
         </p>
       </motion.div>

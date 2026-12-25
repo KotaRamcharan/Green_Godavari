@@ -1,14 +1,14 @@
 import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { X, UserPlus, Hotel, ShoppingBag, IndianRupee, Loader2, MapPin } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { X, UserPlus, Hotel, ShoppingBag, Loader2, MapPin } from 'lucide-react';
 import { ledgerApi } from '@/lib';
 import { LedgerCategory } from '@/types';
-import { useNotificationStore } from '@/stores';
 
 export interface NewCustomerModalProps {
   isOpen: boolean;
   onClose: () => void;
   defaultCategory?: LedgerCategory;
+  routeSuggestions?: string[];
   onSuccess?: (customerName: string) => void;
 }
 
@@ -16,6 +16,7 @@ export const NewCustomerModal: React.FC<NewCustomerModalProps> = ({
   isOpen,
   onClose,
   defaultCategory = 'HOTELS',
+  routeSuggestions = [],
   onSuccess,
 }) => {
   const [name, setName] = useState('');
@@ -78,11 +79,6 @@ export const NewCustomerModal: React.FC<NewCustomerModalProps> = ({
       }
 
       if (onSuccess) onSuccess(trimmed);
-      useNotificationStore.getState().triggerScreenPopup({
-        title: 'Customer Added',
-        message: `${trimmed} (${category === 'SHOP' ? 'Shop' : 'Hotel'}) registered successfully.`,
-        type: 'success',
-      });
       onClose();
     } catch (err: any) {
       setError(err.response?.data?.error || err.message || 'Failed to create customer account');
@@ -183,21 +179,27 @@ export const NewCustomerModal: React.FC<NewCustomerModalProps> = ({
               className="input"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Hotel Grand Godavari"
+              placeholder="Customer or business name"
               autoFocus
             />
           </div>
 
           <div className="form-group">
             <label className="input-label" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-              <MapPin size={13} style={{ color: 'var(--accent)' }} /> Village / City
+              <MapPin size={13} style={{ color: 'var(--accent)' }} /> Route / Village / Area
             </label>
             <input
               className="input"
+              list="gg-route-suggestions"
               value={village}
               onChange={(e) => setVillage(e.target.value)}
-              placeholder="e.g. Morampudi, Rajahmundry, Kakinada..."
+              placeholder="e.g. Morampudi, Danavaipeta, Kakinada Road"
             />
+            {routeSuggestions.length > 0 && (
+              <datalist id="gg-route-suggestions">
+                {routeSuggestions.map((r) => <option key={r} value={r} />)}
+              </datalist>
+            )}
           </div>
 
           <div className="form-group">

@@ -8,11 +8,11 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useAuthStore } from '@/stores';
 import {
   ClipboardCheck, BookOpen,
-  LogOut, Menu, ChevronDown, Hotel, ShoppingBag,
-  Users, Building2, Store, CalendarCheck2, LayoutGrid,
+  LogOut, Menu, ChevronDown, KeyRound,
+  Users, CalendarCheck2, LayoutGrid,
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
-import { MobileBottomNav, NotificationBellButton, ScreenPopups } from '@/components/ui';
+import { MobileBottomNav } from '@/components/ui';
 
 const NAV_ITEMS = [
   { to: '/staff/delivery', icon: Truck, label: 'Deliver' },
@@ -180,7 +180,15 @@ export default function StaffLayout() {
           );
         })}
 
-        <div style={{ marginTop: 'auto', paddingTop: '1rem', borderTop: '1px solid var(--border)' }}>
+        <div style={{ marginTop: 'auto', paddingTop: '1rem', borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+          <NavLink
+            to="/change-password"
+            onClick={() => setSidebarOpen(false)}
+            className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
+          >
+            <KeyRound size={16} />
+            Change Password
+          </NavLink>
           <button className="nav-item" onClick={() => { logout(); navigate('/login'); }}
             style={{ color: 'var(--error)' }}>
             <LogOut size={16} />
@@ -214,9 +222,6 @@ export default function StaffLayout() {
 
   return (
     <div className="page-layout">
-      {/* Floating On-Screen Popups */}
-      <ScreenPopups />
-
       <Sidebar />
 
       {/* Mobile sidebar overlay */}
@@ -253,8 +258,6 @@ export default function StaffLayout() {
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
-            {/* On-Screen Notifications Bell */}
-            <NotificationBellButton />
             <div style={{
               display: 'flex', alignItems: 'center', gap: '0.45rem',
               padding: '0.35rem 0.65rem', borderRadius: 8,

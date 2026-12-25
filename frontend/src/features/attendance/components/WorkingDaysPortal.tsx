@@ -1,19 +1,14 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import {
   CalendarDays, ChevronLeft, ChevronRight, CheckCircle2,
-  AlertCircle, Sparkles, Sliders, Info, ShieldCheck, RefreshCw,
-  Sun, Moon, Coffee, HeartHandshake,
+  Sparkles, Sliders, Info, ShieldCheck,
 } from 'lucide-react';
 import {
   getWorkingDaysConfig, saveWorkingDaysConfig, calculateWorkingDaysInMonth,
-  getDayStatus, MonthWorkingDaysConfig, DayScheduleType,
+  getDayStatus, MonthWorkingDaysConfig, DayScheduleType, MONTH_NAMES,
+  businessApi,
 } from '@/lib';
-
-const MONTH_NAMES = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
-];
 
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -38,14 +33,36 @@ export const WorkingDaysPortal: React.FC<WorkingDaysPortalProps> = ({
     getWorkingDaysConfig(initialYear, initialMonth)
   );
   const [savedSuccess, setSavedSuccess] = useState(false);
-  const [selectedDayForEdit, setSelectedDayForEdit] = useState<string | null>(null);
-  const [customHolidayName, setCustomHolidayName] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
 
-  // Reload config when year or month changes
+  // Load persisted config from PostgreSQL when year or month changes
   useEffect(() => {
-    const loaded = getWorkingDaysConfig(year, month);
-    setConfig(loaded);
-    setSelectedDayForEdit(null);
+    let active = true;
+    const localDefault = getWorkingDaysConfig(year, month);
+    setConfig(localDefault);
+    setSaveError('');
+    businessApi
+      .getWorkingDays(year, month)
+      .then((res) => {
+        if (!active || !res.data?.data) return;
+        const remote = res.data.data;
+        const merged: MonthWorkingDaysConfig = {
+          year: remote.year,
+          month: remote.month,
+          targetWorkingDays: remote.targetWorkingDays,
+          weeklyOffDays: Array.isArray(remote.weeklyOffDays) ? remote.weeklyOffDays : [0],
+          overrides: (remote.overrides && typeof remote.overrides === 'object') ? remote.overrides : {},
+          policyName: remote.policyName || localDefault.policyName,
+          updatedAt: remote.updatedAt || new Date().toISOString(),
+        };
+        saveWorkingDaysConfig(merged);
+        setConfig(merged);
+      })
+      .catch(() => {
+        // Keep default local config if offline
+      });
+    return () => { active = false; };
   }, [year, month]);
 
   // Derived calendar info
@@ -116,12 +133,40 @@ export const WorkingDaysPortal: React.FC<WorkingDaysPortalProps> = ({
     setConfig(updated);
   };
 
-  // Handle Save
-  const handleSave = () => {
-    saveWorkingDaysConfig(config);
-    setSavedSuccess(true);
-    if (onSaved) onSaved(config);
-    setTimeout(() => setSavedSuccess(false), 3500);
+  // Handle Save (persist to PostgreSQL)
+  const handleSave = async () => {
+    setSaving(true);
+    setSaveError('');
+    try {
+      const res = await businessApi.saveWorkingDays({
+        year: config.year,
+        month: config.month,
+        targetWorkingDays: config.targetWorkingDays,
+        weeklyOffDays: config.weeklyOffDays,
+        overrides: config.overrides,
+        policyName: config.policyName,
+      });
+      const saved = res.data?.data;
+      const finalCfg: MonthWorkingDaysConfig = saved
+        ? {
+            ...config,
+            targetWorkingDays: saved.targetWorkingDays,
+            weeklyOffDays: saved.weeklyOffDays,
+            overrides: saved.overrides || {},
+            policyName: saved.policyName,
+            updatedAt: saved.updatedAt || new Date().toISOString(),
+          }
+        : config;
+      saveWorkingDaysConfig(finalCfg);
+      setConfig(finalCfg);
+      setSavedSuccess(true);
+      if (onSaved) onSaved(finalCfg);
+      setTimeout(() => setSavedSuccess(false), 3500);
+    } catch (err: any) {
+      setSaveError(err.response?.data?.error || 'Could not save working days. Please retry.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   // Stepper for target working days
@@ -526,7 +571,12 @@ export const WorkingDaysPortal: React.FC<WorkingDaysPortalProps> = ({
       </div>
 
       {/* ── Save / Apply Button ─────────────────────────── */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '0.5rem' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '0.5rem', flexWrap: 'wrap' }}>
+        {saveError && (
+          <div style={{ color: 'var(--error)', fontWeight: 600, fontSize: '0.82rem' }}>
+            {saveError}
+          </div>
+        )}
         {savedSuccess && (
           <motion.div
             initial={{ opacity: 0, x: 10 }}
@@ -534,22 +584,23 @@ export const WorkingDaysPortal: React.FC<WorkingDaysPortalProps> = ({
             exit={{ opacity: 0 }}
             style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: '#16a34a', fontWeight: 700, fontSize: '0.85rem' }}
           >
-            <CheckCircle2 size={16} /> Saved & Applied to Payroll!
+            <CheckCircle2 size={16} /> Saved to Cloud &amp; Applied!
           </motion.div>
         )}
 
         {isModal && onClose && (
-          <button onClick={onClose} className="btn btn-ghost btn-sm">
+          <button onClick={onClose} className="btn btn-ghost btn-sm" disabled={saving}>
             Close
           </button>
         )}
 
         <button
           onClick={handleSave}
+          disabled={saving}
           className="btn btn-primary-owner"
           style={{ gap: '0.5rem', padding: '0.625rem 1.5rem', fontWeight: 700, fontSize: '0.875rem' }}
         >
-          <Sparkles size={16} /> Save & Apply Working Days
+          <Sparkles size={16} /> {saving ? 'Saving...' : 'Save & Apply Working Days'}
         </button>
       </div>
     </div>

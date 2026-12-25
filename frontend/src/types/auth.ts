@@ -10,7 +10,7 @@ export interface User {
   businessName?: string;
   avatarUrl?: string;
   permissions: string[];
-  isTwoFAEnabled: boolean;
+  mustChangePassword?: boolean;
   language: string;
   darkMode: boolean;
 }

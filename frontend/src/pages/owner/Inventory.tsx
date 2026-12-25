@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Plus, Search, X, Loader2, AlertTriangle, PackagePlus, PackageMinus, RotateCcw } from 'lucide-react';
-import { useForm } from 'react-hook-form';
+import { Plus, Search, AlertTriangle, PackagePlus } from 'lucide-react';
 import { inventoryApi } from '@/lib';
 import { StockModal, AddItemModal } from '@/features/inventory';
 
@@ -42,8 +41,6 @@ export default function InventoryPage() {
     mutationFn: (d: any) => inventoryApi.create(d),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['inventory'] }); setAddModal(false); },
   });
-
-  const { register, handleSubmit, reset } = useForm<any>({ defaultValues: { unit: 'pcs', lowStockThreshold: 10 } });
 
   const items = (data?.data || []).filter((it: any) =>
     !search || it.name?.toLowerCase().includes(search.toLowerCase()) || it.category?.toLowerCase().includes(search.toLowerCase())

@@ -1,4 +1,5 @@
 import { io, Socket } from 'socket.io-client';
+import { useAuthStore } from '@/stores';
 
 let socket: Socket | null = null;
 
@@ -14,7 +15,19 @@ export function initSocket(token: string): Socket {
 
   socket.on('connect', () => console.log('⚡ Socket connected:', socket?.id));
   socket.on('disconnect', (reason) => console.log('Socket disconnected:', reason));
-  socket.on('connect_error', (err) => console.error('Socket error:', err.message));
+  socket.on('connect_error', (err) => {
+    console.error('Socket error:', err.message);
+    if (/removed|deactivated/i.test(err.message)) {
+      useAuthStore.getState().logout();
+      disconnectSocket();
+      window.location.href = '/login?reason=removed';
+    }
+  });
+  socket.on('auth:revoked', () => {
+    useAuthStore.getState().logout();
+    disconnectSocket();
+    window.location.href = '/login?reason=removed';
+  });
 
   return socket;
 }

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import { useEffect } from 'react';
 import { useAuthStore } from '@/stores';
 import { initSocket } from '@/lib';
 import { AppRoutes } from '@/routes';

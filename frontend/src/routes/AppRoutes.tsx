@@ -10,6 +10,8 @@ import { OwnerLayout, StaffLayout, AuthLayout } from '@/layouts';
 const Delivery = React.lazy(() => import('@/pages/staff/Delivery'));
 const LoginPage = React.lazy(() => import('@/pages/auth/LoginPage'));
 const RegisterPage = React.lazy(() => import('@/pages/auth/RegisterPage'));
+const ChangePasswordPage = React.lazy(() => import('@/pages/auth/ChangePasswordPage'));
+const ForgotPasswordPage = React.lazy(() => import('@/pages/auth/ForgotPasswordPage'));
 const OwnerDashboard = React.lazy(() => import('@/pages/owner/Dashboard'));
 const AttendancePage = React.lazy(() => import('@/pages/owner/Attendance'));
 const StaffPage = React.lazy(() => import('@/pages/owner/Staff'));
@@ -30,6 +32,15 @@ export const AppRoutes: React.FC = () => {
       <Route element={<AuthLayout />}>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route
+          path="/change-password"
+          element={
+            <ProtectedRoute allowPasswordChange>
+              <ChangePasswordPage />
+            </ProtectedRoute>
+          }
+        />
       </Route>
 
       {/* ── Owner Portal ────────────────────────────────────────── */}

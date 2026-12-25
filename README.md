@@ -10,30 +10,30 @@ A production-grade, multi-tenant business operations platform designed for India
 greengodavari/
 ├── backend/                  # Node.js 20 + Express + TypeScript + Prisma ORM
 │   ├── src/
-│   │   ├── controllers/      # Business logic controllers
-│   │   ├── middleware/       # JWT auth, 2FA, rate limiting, validation
+│   │   ├── lib/              # Prisma client, Redis, JWT, Winston logger, Swagger
+│   │   ├── middleware/       # JWT auth & role guards
+│   │   ├── queues/           # Bull background queues & processors
 │   │   ├── routes/           # REST endpoints (/api/v1/*)
-│   │   ├── services/         # Ledger, attendance, payroll, background queues
-│   │   ├── lib/              # Prisma client, Redis, ClamAV scanner, Swagger
-│   │   └── index.ts          # Express server entry point & socket.io
+│   │   ├── socket.ts         # Socket.io server setup
+│   │   └── index.ts          # Express server entry point
 │   ├── prisma/
-│   │   ├── schema.prisma     # Relational schema with B-Tree indexes
-│   │   ├── migrations/       # Versioned migration history
-│   │   └── seed.ts           # Demo seeding script
+│   │   └── schema.prisma     # PostgreSQL schema & indexes
 │   └── package.json          # greengodavari-backend
 ├── frontend/                 # React 18 + Vite + TypeScript + Tailwind CSS
 │   ├── src/
-│   │   ├── components/       # Radix UI primitives, modals, data tables
-│   │   ├── pages/            # Owner & Staff portals, ledger, attendance, invoices
-│   │   ├── stores/           # Zustand stores (greengodavari-auth, business context)
-│   │   ├── hooks/            # React Query hooks & custom utilities
-│   │   ├── lib/              # API clients, storage helpers, socket listeners
-│   │   └── index.css         # Green Godavari design system tokens
+│   │   ├── components/       # VoiceAgent & shared UI primitives (Modal, Calendar, Loader, Choice, MobileBottomNav)
+│   │   ├── features/         # Domain modules: ledger, staff, inventory, attendance
+│   │   ├── layouts/          # AuthLayout, OwnerLayout, StaffLayout
+│   │   ├── lib/              # API client, socket client, workingDays, shared utils/route helpers
+│   │   ├── pages/            # Thin route pages: auth, owner, staff
+│   │   ├── routes/           # AppRoutes & ProtectedRoute
+│   │   ├── stores/           # Zustand authStore
+│   │   └── types/            # Shared TypeScript interfaces
 │   ├── android/              # Capacitor 8 native Android wrapper (com.greengodavari.app)
 │   └── package.json          # greengodavari-frontend
-├── docker-compose.yml        # Multi-container orchestration (PostgreSQL, Redis, ClamAV, API, Web)
+├── docker-compose.yml        # Multi-container orchestration (PostgreSQL, Redis, API, Web)
 ├── render.yaml               # Cloud deployment blueprint
-├── package.json              # Monorepo workspaces & concurrent script runner
+├── package.json              # Root scripts runner
 └── README.md
 ```
 
@@ -106,23 +106,26 @@ Create or modify `.env` in the root and in `backend/.env`:
 
 ```env
 # Database & Cache
-DATABASE_URL="postgresql://greengodavari_user:<your-password>@localhost:5432/greengodavari_db?schema=public"
+DATABASE_URL="postgresql://[USER]:[YOUR-PASSWORD]@localhost:5432/greengodavari_db?schema=public"
+DIRECT_URL="postgresql://[USER]:[YOUR-PASSWORD]@localhost:5432/greengodavari_db?schema=public"
 REDIS_URL="redis://localhost:6379"
+ENABLE_QUEUES="false"
 
-# Security
-JWT_SECRET="<your-jwt-secret-min-32-chars>"
-JWT_REFRESH_SECRET="<your-refresh-secret-min-32-chars>"
-ENCRYPTION_KEY="<your-32-char-encryption-key>"
+# Security (min 32 chars each, must be different)
+JWT_SECRET="your-jwt-secret-min-32-chars"
+JWT_REFRESH_SECRET="your-refresh-secret-min-32-chars"
 
 # Server Configuration
 PORT=4000
 NODE_ENV=development
-CORS_ORIGIN="http://localhost:5173"
+CORS_ORIGINS="http://localhost:5173,http://localhost:5174"
 
-# Optional Cloud Services
-AWS_S3_BUCKET="greengodavari-uploads"
-AWS_REGION="ap-south-1"
+# Optional Free-Tier Services
 SENTRY_DSN=""
+RESEND_API_KEY=""
+EMAIL_FROM="Green Godavari <onboarding@resend.dev>"
+GEMINI_API_KEY=""
+AGENT_MODEL="gemini-3.5-flash-lite"
 ```
 
 ### 3. Initialize Database
@@ -133,9 +136,6 @@ npm run db:generate
 
 # Run Database Migrations
 npm run db:migrate
-
-# (Optional) Seed Demo Data
-npm run db:seed
 ```
 
 ### 4. Run Development Servers

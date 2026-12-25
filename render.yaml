@@ -1,28 +1,51 @@
-# Render.yaml for Green Godavari Monorepo (Free Tier Stack)
+# Render Blueprint for Green Godavari (Backend API)
+# Deploy frontend/ separately on Vercel (frontend/vercel.json already handles SPA rewrites).
 services:
-  # ─── API Web Service ─────────────────────────────────────────
   - type: web
     name: greengodavari-api
-    env: node
+    runtime: node
+    rootDir: backend
     plan: free
-    region: singapore # Change this to yours
-    buildCommand: npm install && npm run db:generate && npm run migrate:deploy --workspace=packages/prisma && npm run build --workspace=packages/api
-    startCommand: npm start --workspace=packages/api
+    region: singapore
+    buildCommand: npm ci && npx prisma generate && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
     envVars:
       - key: NODE_ENV
         value: production
       - key: PORT
         value: 10000
       - key: DATABASE_URL
-        sync: false # Set this to your Neon Database URL in the Render Dashboard
-      - key: DATABASE_SHADOW_URL
-        sync: false # Set this to your Neon Database URL in the Render Dashboard
+        sync: false # Set pooled PostgreSQL URL (Neon / Supabase)
+      - key: DIRECT_URL
+        sync: false # Set direct PostgreSQL URL for Prisma schema push/migrations
+      - key: REDIS_URL
+        sync: false # Set managed Redis URL (e.g. Upstash)
       - key: JWT_SECRET
         generateValue: true
       - key: JWT_REFRESH_SECRET
         generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 15m
+      - key: JWT_REFRESH_EXPIRES_IN
+        value: 7d
+      - key: RATE_LIMIT_WINDOW_MS
+        value: "60000"
+      - key: RATE_LIMIT_MAX
+        value: "200"
+      - key: ENABLE_QUEUES
+        value: "false" # Keeps Upstash free-tier Redis quota safe from idle Bull polling
       - key: CORS_ORIGINS
-        value: https://greengodavari.vercel.app # Change to your Vercel URL
-
-# Note: Upstash Redis is recommended for a 100% free plan.
-# Note: Neon.tech is recommended for a 100% free Database.
+        sync: false # Set exact Vercel / custom frontend URL(s), comma-separated
+      - key: UPI_VPA
+        sync: false # Set your business UPI ID
+      - key: GEMINI_API_KEY
+        sync: false # Optional: server-side Gemini key for voice assistant
+      - key: AGENT_MODEL
+        value: gemini-3.5-flash-lite
+      - key: SENTRY_DSN
+        sync: false # Optional: Sentry backend DSN
+      - key: RESEND_API_KEY
+        sync: false # Optional: Resend API key for forgot-password email OTP
+      - key: EMAIL_FROM
+        value: "Green Godavari <onboarding@resend.dev>"

@@ -15,6 +15,8 @@ import { connectRedis } from './lib/redis';
 import { logger } from './lib/logger';
 import { swaggerSpec } from './lib/swagger';
 import { prisma } from './lib/prisma';
+import { validateEnv } from './lib/env';
+import { isOriginAllowed } from './lib/cors';
 
 // ─── Active Business Routes ──────────────────────────────────
 import authRouter from './routes/auth';
@@ -30,6 +32,7 @@ import businessRouter from './routes/business';
 import permissionsRouter from './routes/permissions';
 
 const app = express();
+app.set('trust proxy', 1);
 const server = http.createServer(app);
 
 // ─── Sentry ─────────────────────────────────────────────────
@@ -46,21 +49,13 @@ app.use(helmet({
   contentSecurityPolicy: false,
 }));
 app.use(compression());
-const rawOrigins = process.env.CORS_ORIGINS || 'http://localhost:5173,http://localhost:3000';
-const allowedOrigins = rawOrigins.split(',').map((o) => o.trim());
+const isProduction = process.env.NODE_ENV === 'production';
 
 app.use(cors({
   origin: (origin, callback) => {
-    // Allow non-browser requests (mobile apps, Postman, server-to-server)
-    if (!origin) return callback(null, true);
-    if (allowedOrigins.includes(origin) || allowedOrigins.includes('*')) {
-      return callback(null, true);
-    }
-    // Allow any Vercel preview or onrender deployment
-    if (origin.endsWith('.vercel.app') || origin.endsWith('.onrender.com')) {
-      return callback(null, true);
-    }
-    return callback(null, true); // Fallback allow to avoid unexpected lockouts
+    if (isOriginAllowed(origin)) return callback(null, true);
+    logger.warn(`Blocked CORS origin: ${origin}`);
+    return callback(new Error('Not allowed by CORS'));
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
@@ -105,6 +100,20 @@ app.get('/health', async (_req, res) => {
 
 // ─── Active API Endpoints ────────────────────────────────────
 const API = '/api/v1';
+
+// Strict brute-force & OTP-spam protection on sensitive auth routes
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many attempts. Please try again in 15 minutes.' },
+});
+app.use(`${API}/auth/login`, authLimiter);
+app.use(`${API}/auth/register`, authLimiter);
+app.use(`${API}/auth/forgot-password`, authLimiter);
+app.use(`${API}/auth/reset-password`, authLimiter);
+
 app.use(`${API}/auth`,       authRouter);
 app.use(`${API}/users`,      usersRouter);
 app.use(`${API}/attendance`, attendanceRouter);
@@ -129,11 +138,46 @@ if (typeof Sentry.setupExpressErrorHandler === 'function') {
 app.use((err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   logger.error(err.message, { stack: err.stack });
   const status = err.status || err.statusCode || 500;
-  res.status(status).json({ error: err.message || 'Internal server error' });
+  const message = status >= 500 && isProduction ? 'Internal server error' : (err.message || 'Internal server error');
+  res.status(status).json({ error: message });
+});
+
+// ─── Crash Resilience Handlers ──────────────────────────────
+process.on('unhandledRejection', (reason) => {
+  logger.error('Unhandled Promise Rejection:', reason);
+  if (process.env.SENTRY_DSN) {
+    Sentry.captureException(reason instanceof Error ? reason : new Error(String(reason)));
+  }
+});
+
+let isShuttingDown = false;
+process.on('uncaughtException', async (err) => {
+  logger.error('Uncaught Exception — shutting down safely:', { message: err.message, stack: err.stack });
+  if (isShuttingDown) return;
+  isShuttingDown = true;
+
+  if (process.env.SENTRY_DSN) {
+    Sentry.captureException(err);
+    await Sentry.flush(2000).catch(() => {});
+  }
+
+  const forceExit = setTimeout(() => process.exit(1), 5000);
+  forceExit.unref();
+
+  if (server.listening) {
+    server.close(async () => {
+      await prisma.$disconnect().catch(() => {});
+      process.exit(1);
+    });
+  } else {
+    await prisma.$disconnect().catch(() => {});
+    process.exit(1);
+  }
 });
 
 // ─── Bootstrap ───────────────────────────────────────────────
 async function bootstrap() {
+  validateEnv();
   await connectRedis();
   initSocket(server);
 

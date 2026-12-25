@@ -12,7 +12,6 @@ API for Green Godavari Business Management System:
 - Owner & Staff Portal Operations
 - Owner Manual Attendance Desk & Payroll
 - Inventory Management & Stock Tracking
-- Real-time Messaging & Notifications
 
 ### Authentication
 All protected endpoints require a Bearer JWT token in the \`Authorization\` header.

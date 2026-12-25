@@ -3,6 +3,7 @@ import { Server as SocketServer, Socket } from 'socket.io';
 import { verifyAccessToken } from './lib/jwt';
 import { prisma } from './lib/prisma';
 import { logger } from './lib/logger';
+import { isOriginAllowed } from './lib/cors';
 
 export let io: SocketServer;
 
@@ -12,7 +13,10 @@ const onlineUsers = new Map<string, Set<string>>();
 export function initSocket(server: HttpServer) {
   io = new SocketServer(server, {
     cors: {
-      origin: process.env.CORS_ORIGINS?.split(',') || ['http://localhost:5173'],
+      origin: (origin, callback) => {
+        if (isOriginAllowed(origin)) return callback(null, true);
+        return callback(new Error('Not allowed by CORS'));
+      },
       credentials: true,
     },
     pingTimeout: 30000,
@@ -20,11 +24,18 @@ export function initSocket(server: HttpServer) {
   });
 
   // ─── Auth Middleware ───────────────────────────────────────
-  io.use((socket, next) => {
+  io.use(async (socket, next) => {
     const token = socket.handshake.auth?.token || socket.handshake.headers?.authorization?.slice(7);
     if (!token) return next(new Error('Authentication required'));
     try {
       const payload = verifyAccessToken(token);
+      const user = await prisma.user.findUnique({
+        where: { id: payload.userId },
+        select: { isActive: true },
+      });
+      if (!user || !user.isActive) {
+        return next(new Error('Account removed or deactivated'));
+      }
       (socket as any).user = payload;
       next();
     } catch {
@@ -110,7 +121,7 @@ export function initSocket(server: HttpServer) {
   return io;
 }
 
-export function getOnlineUsers(businessId: string): string[] {
+export function getOnlineUsers(_businessId: string): string[] {
   // Returns array of online userIds (simplified — in prod use Redis pub/sub)
   return Array.from(onlineUsers.keys());
 }
@@ -121,4 +132,14 @@ export function emitToUser(userId: string, event: string, data: unknown) {
 
 export function emitToBusiness(businessId: string, event: string, data: unknown) {
   io?.to(`business:${businessId}`).emit(event, data);
+}
+
+/** Immediately notify and disconnect all active sockets for a removed/deactivated user. */
+export function disconnectUser(userId: string) {
+  if (!io) return;
+  io.to(`user:${userId}`).emit('auth:revoked', {
+    reason: 'Your access has been removed by the owner.',
+  });
+  io.in(`user:${userId}`).disconnectSockets(true);
+  onlineUsers.delete(userId);
 }

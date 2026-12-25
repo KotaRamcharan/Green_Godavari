@@ -3,7 +3,6 @@ import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { authenticate, requireOwner, AuthRequest } from '../middleware/auth';
 import { cacheGet, cacheSet, cacheDelPattern } from '../lib/redis';
-import { invoicePdfQueue } from '../queues';
 
 const router = Router();
 router.use(authenticate);
@@ -312,7 +311,7 @@ router.get('/statement/:entityId', async (req: AuthRequest, res: Response) => {
  * @swagger
  * /ledger/send-reminder/{entityId}:
  *   post:
- *     summary: Log payment reminder for on-screen notification
+ *     summary: Generate payment reminder with optional WhatsApp link
  *     tags: [Ledger]
  */
 router.post('/send-reminder/:entityId', requireOwner, async (req: AuthRequest, res: Response) => {

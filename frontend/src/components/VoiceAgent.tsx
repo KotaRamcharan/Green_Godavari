@@ -2,12 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { CheckCircle2, AlertCircle, Loader2, Mic, Send, Square, Trash2, Volume2, VolumeX, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Loader2, Mic, Send, Square, Trash2, Volume2, VolumeX, X } from 'lucide-react';
 import api from '@/lib/api';
 
 type SavedAction = { kind: string; status: 'saved' | 'skipped' | 'error'; summary: string };
-type Turn = { role: 'user' | 'assistant'; content: string; actions?: SavedAction[] };
-type MicMode = 'hd' | 'live';
+type Turn = { role: 'user' | 'assistant'; content: string; isAudio?: boolean; actions?: SavedAction[] };
 
 const blobToBase64 = (blob: Blob) =>
   new Promise<string>((resolve, reject) => {
@@ -36,8 +35,6 @@ export default function VoiceAgent() {
   const [open, setOpen] = useState(false);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [text, setText] = useState('');
-  const [lang, setLang] = useState<'te-IN' | 'en-IN'>('te-IN');
-  const [micMode, setMicMode] = useState<MicMode>('hd');
   const [voiceOut, setVoiceOut] = useState(true);
   const [state, setState] = useState<'idle' | 'listening' | 'busy'>('idle');
   const [liveCaption, setLiveCaption] = useState('');
@@ -90,33 +87,39 @@ export default function VoiceAgent() {
     setSeconds(0);
   };
 
-  const speak = (content: string) => {
+  const speak = (content: string, replyLang?: string) => {
     if (!voiceOut || !('speechSynthesis' in window)) return;
     speechSynthesis.cancel();
+    const detectedLang = replyLang || (/[\u0C00-\u0C7F]/.test(content) ? 'te-IN' : 'en-IN');
     const u = new SpeechSynthesisUtterance(content);
-    u.lang = lang;
+    u.lang = detectedLang;
     const voices = speechSynthesis.getVoices();
-    const match = voices.find((v) => v.lang.toLowerCase() === lang.toLowerCase()) ||
-      voices.find((v) => v.lang.toLowerCase().startsWith(lang.slice(0, 2).toLowerCase()));
+    const match =
+      voices.find((v) => v.lang.toLowerCase() === detectedLang.toLowerCase()) ||
+      voices.find((v) => v.lang.toLowerCase().startsWith(detectedLang.slice(0, 2).toLowerCase()));
     if (match) u.voice = match;
     u.rate = 1.02;
     speechSynthesis.speak(u);
   };
 
-  const addAssistantTurn = (reply: string, actions?: SavedAction[]) => {
+  const addAssistantTurn = (reply: string, replyLang?: string, actions?: SavedAction[]) => {
     setTurns((t) => [...t, { role: 'assistant', content: reply, actions }]);
-    speak(reply);
+    speak(reply, replyLang);
   };
 
-  const sendToAgent = async (payload: { text?: string; audio?: { data: string; mimeType: string } }, userBubble: string) => {
+  const sendToAgent = async (
+    payload: { text?: string; audio?: { data: string; mimeType: string } },
+    userBubble: string,
+    isAudio = false,
+  ) => {
     setText('');
     setLiveCaption('');
     setState('busy');
     const prior = turns.slice(-8).map((t) => ({ role: t.role, content: t.content.slice(0, 1500) }));
-    setTurns((t) => [...t, { role: 'user', content: userBubble }]);
+    setTurns((t) => [...t, { role: 'user', content: userBubble, isAudio }]);
     try {
-      const { data } = await api.post('/agent', { ...payload, lang, history: prior });
-      addAssistantTurn(data.reply, Array.isArray(data.actions) ? data.actions : undefined);
+      const { data } = await api.post('/agent', { ...payload, lang: 'auto', history: prior });
+      addAssistantTurn(data.reply, data.replyLang, Array.isArray(data.actions) ? data.actions : undefined);
 
       if (Array.isArray(data.mutatedQueries) && data.mutatedQueries.length) {
         data.mutatedQueries.forEach((key: string) => {
@@ -127,8 +130,7 @@ export default function VoiceAgent() {
         navigate(data.navigateTo);
       }
     } catch (e: any) {
-      const fallback = lang === 'en-IN' ? 'Could not reach assistant. Please try again.' : 'కనెక్షన్ లేదు. మళ్లీ ప్రయత్నించండి.';
-      addAssistantTurn(e?.response?.data?.error ?? fallback);
+      addAssistantTurn(e?.response?.data?.error ?? 'Could not reach assistant. Please try again.', 'en-IN');
     } finally {
       setState('idle');
     }
@@ -155,15 +157,16 @@ export default function VoiceAgent() {
     }
   };
 
-  const startLiveSpeech = () => {
+  // Silent fallback only when MediaRecorder/getUserMedia isn't supported
+  const startBrowserSpeechFallback = () => {
     const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SR) {
-      addAssistantTurn(lang === 'en-IN' ? 'Live speech is not supported on this browser. Switch to HD Mic or type.' : 'ఈ బ్రౌజర్‌లో లైవ్ స్పీచ్ లేదు. HD Mic వాడండి లేదా టైప్ చేయండి.');
+      addAssistantTurn('Microphone is not supported on this browser. Please type your request.', 'en-IN');
       return;
     }
 
     const rec = new SR();
-    rec.lang = lang;
+    rec.lang = navigator.language?.startsWith('te') ? 'te-IN' : 'en-IN';
     rec.continuous = true;
     rec.interimResults = true;
     rec.maxAlternatives = 2;
@@ -197,7 +200,7 @@ export default function VoiceAgent() {
       if (e.error === 'no-speech') return;
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
         cancelSendRef.current = true;
-        addAssistantTurn(lang === 'en-IN' ? 'Microphone access blocked. Allow mic permission in browser settings.' : 'మైక్ అనుమతి లేదు. బ్రౌజర్ సెట్టింగ్స్‌లో మైక్ ఆన్ చేయండి.');
+        addAssistantTurn('Microphone access blocked. Allow mic permission in browser settings.', 'en-IN');
       }
     };
 
@@ -206,7 +209,7 @@ export default function VoiceAgent() {
       const cancelled = cancelSendRef.current;
       cleanupAudio();
       if (!cancelled && spoken) {
-        void sendToAgent({ text: spoken.slice(0, 4000) }, spoken);
+        void sendToAgent({ text: spoken.slice(0, 4000) }, spoken, false);
       } else {
         setLiveCaption('');
         setState('idle');
@@ -223,11 +226,12 @@ export default function VoiceAgent() {
     }
   };
 
-  const startHdMic = async () => {
+  const startUnifiedMic = async () => {
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
-      startLiveSpeech();
+      startBrowserSpeechFallback();
       return;
     }
+
     cancelSendRef.current = false;
     chunksRef.current = [];
     heardSpeechRef.current = false;
@@ -265,21 +269,17 @@ export default function VoiceAgent() {
         }
         if (!heard && blob.size < 3500) {
           setState('idle');
-          addAssistantTurn(lang === 'en-IN' ? 'Did not hear anything. Tap the mic and speak clearly.' : 'ఏమీ వినిపించలేదు. మైక్ నొక్కి స్పష్టంగా చెప్పండి.');
+          addAssistantTurn('Did not hear anything. Tap the mic and speak clearly.', 'en-IN');
           return;
         }
         try {
           const data = await blobToBase64(blob);
-          void sendToAgent(
-            { audio: { data, mimeType: usedMime } },
-            lang === 'en-IN' ? '🎤 Voice message' : '🎤 వాయిస్ సందేశం',
-          );
+          void sendToAgent({ audio: { data, mimeType: usedMime } }, 'Voice message', true);
         } catch {
           setState('idle');
         }
       };
 
-      // Audio level meter + smart silence auto-submit (2.8s pause after user speaks)
       const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
       if (AudioCtx) {
         const ctx = new AudioCtx();
@@ -306,7 +306,6 @@ export default function VoiceAgent() {
             heardSpeechRef.current = true;
             lastSoundRef.current = now;
           }
-          // Auto-finish after 2.8s silence once user spoke, or max 90s clip for bulk entries
           if ((heardSpeechRef.current && now - lastSoundRef.current > 2800) || now - startedAt > 90_000) {
             stopRecording(false);
             return;
@@ -321,7 +320,7 @@ export default function VoiceAgent() {
     } catch {
       cleanupAudio();
       setState('idle');
-      addAssistantTurn(lang === 'en-IN' ? 'Microphone access blocked. Allow mic permission in browser settings.' : 'మైక్ అనుమతి లేదు. బ్రౌజర్ సెట్టింగ్స్‌లో మైక్ ఆన్ చేయండి.');
+      addAssistantTurn('Microphone access blocked. Allow mic permission in browser settings.', 'en-IN');
     }
   };
 
@@ -332,8 +331,7 @@ export default function VoiceAgent() {
       stopRecording(false);
       return;
     }
-    if (micMode === 'hd') void startHdMic();
-    else startLiveSpeech();
+    void startUnifiedMic();
   };
 
   const wakeAndListen = () => {
@@ -351,8 +349,10 @@ export default function VoiceAgent() {
     const q = text.trim();
     if (!q || state === 'busy') return;
     if (state === 'listening') stopRecording(true);
-    void sendToAgent({ text: q.slice(0, 4000) }, q);
+    void sendToAgent({ text: q.slice(0, 4000) }, q, false);
   };
+
+  const statusText = state === 'listening' ? 'Listening…' : state === 'busy' ? 'Saving…' : 'Ready';
 
   if (!open) {
     return (
@@ -371,75 +371,69 @@ export default function VoiceAgent() {
   return (
     <motion.section
       className="gg-agent"
-      initial={{ y: 60, opacity: 0, scale: 0.97 }}
+      initial={{ y: 56, opacity: 0, scale: 0.97 }}
       animate={{ y: 0, opacity: 1, scale: 1 }}
       transition={{ duration: 0.2 }}
     >
       <header className="gg-agent-head">
-        <div className="gg-choice" style={{ gap: '0.3rem', padding: 0 }}>
-          {([['te-IN', 'తెలుగు'], ['en-IN', 'English']] as const).map(([v, l]) => (
-            <button key={v} type="button" aria-pressed={lang === v} onClick={() => setLang(v)} style={{ minHeight: 32, padding: '0.2rem 0.65rem', fontSize: '0.75rem' }}>
-              {l}
-            </button>
-          ))}
+        <div className="gg-agent-title">
+          <span className={`gg-status-dot ${state}`} />
+          <div>
+            <strong>Assistant</strong>
+            <small>{statusText}</small>
+          </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+        <div className="gg-head-actions">
           <button
             type="button"
-            className="btn btn-ghost btn-sm"
-            onClick={() => setMicMode((m) => (m === 'hd' ? 'live' : 'hd'))}
-            title={micMode === 'hd' ? 'HD Mic (best for Telugu + bulk speech)' : 'Live Text (browser captions)'}
-            style={{ minHeight: 32, padding: '0.2rem 0.55rem', fontSize: '0.7rem' }}
-          >
-            {micMode === 'hd' ? 'HD Mic' : 'Live'}
-          </button>
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm btn-icon"
+            className="gg-icon-btn"
             aria-label={voiceOut ? 'Mute replies' : 'Unmute replies'}
             onClick={() => {
               if (voiceOut && 'speechSynthesis' in window) speechSynthesis.cancel();
               setVoiceOut((v) => !v);
             }}
-            style={{ minHeight: 32, width: 32, padding: 0 }}
           >
-            {voiceOut ? <Volume2 size={14} /> : <VolumeX size={14} />}
+            {voiceOut ? <Volume2 size={16} /> : <VolumeX size={16} />}
           </button>
           {turns.length > 0 && (
             <button
               type="button"
-              className="btn btn-ghost btn-sm btn-icon"
+              className="gg-icon-btn"
               aria-label="Clear conversation"
               onClick={() => setTurns([])}
-              style={{ minHeight: 32, width: 32, padding: 0 }}
             >
-              <Trash2 size={14} />
+              <Trash2 size={15} />
             </button>
           )}
           <button
             type="button"
-            className="btn btn-outline btn-sm btn-icon"
+            className="gg-icon-btn"
             aria-label="Close"
             onClick={handleClose}
-            style={{ minHeight: 32, width: 32, padding: 0 }}
           >
-            <X size={15} />
+            <X size={16} />
           </button>
         </div>
       </header>
 
       <div className="gg-turns" ref={turnsRef} aria-live="polite">
         {!turns.length && (
-          <p>
-            {lang === 'en-IN'
-              ? 'Listening automatically on tap. Try bulk entry: “Add 100 puri ₹5 to Hotel Grand Godavari and mark all staff present.”'
-              : 'మైక్ నొక్కి వెంటనే చెప్పండి: “హోటల్ గ్రాండ్ గోదావరికి 100 పూరి 5 రూపాయలు, అందరు స్టాఫ్ ప్రెజెంట్ మార్క్ చెయ్యి.”'}
+          <p className="gg-hint">
+            Just speak naturally — I understand your language automatically and save single or bulk updates right away.
           </p>
         )}
         {turns.map((t, i) => (
           <div key={i} className="gg-turn-wrap" data-me={t.role === 'user'}>
-            <p data-me={t.role === 'user'}>{t.content}</p>
+            <p data-me={t.role === 'user'}>
+              {t.isAudio ? (
+                <span className="gg-audio-label">
+                  <Mic size={14} /> {t.content}
+                </span>
+              ) : (
+                t.content
+              )}
+            </p>
             {t.actions && t.actions.length > 0 && (
               <div className="gg-actions-list">
                 {t.actions.map((a, idx) => (
@@ -460,7 +454,7 @@ export default function VoiceAgent() {
         {state === 'busy' && (
           <p style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
             <Loader2 size={14} className="animate-spin" />
-            {lang === 'en-IN' ? 'Processing & saving…' : 'ప్రాసెస్ చేసి సేవ్ చేస్తున్నా…'}
+            Working on it…
           </p>
         )}
       </div>
@@ -468,8 +462,8 @@ export default function VoiceAgent() {
       <div className="gg-voice-bar">
         {state === 'listening' ? (
           <>
-            <button type="button" className="btn btn-outline btn-sm" onClick={() => stopRecording(true)} style={{ minHeight: 38 }}>
-              <X size={14} /> Cancel
+            <button type="button" className="gg-pill-cancel" onClick={() => stopRecording(true)}>
+              Cancel
             </button>
             <div className="gg-meter" aria-label="Listening level">
               {[0.55, 0.9, 1.15, 0.8, 0.6].map((m, i) => (
@@ -494,31 +488,23 @@ export default function VoiceAgent() {
         )}
       </div>
 
-      <div style={{ fontSize: '0.7rem', textAlign: 'center', color: 'var(--text-muted)', marginTop: '-0.2rem' }}>
-        {state === 'listening'
-          ? (lang === 'en-IN' ? 'Hearing you… pause or tap stop to save immediately' : 'వింటున్నాను… ఆగితే లేదా స్టాప్ నొక్కితే వెంటనే సేవ్ అవుతుంది')
-          : (lang === 'en-IN' ? 'Direct save enabled · supports bulk voice commands' : 'నేరుగా సేవ్ అవుతుంది · ఒకేసారి చాలా ఎంట్రీలు చెప్పవచ్చు')}
-      </div>
-
-      <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
+      <div className="gg-composer">
         <input
           className="input"
-          placeholder={lang === 'en-IN' ? 'Or type single / bulk commands…' : 'లేదా ఒకటి లేదా చాలా ఎంట్రీలు టైప్ చేయండి…'}
+          placeholder="Type a command or speak…"
           value={text}
           disabled={state === 'busy'}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && handleTextSubmit()}
-          style={{ flex: 1, minHeight: 40, fontSize: '0.82rem' }}
         />
         <button
           type="button"
-          className="btn btn-primary-owner btn-icon"
+          className="gg-send-btn"
           aria-label="Send"
           disabled={!text.trim() || state === 'busy'}
           onClick={handleTextSubmit}
-          style={{ width: 40, height: 40, padding: 0, justifyContent: 'center', flexShrink: 0 }}
         >
-          <Send size={15} />
+          <Send size={16} />
         </button>
       </div>
     </motion.section>

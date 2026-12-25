@@ -7,7 +7,6 @@ import {
 import { Modal } from '@/components';
 import { ledgerApi } from '@/lib';
 import { LedgerType, LedgerCategory, LedgerItemPiece } from '@/types';
-import { useNotificationStore } from '@/stores';
 
 export interface EntryModalProps {
   isOpen?: boolean;
@@ -278,11 +277,6 @@ export const EntryModal: React.FC<EntryModalProps> = ({
       queryClient.invalidateQueries({ queryKey: ['ledger'] });
       queryClient.invalidateQueries({ queryKey: ['customers'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      useNotificationStore.getState().triggerScreenPopup({
-        title: 'Entry Saved',
-        message: `Ledger entry successfully recorded in Cloud.`,
-        type: 'success',
-      });
       onSuccess?.();
       onClose();
     },

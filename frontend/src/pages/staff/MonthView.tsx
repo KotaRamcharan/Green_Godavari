@@ -8,8 +8,11 @@ const time = (v?: string) => (v ? new Date(v).toLocaleTimeString([], { hour: '2-
 export default function MonthView({ records, summary, heatmap, month, year, filter, setFilter, loading }: any) {
   const [day, setDay] = useState<number | null>(null);
   useEffect(() => setDay(null), [month, year]);
-  const byDay = new Map<number, any>(records.map((r: any) => [new Date(r.date).getDate(), r]));
-  const count = (k: string) => summary?.[k.toLowerCase()] ?? 0;
+  const byDay = new Map<number, any>(records.map((r: any) => [Number(String(r.date).slice(8, 10)), r]));
+  const count = (k: string) => {
+    if (k === 'HALF_DAY') return summary?.halfDay ?? 0;
+    return summary?.[k.toLowerCase()] ?? 0;
+  };
   const marked = KINDS.reduce((n, [k]) => n + count(k), 0);
   const share = marked ? (count('PRESENT') + count('HALF_DAY') / 2) / marked : 0;
   const picked = day ? byDay.get(day) : null;

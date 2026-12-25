@@ -3,9 +3,9 @@ import { animate, motion } from 'framer-motion';
 import { BookOpen, ClipboardCheck, CreditCard, Package, Users } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { dashboardApi } from '@/lib';
+import { dashboardApi, formatCurrency } from '@/lib';
 
-const fmt = (n = 0) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
+const fmt = (n = 0) => formatCurrency(n, 0);
 
 const TILES = [['Attendance', '/owner/attendance', ClipboardCheck], ['Customers', '/owner/ledger', BookOpen], ['Stock', '/owner/inventory', Package], ['Payroll', '/owner/payroll', CreditCard], ['Staff', '/owner/staff', Users]] as const;
 
