@@ -8,7 +8,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: greengodavari_user
-      POSTGRES_PASSWORD: REDACTED_LOCAL_DB_PW
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: greengodavari_db
     ports:
       - "5432:5432"
@@ -59,7 +59,7 @@ services:
       - "4000:4000"
     env_file: .env
     environment:
-      DATABASE_URL: postgresql://greengodavari_user:REDACTED_LOCAL_DB_PW@postgres:5432/greengodavari_db
+      DATABASE_URL: postgresql://greengodavari_user:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/greengodavari_db
       REDIS_URL: redis://redis:6379
       CLAMAV_HOST: clamav
     depends_on:

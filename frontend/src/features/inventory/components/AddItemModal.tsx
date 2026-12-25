@@ -1,3 +1,4 @@
+import Choice from '@/components/ui/Choice';
 import React from 'react';
 import { useForm } from 'react-hook-form';
 import { Loader2 } from 'lucide-react';
@@ -65,7 +66,7 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({
             <label className="input-label" style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
               Unit
             </label>
-            <select
+            <Choice
               {...register('unit')}
               className="input"
               style={{ width: '100%', marginTop: '0.25rem' }}
@@ -75,7 +76,7 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({
                   {u}
                 </option>
               ))}
-            </select>
+            </Choice>
           </div>
 
           <div className="form-group">

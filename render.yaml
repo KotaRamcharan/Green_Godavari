@@ -14,9 +14,9 @@ services:
       - key: PORT
         value: 10000
       - key: DATABASE_URL
-        value: postgresql://neondb_owner:REDACTED_DB_PASSWORD@REDACTED_DB_HOST/neondb?sslmode=require&channel_binding=require&pgbouncer=true
+        sync: false # Set this to your Neon Database URL in the Render Dashboard
       - key: DATABASE_SHADOW_URL
-        value: postgresql://neondb_owner:REDACTED_DB_PASSWORD@REDACTED_DB_HOST/neondb?sslmode=require&channel_binding=require
+        sync: false # Set this to your Neon Database URL in the Render Dashboard
       - key: JWT_SECRET
         generateValue: true
       - key: JWT_REFRESH_SECRET

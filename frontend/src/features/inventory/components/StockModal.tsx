@@ -1,3 +1,4 @@
+import Choice from '@/components/ui/Choice';
 import React from 'react';
 import { useForm } from 'react-hook-form';
 import { Loader2, PackagePlus, PackageMinus, RotateCcw } from 'lucide-react';
@@ -109,13 +110,13 @@ export const StockModal: React.FC<StockModalProps> = ({
           <label className="input-label" style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
             Reason
           </label>
-          <select {...register('reason')} className="input" style={{ width: '100%', marginTop: '0.25rem' }}>
+          <Choice {...register('reason')} className="input" style={{ width: '100%', marginTop: '0.25rem' }}>
             {['PURCHASE', 'SALE', 'RETURN', 'DAMAGE', 'CORRECTION', 'TRANSFER', 'OTHER'].map((r) => (
               <option key={r} value={r}>
                 {r}
               </option>
             ))}
-          </select>
+          </Choice>
         </div>
 
         <div className="form-group">

@@ -56,6 +56,9 @@ export default function LoginPage() {
   };
 
   const isOwner = activePortal === 'owner';
+  const demoEmail = isOwner ? import.meta.env.VITE_DEMO_OWNER_EMAIL : import.meta.env.VITE_DEMO_STAFF_EMAIL;
+  const demoPassword = isOwner ? import.meta.env.VITE_DEMO_OWNER_PASSWORD : import.meta.env.VITE_DEMO_STAFF_PASSWORD;
+  const hasDemoCreds = Boolean(demoEmail && demoPassword);
 
   return (
     <div className="auth-container">
@@ -196,41 +199,41 @@ export default function LoginPage() {
             </button>
           </form>
 
-          {/* Demo Portal Login */}
-          <div style={{
-            marginTop: '1.125rem',
-            padding: '0.75rem',
-            borderRadius: 10,
-            background: 'var(--bg-overlay)',
-            border: '1px solid var(--border)',
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
-                <div style={{ fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                  <Zap size={13} style={{ color: isOwner ? 'var(--owner-primary)' : 'var(--staff-accent-raw)' }} />
-                  {isOwner ? 'Demo Owner Login' : 'Demo Staff Login'}
+          {/* Demo Portal Login (only shown when local .env demo credentials are configured) */}
+          {hasDemoCreds && (
+            <div style={{
+              marginTop: '1.125rem',
+              padding: '0.75rem',
+              borderRadius: 10,
+              background: 'var(--bg-overlay)',
+              border: '1px solid var(--border)',
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
+                  <div style={{ fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                    <Zap size={13} style={{ color: isOwner ? 'var(--owner-primary)' : 'var(--staff-accent-raw)' }} />
+                    {isOwner ? 'Demo Owner Login' : 'Demo Staff Login'}
+                  </div>
+                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', marginTop: '0.15rem' }}>
+                    {demoEmail}
+                  </div>
                 </div>
-                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', marginTop: '0.15rem' }}>
-                  {isOwner ? 'owner@greengodavari.com / REDACTED_DEMO_OWNER_PW' : 'staff@greengodavari.com / REDACTED_DEMO_STAFF_PW'}
-                </div>
+                <button
+                  type="button"
+                  id={isOwner ? 'demo-owner-login-btn' : 'demo-staff-login-btn'}
+                  disabled={isSubmitting}
+                  className="btn btn-outline btn-sm"
+                  onClick={() => {
+                    setValue('email', demoEmail);
+                    setValue('password', demoPassword);
+                    void onSubmit({ email: demoEmail, password: demoPassword, portal: activePortal });
+                  }}
+                >
+                  Use Demo
+                </button>
               </div>
-              <button
-                type="button"
-                id={isOwner ? 'demo-owner-login-btn' : 'demo-staff-login-btn'}
-                disabled={isSubmitting}
-                className="btn btn-outline btn-sm"
-                onClick={() => {
-                  const demoEmail = isOwner ? 'owner@greengodavari.com' : 'staff@greengodavari.com';
-                  const demoPassword = isOwner ? 'REDACTED_DEMO_OWNER_PW' : 'REDACTED_DEMO_STAFF_PW';
-                  setValue('email', demoEmail);
-                  setValue('password', demoPassword);
-                  void onSubmit({ email: demoEmail, password: demoPassword, portal: activePortal });
-                }}
-              >
-                Use Demo
-              </button>
             </div>
-          </div>
+          )}
 
           {isOwner && (
             <div style={{ textAlign: 'center', marginTop: '1.25rem', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>

@@ -1,3 +1,4 @@
+import Choice from '@/components/ui/Choice';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -25,7 +26,7 @@ function RegisterStaffModal({ onClose, onSuccess }: { onClose: () => void; onSuc
     wageOrSalary: '',
     phone:     '',
     email:     '',
-    password:  'REDACTED_DEMO_STAFF_PW',
+    password:  '',
     assignedVehicle: '',
   });
   const [error, setError] = useState('');
@@ -52,18 +53,19 @@ function RegisterStaffModal({ onClose, onSuccess }: { onClose: () => void; onSuc
         baseSalary: baseSalaryNum,
         phone:      phoneClean || undefined,
         email:      emailClean || undefined,
-        password:   form.password.trim() || 'REDACTED_DEMO_STAFF_PW',
+        password:   form.password.trim() || undefined,
         assignedVehicle: form.assignedVehicle.trim() || undefined,
         role:       'STAFF',
       });
-      const createdUser = res.data?.data || res.data?.user || res.data;
-      return createdUser;
+      return res.data;
     },
-    onSuccess: (created) => {
+    onSuccess: (payload: any) => {
+      const created = payload?.data || payload?.user || payload;
+      const tempPwd = payload?.credentials?.password || form.password.trim() || '(auto-generated)';
       qc.invalidateQueries({ queryKey: ['users'] });
       useNotificationStore.getState().triggerScreenPopup({
         title: 'Staff Account Created',
-        message: `${form.firstName} ${form.lastName} is registered. Login: ${form.phone.trim() || form.email.trim()} | Password: ${form.password.trim() || 'REDACTED_DEMO_STAFF_PW'}`,
+        message: `${form.firstName} ${form.lastName} is registered. Login: ${form.phone.trim() || form.email.trim()} | Temp Password: ${tempPwd}`,
         type: 'success',
       });
       onSuccess(created);
@@ -264,7 +266,7 @@ function RegisterStaffModal({ onClose, onSuccess }: { onClose: () => void; onSuc
                 Initial Password
               </label>
               <input className="input" type="text" value={form.password} onChange={set('password')}
-                placeholder="REDACTED_DEMO_STAFF_PW" style={{ height: 34, fontSize: '0.85rem' }} />
+                placeholder="Leave blank to auto-generate" style={{ height: 34, fontSize: '0.85rem' }} />
               <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', marginTop: '0.15rem' }}>
                 Staff member will use this to log into the Staff Portal.
               </div>
@@ -471,7 +473,7 @@ function OwnerAttendanceModal({
                 {initialData.staffName}
               </div>
             ) : (
-              <select
+              <Choice
                 className="input"
                 value={staffId}
                 onChange={(e) => setStaffId(e.target.value)}
@@ -481,7 +483,7 @@ function OwnerAttendanceModal({
                     {s.firstName} {s.lastName} ({s.phone || s.employeeCode || 'Staff'})
                   </option>
                 ))}
-              </select>
+              </Choice>
             )}
           </div>
 
@@ -498,7 +500,7 @@ function OwnerAttendanceModal({
 
             <div className="form-group">
               <label className="input-label">Attendance Status</label>
-              <select
+              <Choice
                 className="input"
                 value={status}
                 onChange={(e) => setStatus(e.target.value)}
@@ -509,7 +511,7 @@ function OwnerAttendanceModal({
                 <option value="LEAVE">🏖 LEAVE</option>
                 <option value="LATE">⏱ LATE</option>
                 <option value="ABSENT">✕ ABSENT</option>
-              </select>
+              </Choice>
             </div>
           </div>
 
@@ -1371,10 +1373,10 @@ export default function AttendancePage() {
                   <label className="input-label" style={{ margin: 0, whiteSpace: 'nowrap' }}>To</label>
                   <input className="input" type="date" value={filters.to} onChange={(e) => setFilters((f) => ({ ...f, to: e.target.value }))} style={{ width: 145 }} />
                 </div>
-                <select className="input" value={filters.status} onChange={(e) => setFilters((f) => ({ ...f, status: e.target.value }))} style={{ width: 140 }}>
+                <Choice className="input" value={filters.status} onChange={(e) => setFilters((f) => ({ ...f, status: e.target.value }))} style={{ width: 140 }}>
                   <option value="">All Status</option>
                   {['PRESENT', 'ABSENT', 'LEAVE', 'HALF_DAY', 'LATE'].map((s) => <option key={s}>{s}</option>)}
-                </select>
+                </Choice>
                 <button className="btn btn-primary-owner btn-sm" onClick={() => refetchToday()}>Apply</button>
               </div>
 
@@ -1434,7 +1436,7 @@ export default function AttendancePage() {
                             </div>
                           </td>
                           <td>
-                            <select
+                            <Choice
                               className="owner-status-dropdown"
                               value={r.status}
                               disabled={ownerStatusMutation.isPending}
@@ -1452,7 +1454,7 @@ export default function AttendancePage() {
                               <option value="LEAVE">🏖 LEAVE</option>
                               <option value="LATE">⏱ LATE</option>
                               <option value="ABSENT">✕ ABSENT</option>
-                            </select>
+                            </Choice>
                           </td>
                           <td>
                             {r.lateAlertSent

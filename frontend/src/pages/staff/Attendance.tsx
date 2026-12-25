@@ -6,6 +6,7 @@ import { type DateRange } from 'react-day-picker';
 import { Calendar as CalendarUI } from '@/components/ui/calendar';
 import CalendarHeatmap from 'react-calendar-heatmap';
 import 'react-calendar-heatmap/dist/styles.css';
+import MonthView from './MonthView';
 import { attendanceApi } from '@/lib';
 import { useAuthStore } from '@/stores';
 
@@ -41,7 +42,7 @@ export default function StaffAttendance() {
     queryFn: () => attendanceApi.list({
       staffId: user?.id,
       from: `${year}-${String(month).padStart(2, '0')}-01`,
-      to: `${year}-${String(month).padStart(2, '0')}-31`,
+      to: `${year}-${String(month).padStart(2, '0')}-${new Date(year, month, 0).getDate()}`,
       limit: 100,
     }).then((r) => r.data),
     enabled: !!user?.id,
@@ -133,102 +134,9 @@ export default function StaffAttendance() {
             </div>
           )}
         </div>
-        {/* ── View 1: Monthly View ───────────────────── */}
         {viewMode === 'MONTHLY' && (
-          <>
-            {/* Monthly summary chips */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '0.75rem', marginBottom: '1.25rem' }}>
-              {(['PRESENT', 'ABSENT', 'LEAVE', 'HALF_DAY'] as AttStatus[]).map((s) => (
-                <motion.div key={s} whileHover={{ scale: 1.02 }}
-                  onClick={() => setStatusFilter(statusFilter === s ? 'ALL' : s)}
-                  style={{
-                    padding: '0.875rem', borderRadius: 10, textAlign: 'center', cursor: 'pointer',
-                    background: statusFilter === s ? STATUS_BG[s] : 'var(--bg-raised)',
-                    border: `1px solid ${statusFilter === s ? STATUS_COLOR[s] : 'var(--border)'}`,
-                    boxShadow: 'var(--shadow-xs)',
-                    transition: 'all 0.15s',
-                  }}>
-                  <div style={{ fontSize: '1.25rem', marginBottom: '0.2rem' }}>{STATUS_ICON[s]}</div>
-                  <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '1.4rem', color: STATUS_COLOR[s] }}>
-                    {summary?.[s.toLowerCase()] ?? 0}
-                  </div>
-                  <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                    {s.replace('_', ' ')}
-                  </div>
-                </motion.div>
-              ))}
-            </div>
-
-            <div className="responsive-split-grid" style={{ width: '100%', maxWidth: '100%', minWidth: 0 }}>
-              {/* Left: Annual heatmap */}
-              <div className="glass" style={{ padding: '1.125rem', borderRadius: 12 }}>
-                <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600, marginBottom: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Attendance — Past Year</p>
-                {heatmap && (
-                  <>
-                    <CalendarHeatmap
-                      startDate={new Date(new Date().setFullYear(new Date().getFullYear() - 1))}
-                      endDate={new Date()}
-                      values={heatmap}
-                      classForValue={(v: any) => v ? `color-scale-${Math.min(v.value, 4)}` : 'color-scale-0'}
-                      tooltipDataAttrs={(v: any) => v?.date ? { title: `${v.date}: ${v.status || ''}` } : {}}
-                    />
-                    <div style={{ display: 'flex', gap: '0.875rem', marginTop: '0.625rem', fontSize: '0.68rem', color: 'var(--text-muted)', flexWrap: 'wrap' }}>
-                      {[['Absent', 'var(--bg-subtle)'], ['Leave', 'rgba(30, 107, 82, 0.22)'], ['Late', 'rgba(30, 107, 82, 0.45)'], ['Half', 'rgba(30, 107, 82, 0.72)'], ['Present', 'var(--staff-accent-raw)']].map(([l, c]) => (
-                        <div key={l as string} style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                          <div style={{ width: 10, height: 10, borderRadius: 2, background: c as string }} />{l}
-                        </div>
-                      ))}
-                    </div>
-                  </>
-                )}
-
-                {/* Salary deduction alert */}
-                {summary?.salaryDeduction > 0 && (
-                  <div style={{ marginTop: '1rem', padding: '0.625rem 0.75rem', borderRadius: 8, background: 'var(--error-bg)', border: '1px solid var(--error-border)', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.82rem' }}>
-                    <AlertTriangle size={14} color="var(--error)" />
-                    <span style={{ color: 'var(--error)' }}>Estimated salary deduction: <strong>₹{summary.salaryDeduction?.toLocaleString('en-IN')}</strong></span>
-                  </div>
-                )}
-              </div>
-
-              {/* Right: Attendance record list */}
-              <div className="glass" style={{ borderRadius: 12, overflow: 'hidden' }}>
-                <div style={{ padding: '0.875rem 1.125rem', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--bg-overlay)' }}>
-                  <span style={{ fontWeight: 700, fontSize: '0.875rem' }}>{MONTH_NAMES[month - 1]} {year} Records</span>
-                  <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{attendanceList.length} entries</span>
-                </div>
-                <div style={{ maxHeight: 420, overflowY: 'auto' }}>
-                  {isLoading
-                    ? Array.from({ length: 8 }).map((_, i) => <div key={i} style={{ padding: '0.75rem 1rem', borderBottom: '1px solid var(--border)' }}><div className="skeleton" style={{ height: 14, borderRadius: 4 }} /></div>)
-                    : attendanceList.length === 0
-                      ? <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-muted)' }}>
-                          {statusFilter !== 'ALL' ? 'No records with this status' : 'No attendance records for this month'}
-                        </div>
-                      : attendanceList.map((r: any) => (
-                          <div key={r.id} style={{ padding: '0.75rem 1.125rem', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                            <div style={{ fontSize: '1.25rem', flexShrink: 0 }}>{STATUS_ICON[r.status as AttStatus] || '—'}</div>
-                            <div style={{ flex: 1 }}>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                <span style={{ fontWeight: 600, fontSize: '0.875rem' }}>
-                                  {new Date(r.date).toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short' })}
-                                </span>
-                                <span style={{ fontSize: '0.7rem', padding: '0.1rem 0.45rem', borderRadius: 99, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', background: STATUS_BG[r.status as AttStatus] || 'var(--bg-overlay)', color: STATUS_COLOR[r.status as AttStatus] || 'var(--text-secondary)' }}>
-                                  {r.status}
-                                </span>
-                              </div>
-                              <div style={{ display: 'flex', gap: '0.75rem', fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.15rem' }}>
-                                {r.checkIn && <span>In: {new Date(r.checkIn).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>}
-                                {r.checkOut && <span>Out: {new Date(r.checkOut).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>}
-                                <span>via {r.method}</span>
-                              </div>
-                            </div>
-                          </div>
-                        ))
-                  }
-                </div>
-              </div>
-            </div>
-          </>
+          <MonthView records={records?.data || []} summary={summary} heatmap={heatmap} month={month} year={year}
+            filter={statusFilter} setFilter={setStatusFilter} loading={isLoading} />
         )}
 
         {/* ── View 2: Custom Date Range View ─────────── */}

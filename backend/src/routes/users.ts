@@ -1,5 +1,8 @@
 import { Router, Response } from 'express';
+import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
+
+const generateTempPassword = () => `${crypto.randomBytes(6).toString('base64url')}!1A`;
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { authenticate, requireOwner, AuthRequest } from '../middleware/auth';
@@ -172,7 +175,7 @@ router.post('/', requireOwner, async (req: AuthRequest, res: Response) => {
   }
 
   // Staff Account Password
-  const plainPassword = result.data.password?.trim() || 'REDACTED_DEMO_STAFF_PW';
+  const plainPassword = result.data.password?.trim() || generateTempPassword();
   const passwordHash = await bcrypt.hash(plainPassword, 12);
 
   const user = await prisma.user.create({
@@ -298,7 +301,7 @@ router.post('/:id/reset-password', requireOwner, async (req: AuthRequest, res: R
   });
   if (!targetUser) return res.status(404).json({ error: 'Staff member not found' });
 
-  const tempPassword = Math.random().toString(36).slice(-8) + 'Bz1!';
+  const tempPassword = generateTempPassword();
   const passwordHash = await bcrypt.hash(tempPassword, 12);
   await prisma.user.update({ where: { id: targetUser.id }, data: { passwordHash } });
   cacheDelPattern(`user:${targetUser.id}`).catch(() => {});

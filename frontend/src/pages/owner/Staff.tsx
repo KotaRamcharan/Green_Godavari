@@ -19,7 +19,7 @@ function AddStaffModal({ onClose }: { onClose: () => void }) {
   const [submitError, setSubmitError] = useState('');
 
   const { register, handleSubmit, watch, formState: { errors } } = useForm<any>({
-    defaultValues: { wageOrSalary: '', password: 'REDACTED_DEMO_STAFF_PW' },
+    defaultValues: { wageOrSalary: '', password: '' },
   });
   const wageOrSalary = watch('wageOrSalary');
   const enteredPhone = watch('phone');
@@ -44,7 +44,7 @@ function AddStaffModal({ onClose }: { onClose: () => void }) {
         lastName: d.lastName.trim(),
         phone: phoneClean || undefined,
         email: emailClean || undefined,
-        password: d.password?.trim() || 'REDACTED_DEMO_STAFF_PW',
+        password: d.password?.trim() || undefined,
         designation: d.designation?.trim() || 'Staff',
         dailyWage,
         baseSalary,
@@ -52,13 +52,13 @@ function AddStaffModal({ onClose }: { onClose: () => void }) {
         role: 'STAFF',
       });
     },
-    onSuccess: (_, d: any) => {
+    onSuccess: (res: any, d: any) => {
       qc.invalidateQueries({ queryKey: ['users'] });
       const loginId = d.phone?.trim() || d.email?.trim() || `${d.firstName} (Staff)`;
-      const pwd = d.password?.trim() || 'REDACTED_DEMO_STAFF_PW';
+      const pwd = res?.data?.credentials?.password || d.password?.trim() || '(auto-generated)';
       useNotificationStore.getState().triggerScreenPopup({
         title: 'Staff Account Created',
-        message: `${d.firstName} ${d.lastName} is registered. Login ID: "${loginId}" | Password: "${pwd}"`,
+        message: `${d.firstName} ${d.lastName} is registered. Login ID: "${loginId}" | Temporary Password: "${pwd}"`,
         type: 'success',
       });
       onClose();
@@ -181,7 +181,7 @@ function AddStaffModal({ onClose }: { onClose: () => void }) {
                   {...register('password')}
                   className="input"
                   type={showPassword ? 'text' : 'password'}
-                  placeholder="REDACTED_DEMO_STAFF_PW"
+                  placeholder="Leave blank to auto-generate"
                   style={{ height: 36, fontSize: '0.85rem', paddingRight: '4.5rem' }}
                 />
                 <button

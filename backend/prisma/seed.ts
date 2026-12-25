@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import { PrismaClient } from '@prisma/client';
 
@@ -47,11 +48,12 @@ async function main() {
   });
   await prisma.department.deleteMany({ where: { businessId: business.id } });
 
-  // Demo Owner Account
-  const ownerPasswordHash = await bcrypt.hash('REDACTED_DEMO_OWNER_PW', 12);
+  // Demo Owner Account (read password from gitignored .env or generate random local secret)
+  const ownerPasswordPlain = process.env.DEMO_OWNER_PASSWORD?.trim() || `${crypto.randomBytes(8).toString('base64url')}!1A`;
+  const ownerPasswordHash = await bcrypt.hash(ownerPasswordPlain, 12);
   const owner = await prisma.user.upsert({
     where: { email: ownerEmail },
-    update: { isActive: true, role: 'OWNER', businessId: business.id },
+    update: { isActive: true, role: 'OWNER', businessId: business.id, passwordHash: ownerPasswordHash },
     create: {
       businessId: business.id,
       branchId: headBranch.id,
@@ -69,7 +71,8 @@ async function main() {
   });
 
   // Demo Staff Accounts
-  const staffPasswordHash = await bcrypt.hash('REDACTED_DEMO_STAFF_PW', 12);
+  const staffPasswordPlain = process.env.DEMO_STAFF_PASSWORD?.trim() || `${crypto.randomBytes(8).toString('base64url')}!1A`;
+  const staffPasswordHash = await bcrypt.hash(staffPasswordPlain, 12);
   const demoStaff = [
     {
       email: staffEmail,
@@ -312,8 +315,8 @@ async function main() {
   }
 
   console.log('Seed completed successfully.');
-  console.log('Demo Owner -> email:', ownerEmail, '| password:', 'REDACTED_DEMO_OWNER_PW');
-  console.log('Demo Staff -> email:', staffEmail, '(or phone 9876543210) | password:', 'REDACTED_DEMO_STAFF_PW');
+  console.log(`Demo Owner seeded -> ${ownerEmail} (${process.env.DEMO_OWNER_PASSWORD ? 'password loaded from .env' : 'generated random password'})`);
+  console.log(`Demo Staff seeded -> ${staffEmail} / 9876543210 (${process.env.DEMO_STAFF_PASSWORD ? 'password loaded from .env' : 'generated random password'})`);
 }
 
 main()

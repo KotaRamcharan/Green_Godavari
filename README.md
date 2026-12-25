@@ -106,13 +106,13 @@ Create or modify `.env` in the root and in `backend/.env`:
 
 ```env
 # Database & Cache
-DATABASE_URL="postgresql://greengodavari_user:REDACTED_LOCAL_DB_PW@localhost:5432/greengodavari_db?schema=public"
+DATABASE_URL="postgresql://greengodavari_user:<your-password>@localhost:5432/greengodavari_db?schema=public"
 REDIS_URL="redis://localhost:6379"
 
 # Security
-JWT_SECRET="super-secure-jwt-secret-key-min-32-chars-long"
-JWT_REFRESH_SECRET="super-secure-refresh-jwt-secret-key-32-chars"
-ENCRYPTION_KEY="32-char-random-key-for-secrets"
+JWT_SECRET="<your-jwt-secret-min-32-chars>"
+JWT_REFRESH_SECRET="<your-refresh-secret-min-32-chars>"
+ENCRYPTION_KEY="<your-32-char-encryption-key>"
 
 # Server Configuration
 PORT=4000

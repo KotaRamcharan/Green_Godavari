@@ -1442,3 +1442,45 @@ hr { border: none; border-top: 1px solid var(--border); }
 .nav-item{transition:padding .2s,background .2s}.nav-item:hover{padding-left:1.1rem}
 .table-container tbody tr{animation:ggIn .35s ease both}
 .mobile-bottom-nav a,.mobile-bottom-nav button{transition:transform .15s}.mobile-bottom-nav a:active,.mobile-bottom-nav button:active{transform:scale(.9)}
+
+/* ─── Tap choices instead of dropdowns ─── */
+.gg-pick{position:relative;display:grid;gap:.4rem;min-width:0}
+.gg-native{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.gg-choice{display:flex;flex-wrap:wrap;gap:.4rem;max-height:14rem;overflow:auto;padding:2px}
+.gg-choice button{min-height:40px;padding:.45rem .95rem;border-radius:99px;border:1px solid var(--border);background:#fff;color:inherit;font:inherit;font-size:.85rem;cursor:pointer}
+.gg-choice button[aria-pressed=true]{background:#49751D;border-color:#49751D;color:#fff}
+/* ─── Shell ─── */
+.sidebar{background:linear-gradient(170deg,#2C4A12,#1B2F0A)!important;border:0!important}
+.sidebar *{border-color:#ffffff1f!important}
+.sidebar .gg-logo{filter:brightness(0) invert(1)}
+.sidebar .nav-item,.sidebar .nav-section-title,.sidebar .nav-item svg,.sidebar .sub-nav-item,.sidebar .sub-nav-item svg{color:#E6F2DA!important}
+.sidebar .nav-item{border-radius:99px}
+.sidebar .nav-item:hover:not(.active),.sidebar .sub-nav-item:hover:not(.active-subitem){background:rgba(255,255,255,.12)!important;color:#fff!important}
+.sidebar .nav-item.active,.sidebar .sub-nav-item.active-subitem{background:#fff!important;box-shadow:none}
+.sidebar .nav-item.active,.sidebar .nav-item.active svg,.sidebar .sub-nav-item.active-subitem,.sidebar .sub-nav-item.active-subitem svg{color:#2C4A12!important}
+.stat-card{border-radius:20px;border-top:4px solid #49751D}
+.btn{border-radius:99px;min-height:40px}
+.input{border-radius:14px;min-height:44px}
+/* Dialogs: side panel on desktop, bottom sheet on phones */
+.modal-container{position:fixed!important;inset:0 0 0 auto!important;margin:0!important;width:min(520px,100%)!important;max-width:100%!important;max-height:100%!important;overflow:auto!important;border-radius:28px 0 0 28px!important}
+@media(max-width:700px){.modal-container{inset:auto 0 0 0!important;width:100%!important;max-height:90%!important;border-radius:28px 28px 0 0!important;padding-bottom:env(safe-area-inset-bottom)}}
+/* Sign-in pages */
+.gg-auth aside{display:none}
+@media(min-width:900px){.gg-auth{display:grid;grid-template-columns:1fr 1fr;min-height:100vh}.gg-auth aside{display:grid;place-items:center;background:linear-gradient(160deg,#49751D,#1B2F0A)}.gg-auth aside .gg-logo,.gg-auth aside img{filter:none}.gg-auth aside .gg-logo{filter:brightness(0) invert(1)}.gg-auth main{display:grid;align-content:center}.gg-auth main .gg-logo{display:none}}
+
+/* ─── Simple, animated feature screens ─── */
+.gg-ring{width:150px;margin:auto}
+.gg-ring circle{fill:none;stroke:#E1EBD6;stroke-width:12;transform:rotate(-90deg);transform-origin:center}
+.gg-ring circle+circle{stroke:#49751D;stroke-linecap:round}
+.gg-ring text{text-anchor:middle;font-size:26px;font-weight:700;fill:currentColor}
+.gg-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:.35rem;text-align:center;width:100%;max-width:420px;margin:auto}
+.gg-cal button{aspect-ratio:1;border:0;border-radius:50%;background:#EEF3E9;font:inherit;cursor:pointer}
+.gg-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:.75rem;margin:1rem 0}
+.gg-tile{display:grid;justify-items:center;gap:.4rem;padding:1rem;border-radius:20px;border:1px solid var(--border);background:#fff;font:inherit;cursor:pointer;color:#2C4A12}
+@media(max-width:700px){
+.gg-cards{display:block;min-width:0!important;width:100%}.gg-cards thead{display:none}
+.gg-cards tbody{display:grid;gap:.6rem;padding:.5rem}
+.gg-cards tr{display:block;border:1px solid var(--border);border-radius:16px;padding:.4rem .8rem;background:#fff}
+.gg-cards td{display:flex;justify-content:space-between;align-items:center;gap:1rem;border:0!important;padding:.35rem 0!important;text-align:right!important}
+.gg-cards td::before{content:attr(data-label);opacity:.65;text-align:left}
+}
