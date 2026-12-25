@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { type DateRange } from 'react-day-picker';
 import { Calendar as CalendarUI } from '@/components/ui/calendar';
-import { attendanceApi, usersApi, getAllDepartments } from '@/lib';
+import { attendanceApi, usersApi } from '@/lib';
 import { useAuthStore, useNotificationStore } from '@/stores';
 import { WorkingDaysPortal } from '@/components/owner/WorkingDaysPortal';
 
@@ -18,9 +18,6 @@ import { WorkingDaysPortal } from '@/components/owner/WorkingDaysPortal';
 function RegisterStaffModal({ onClose, onSuccess }: { onClose: () => void; onSuccess: (staff: any) => void }) {
   const qc = useQueryClient();
   const [salaryType, setSalaryType] = useState<'DAILY' | 'MONTHLY'>('DAILY');
-  const [selectedDept, setSelectedDept] = useState<string>('Delivery & Logistics');
-  const [customDept, setCustomDept] = useState('');
-  const allDepts = getAllDepartments();
 
   const [form, setForm] = useState({
     firstName: '',
@@ -47,14 +44,12 @@ function RegisterStaffModal({ onClose, onSuccess }: { onClose: () => void; onSuc
       const numVal = parseFloat(form.wageOrSalary) || 0;
       const dailyWageNum = salaryType === 'DAILY' ? numVal : Math.round(numVal / 26);
       const baseSalaryNum = salaryType === 'DAILY' ? numVal * 26 : numVal;
-      const deptName = selectedDept === '__CUSTOM__' ? (customDept.trim() || 'General Staff') : selectedDept;
 
       const res = await usersApi.create({
         firstName:  form.firstName.trim(),
         lastName:   form.lastName.trim(),
         dailyWage:  dailyWageNum,
         baseSalary: baseSalaryNum,
-        departmentName: deptName,
         phone:      phoneClean || undefined,
         email:      emailClean || undefined,
         password:   form.password.trim() || 'REDACTED_DEMO_STAFF_PW',
@@ -135,7 +130,7 @@ function RegisterStaffModal({ onClose, onSuccess }: { onClose: () => void; onSuc
           </div>
           <div>
             <div style={{ fontWeight: 700, fontSize: '0.925rem' }}>Register New Staff</div>
-            <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Set department and salary structure</div>
+            <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Set role and salary structure</div>
           </div>
           <button onClick={onClose} className="btn btn-ghost btn-icon btn-sm" style={{ marginLeft: 'auto' }}>
             <X size={15} />
@@ -162,32 +157,6 @@ function RegisterStaffModal({ onClose, onSuccess }: { onClose: () => void; onSuc
               <input className="input" value={form.lastName} onChange={set('lastName')}
                 placeholder="e.g. Kumar" style={{ height: 36, fontSize: '0.85rem' }} />
             </div>
-          </div>
-
-          {/* Department Selection */}
-          <div className="form-group">
-            <label className="input-label" style={{ fontSize: '0.75rem' }}>Department *</label>
-            <select
-              value={selectedDept}
-              onChange={(e) => setSelectedDept(e.target.value)}
-              className="input"
-              style={{ height: 36, fontSize: '0.85rem' }}
-            >
-              {allDepts.map((d) => (
-                <option key={d} value={d}>{d}</option>
-              ))}
-              <option value="__CUSTOM__">+ Add Custom Department...</option>
-            </select>
-            {selectedDept === '__CUSTOM__' && (
-              <input
-                className="input"
-                placeholder="Enter new department name"
-                value={customDept}
-                onChange={(e) => setCustomDept(e.target.value)}
-                style={{ marginTop: '0.35rem', height: 36, fontSize: '0.85rem' }}
-                autoFocus
-              />
-            )}
           </div>
 
           {/* Salary Type Segmented Toggle */}
@@ -614,7 +583,6 @@ export default function AttendancePage() {
 
   const [staffSearchQuery, setStaffSearchQuery] = useState('');
   const [rosterSearch, setRosterSearch]         = useState('');
-  const [rosterDeptFilter, setRosterDeptFilter] = useState('ALL');
   const [staffDropdownOpen, setStaffDropdownOpen] = useState(false);
   const [activeTab, setActiveTab]               = useState<'mark' | 'dashboard' | 'calendar' | 'working-days'>('mark');
   const [rangeDate, setRangeDate]               = useState<DateRange | undefined>(() => {
@@ -782,25 +750,16 @@ export default function AttendancePage() {
 
   // ── Derived ───────────────────────────────────────────────────
   const filteredStaff = staffList.filter((s: any) =>
-    `${s.firstName || ''} ${s.lastName || ''} ${s.phone || ''} ${s.assignedVehicle || ''} ${s.departmentName || s.department?.name || ''}`.toLowerCase().includes(staffSearchQuery.toLowerCase())
+    `${s.firstName || ''} ${s.lastName || ''} ${s.phone || ''} ${s.assignedVehicle || ''} ${s.designation || ''}`.toLowerCase().includes(staffSearchQuery.toLowerCase())
   );
-
-  const rosterDeptCounts: Record<string, number> = {};
-  staffList.forEach((s: any) => {
-    const d = s.departmentName || s.department?.name || 'General Staff';
-    rosterDeptCounts[d] = (rosterDeptCounts[d] || 0) + 1;
-  });
-  const rosterDepts = Object.keys(rosterDeptCounts);
 
   const filteredRoster = staffList.filter((s: any) => {
     const q = rosterSearch.toLowerCase();
     const fullName = `${s.firstName || ''} ${s.lastName || ''}`.toLowerCase();
     const phone = (s.phone || '').toLowerCase();
     const vehicle = (s.assignedVehicle || '').toLowerCase();
-    const dept = (s.departmentName || s.department?.name || '').toLowerCase();
-    const matchesSearch = fullName.includes(q) || phone.includes(q) || vehicle.includes(q) || dept.includes(q);
-    const matchesDept = rosterDeptFilter === 'ALL' || (s.departmentName || s.department?.name) === rosterDeptFilter;
-    return matchesSearch && matchesDept;
+    const designation = (s.designation || '').toLowerCase();
+    return fullName.includes(q) || phone.includes(q) || vehicle.includes(q) || designation.includes(q);
   });
 
   const todayRecords = todayAttendance?.data || [];
@@ -958,7 +917,7 @@ export default function AttendancePage() {
                                 <div style={{ flex: 1 }}>
                                   <div style={{ fontSize: '0.85rem', fontWeight: 600 }}>{s.firstName} {s.lastName}</div>
                                   <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                                    <span style={{ color: 'var(--accent)', fontWeight: 600 }}>{s.departmentName || s.department?.name || 'Staff'}</span> · {s.salaryType === 'MONTHLY' ? `₹${(s.baseSalary || 0).toLocaleString('en-IN')}/mo` : `₹${s.dailyWage || 500}/day`}
+                                    <span style={{ color: 'var(--accent)', fontWeight: 600 }}>{s.designation || 'Staff'}</span> · {s.salaryType === 'MONTHLY' ? `₹${(s.baseSalary || 0).toLocaleString('en-IN')}/mo` : `₹${s.dailyWage || 500}/day`}
                                   </div>
                                 </div>
                                 {rec && (
@@ -991,7 +950,7 @@ export default function AttendancePage() {
                       <div>
                         <div style={{ fontWeight: 700, fontSize: '0.875rem' }}>{selectedStaff.firstName} {selectedStaff.lastName}</div>
                         <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                          <span style={{ color: 'var(--accent)', fontWeight: 600 }}>{selectedStaff.departmentName || selectedStaff.department?.name || 'Staff'}</span>
+                          <span style={{ color: 'var(--accent)', fontWeight: 600 }}>{selectedStaff.designation || 'Staff'}</span>
                           {selectedStaff.phone && <span>📞 {selectedStaff.phone}</span>}
                           {selectedStaff.assignedVehicle && <span>🚚 {selectedStaff.assignedVehicle}</span>}
                         </div>
@@ -1200,38 +1159,6 @@ export default function AttendancePage() {
                 </button>
               </div>
 
-              {/* Department Filter Pills */}
-              <div
-                className="scrollable-tabs-row"
-                style={{
-                  display: 'flex',
-                  gap: '0.3rem',
-                  overflowX: 'auto',
-                  whiteSpace: 'nowrap',
-                  paddingBottom: '0.125rem',
-                }}
-              >
-                <button
-                  type="button"
-                  onClick={() => setRosterDeptFilter('ALL')}
-                  className={rosterDeptFilter === 'ALL' ? 'btn btn-primary-owner btn-sm' : 'btn btn-ghost btn-sm'}
-                  style={{ fontSize: '0.7rem', height: 26, padding: '0 0.5rem', flexShrink: 0 }}
-                >
-                  All ({staffList.length})
-                </button>
-                {rosterDepts.map((d) => (
-                  <button
-                    key={d}
-                    type="button"
-                    onClick={() => setRosterDeptFilter(d)}
-                    className={rosterDeptFilter === d ? 'btn btn-primary-owner btn-sm' : 'btn btn-ghost btn-sm'}
-                    style={{ fontSize: '0.7rem', height: 26, padding: '0 0.5rem', flexShrink: 0 }}
-                  >
-                    {d} ({rosterDeptCounts[d]})
-                  </button>
-                ))}
-              </div>
-
               {/* Roster Search Bar */}
               <div style={{ position: 'relative' }}>
                 <Search size={14} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
@@ -1269,7 +1196,6 @@ export default function AttendancePage() {
                         const rec = todayRecords.find((a: any) => a.staffId === s.id);
                         const currentStatus = rec?.status;
                         const isPendingRow = ownerQuickOverrideMutation.isPending;
-                        const deptName = s.departmentName || s.department?.name || 'General Staff';
                         const isDaily = (s.salaryType || 'DAILY') === 'DAILY';
 
                         return (
@@ -1294,7 +1220,7 @@ export default function AttendancePage() {
                                       fontSize: '0.62rem', padding: '0.08rem 0.35rem', borderRadius: 4,
                                       background: 'var(--accent-subtle)', color: 'var(--accent-dark)', fontWeight: 600,
                                     }}>
-                                      {deptName}
+                                      {s.designation || 'Staff'}
                                     </span>
                                     {s.assignedVehicle ? (
                                       <span style={{ fontSize: '0.65rem', color: 'var(--gold-dark)', fontWeight: 600 }}>🚚 {s.assignedVehicle}</span>

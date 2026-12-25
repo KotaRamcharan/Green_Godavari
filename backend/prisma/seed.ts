@@ -40,16 +40,12 @@ async function main() {
     });
   }
 
-  // Departments
-  const deptNames = ['Delivery & Logistics', 'Production & Kitchen', 'Warehouse & Inventory', 'Accounts & Billing'];
-  const departments: Record<string, string> = {};
-  for (const name of deptNames) {
-    let dept = await prisma.department.findFirst({ where: { businessId: business.id, name } });
-    if (!dept) {
-      dept = await prisma.department.create({ data: { businessId: business.id, name } });
-    }
-    departments[name] = dept.id;
-  }
+  // Clear any legacy seeded departments so staff/business do not carry departments
+  await prisma.user.updateMany({
+    where: { businessId: business.id, departmentId: { not: null } },
+    data: { departmentId: null },
+  });
+  await prisma.department.deleteMany({ where: { businessId: business.id } });
 
   // Demo Owner Account
   const ownerPasswordHash = await bcrypt.hash('REDACTED_DEMO_OWNER_PW', 12);
@@ -84,7 +80,6 @@ async function main() {
       employeeCode: 'GG-STF-01',
       assignedVehicle: 'AP-05-TG-4421',
       baseSalary: 15600,
-      dept: 'Delivery & Logistics',
       permissions: ['ledger', 'customers', 'attendance'],
     },
     {
@@ -96,7 +91,6 @@ async function main() {
       employeeCode: 'GG-STF-02',
       assignedVehicle: null,
       baseSalary: 18200,
-      dept: 'Production & Kitchen',
       permissions: ['ledger', 'customers', 'attendance'],
     },
     {
@@ -108,7 +102,6 @@ async function main() {
       employeeCode: 'GG-STF-03',
       assignedVehicle: 'AP-05-TG-1190',
       baseSalary: 14300,
-      dept: 'Warehouse & Inventory',
       permissions: ['customers', 'attendance', 'inventory'],
     },
   ];
@@ -117,11 +110,10 @@ async function main() {
   for (const s of demoStaff) {
     const user = await prisma.user.upsert({
       where: { email: s.email },
-      update: { isActive: true, businessId: business.id, permissions: s.permissions },
+      update: { isActive: true, businessId: business.id, departmentId: null, permissions: s.permissions },
       create: {
         businessId: business.id,
         branchId: headBranch.id,
-        departmentId: departments[s.dept],
         email: s.email,
         phone: s.phone,
         passwordHash: staffPasswordHash,

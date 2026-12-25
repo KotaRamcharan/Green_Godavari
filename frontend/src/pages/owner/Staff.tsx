@@ -4,9 +4,9 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Users, Plus, Search, Phone, X, Loader2,
   Calendar, IndianRupee,
-  ChevronRight, Briefcase, Truck, Wallet,
+  ChevronRight, Truck, Wallet,
 } from 'lucide-react';
-import { usersApi, STANDARD_DEPARTMENTS } from '@/lib';
+import { usersApi } from '@/lib';
 import { useForm } from 'react-hook-form';
 import { StaffDrawer } from '@/features/staff';
 import { useNotificationStore } from '@/stores';
@@ -15,11 +15,8 @@ import { useNotificationStore } from '@/stores';
 function AddStaffModal({ onClose }: { onClose: () => void }) {
   const qc = useQueryClient();
   const [salaryType, setSalaryType] = useState<'DAILY' | 'MONTHLY'>('DAILY');
-  const [selectedDept, setSelectedDept] = useState<string>('Delivery & Logistics');
-  const [customDept, setCustomDept] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitError, setSubmitError] = useState('');
-  const allDepts = STANDARD_DEPARTMENTS;
 
   const { register, handleSubmit, watch, formState: { errors } } = useForm<any>({
     defaultValues: { wageOrSalary: '', password: 'REDACTED_DEMO_STAFF_PW' },
@@ -41,7 +38,6 @@ function AddStaffModal({ onClose }: { onClose: () => void }) {
       const numVal = parseFloat(d.wageOrSalary) || 0;
       const dailyWage = salaryType === 'DAILY' ? numVal : Math.round(numVal / 26);
       const baseSalary = salaryType === 'DAILY' ? numVal * 26 : numVal;
-      const deptName = selectedDept === '__CUSTOM__' ? (customDept.trim() || 'General Staff') : selectedDept;
 
       return usersApi.create({
         firstName: d.firstName.trim(),
@@ -49,10 +45,9 @@ function AddStaffModal({ onClose }: { onClose: () => void }) {
         phone: phoneClean || undefined,
         email: emailClean || undefined,
         password: d.password?.trim() || 'REDACTED_DEMO_STAFF_PW',
-        designation: d.designation?.trim() || deptName,
+        designation: d.designation?.trim() || 'Staff',
         dailyWage,
         baseSalary,
-        departmentName: deptName,
         assignedVehicle: d.assignedVehicle?.trim() || undefined,
         role: 'STAFF',
       });
@@ -98,7 +93,7 @@ function AddStaffModal({ onClose }: { onClose: () => void }) {
         <div style={{ padding: '0.875rem 1.125rem', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <div>
             <div style={{ fontWeight: 700, fontSize: '0.925rem' }}>Add New Staff</div>
-            <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Choose department and salary structure</div>
+            <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Set role and salary structure</div>
           </div>
           <button onClick={onClose} className="btn btn-ghost btn-icon btn-sm"><X size={15} /></button>
         </div>
@@ -206,34 +201,6 @@ function AddStaffModal({ onClose }: { onClose: () => void }) {
             </div>
           </div>
 
-          {/* Department Selection */}
-          <div className="form-group">
-            <label className="input-label" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.75rem' }}>
-              <Briefcase size={12} style={{ color: 'var(--accent)' }} /> Department *
-            </label>
-            <select
-              value={selectedDept}
-              onChange={(e) => setSelectedDept(e.target.value)}
-              className="input"
-              style={{ height: 36, fontSize: '0.85rem' }}
-            >
-              {allDepts.map((d) => (
-                <option key={d} value={d}>{d}</option>
-              ))}
-              <option value="__CUSTOM__">+ Add Custom Department...</option>
-            </select>
-            {selectedDept === '__CUSTOM__' && (
-              <input
-                className="input"
-                placeholder="Enter new department name"
-                value={customDept}
-                onChange={(e) => setCustomDept(e.target.value)}
-                style={{ marginTop: '0.35rem', height: 36, fontSize: '0.85rem' }}
-                autoFocus
-              />
-            )}
-          </div>
-
           {/* Designation */}
           <div className="form-group">
             <label className="input-label" style={{ fontSize: '0.75rem' }}>Role / Designation</label>
@@ -323,7 +290,6 @@ function AddStaffModal({ onClose }: { onClose: () => void }) {
 // ── Main Page ─────────────────────────────────────────────────
 export default function StaffPage() {
   const [search, setSearch]             = useState('');
-  const [deptFilter, setDeptFilter]     = useState('ALL');
   const [salaryFilter, setSalaryFilter] = useState<'ALL' | 'DAILY' | 'MONTHLY'>('ALL');
   const [selectedStaff, setSelected]    = useState<any>(null);
   const [showAdd, setShowAdd]           = useState(false);
@@ -339,22 +305,12 @@ export default function StaffPage() {
     .map((s: any) => ({
       ...s,
       salaryType: s.salaryType || (s.dailyWage && s.dailyWage > 0 ? 'DAILY' : 'MONTHLY'),
-      departmentName: s.departmentName || s.department?.name || 'General Staff',
     }));
 
-  // Collect available departments with counts
-  const departmentCounts: Record<string, number> = {};
-  allStaff.forEach((s: any) => {
-    const d = s.departmentName || s.department?.name || 'General Staff';
-    departmentCounts[d] = (departmentCounts[d] || 0) + 1;
-  });
-  const availableDepts = Object.keys(departmentCounts);
-
   const filteredStaff = allStaff.filter((u: any) => {
-    const matchesSearch = !search || `${u.firstName} ${u.lastName} ${u.phone || ''} ${u.designation || ''} ${u.assignedVehicle || ''} ${u.departmentName || u.department?.name || ''}`.toLowerCase().includes(search.toLowerCase());
-    const matchesDept = deptFilter === 'ALL' || (u.departmentName || u.department?.name) === deptFilter;
+    const matchesSearch = !search || `${u.firstName} ${u.lastName} ${u.phone || ''} ${u.designation || ''} ${u.assignedVehicle || ''}`.toLowerCase().includes(search.toLowerCase());
     const matchesSalary = salaryFilter === 'ALL' || (u.salaryType || 'DAILY') === salaryFilter;
-    return matchesSearch && matchesDept && matchesSalary;
+    return matchesSearch && matchesSalary;
   });
 
   return (
@@ -369,7 +325,7 @@ export default function StaffPage() {
               className="input"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by name, phone, dept, vehicle..."
+              placeholder="Search by name, phone, role, vehicle..."
               style={{ paddingLeft: '2.25rem', height: 36, fontSize: '0.85rem' }}
             />
           </div>
@@ -399,36 +355,6 @@ export default function StaffPage() {
           </div>
         </div>
 
-        {/* Department Filter Pills (Horizontally Scrollable) */}
-        <div
-          className="scrollable-tabs-row"
-          style={{
-            display: 'flex',
-            gap: '0.35rem',
-            overflowX: 'auto',
-            paddingBottom: '0.125rem',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          <button
-            onClick={() => setDeptFilter('ALL')}
-            className={deptFilter === 'ALL' ? 'btn btn-primary-owner btn-sm' : 'btn btn-ghost btn-sm'}
-            style={{ fontSize: '0.72rem', height: 28, padding: '0 0.625rem', flexShrink: 0 }}
-          >
-            All Departments ({allStaff.length})
-          </button>
-          {availableDepts.map((d) => (
-            <button
-              key={d}
-              onClick={() => setDeptFilter(d)}
-              className={deptFilter === d ? 'btn btn-primary-owner btn-sm' : 'btn btn-ghost btn-sm'}
-              style={{ fontSize: '0.72rem', height: 28, padding: '0 0.625rem', flexShrink: 0 }}
-            >
-              {d} ({departmentCounts[d]})
-            </button>
-          ))}
-        </div>
-
         {/* Staff Grid */}
         {isLoading ? (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '0.625rem' }}>
@@ -441,7 +367,6 @@ export default function StaffPage() {
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '0.625rem' }}>
             {filteredStaff.map((u: any) => {
-              const dept = u.departmentName || u.department?.name || 'General Staff';
               const isDaily = (u.salaryType || 'DAILY') === 'DAILY';
 
               return (
@@ -487,39 +412,32 @@ export default function StaffPage() {
                     </div>
                   </div>
 
-                  {/* Badges: Department & Vehicle */}
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem', marginBottom: '0.625rem' }}>
-                    <span style={{
-                      display: 'inline-flex', alignItems: 'center', gap: '0.25rem',
-                      padding: '0.15rem 0.45rem', borderRadius: 6,
-                      background: 'var(--accent-subtle)', color: 'var(--accent-dark)',
-                      fontSize: '0.68rem', fontWeight: 600,
-                    }}>
-                      <Briefcase size={10} /> {dept}
-                    </span>
+                  {/* Badges: Vehicle & Phone */}
+                  {(u.assignedVehicle || u.phone) && (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem', marginBottom: '0.625rem' }}>
+                      {u.assignedVehicle && (
+                        <span style={{
+                          display: 'inline-flex', alignItems: 'center', gap: '0.25rem',
+                          padding: '0.15rem 0.45rem', borderRadius: 6,
+                          background: 'var(--gold-subtle)', color: 'var(--gold-dark)',
+                          fontSize: '0.68rem', fontWeight: 600,
+                        }}>
+                          <Truck size={10} /> {u.assignedVehicle}
+                        </span>
+                      )}
 
-                    {u.assignedVehicle && (
-                      <span style={{
-                        display: 'inline-flex', alignItems: 'center', gap: '0.25rem',
-                        padding: '0.15rem 0.45rem', borderRadius: 6,
-                        background: 'var(--gold-subtle)', color: 'var(--gold-dark)',
-                        fontSize: '0.68rem', fontWeight: 600,
-                      }}>
-                        <Truck size={10} /> {u.assignedVehicle}
-                      </span>
-                    )}
-
-                    {u.phone && (
-                      <span style={{
-                        display: 'inline-flex', alignItems: 'center', gap: '0.25rem',
-                        padding: '0.15rem 0.45rem', borderRadius: 6,
-                        background: 'var(--bg-overlay)', color: 'var(--text-muted)',
-                        fontSize: '0.68rem',
-                      }}>
-                        <Phone size={9} /> {u.phone}
-                      </span>
-                    )}
-                  </div>
+                      {u.phone && (
+                        <span style={{
+                          display: 'inline-flex', alignItems: 'center', gap: '0.25rem',
+                          padding: '0.15rem 0.45rem', borderRadius: 6,
+                          background: 'var(--bg-overlay)', color: 'var(--text-muted)',
+                          fontSize: '0.68rem',
+                        }}>
+                          <Phone size={9} /> {u.phone}
+                        </span>
+                      )}
+                    </div>
+                  )}
 
                   {/* Salary Summary Pill */}
                   <div style={{

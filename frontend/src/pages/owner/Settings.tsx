@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Building2, Users, Lock, Bell, Key, Globe, Plus, X, Loader2,
+  Building2, Lock, Bell, Key, Globe, X, Loader2,
   Save, Trash2, ShieldCheck, ChevronRight, Check, Sparkles,
 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
@@ -11,7 +11,6 @@ import { useAuthStore, useNotificationStore } from '@/stores';
 
 const SECTIONS = [
   { key: 'business', label: 'Business Profile', icon: Building2 },
-  { key: 'departments', label: 'Departments', icon: Users },
   { key: 'permissions', label: 'Permission Engine', icon: Lock },
   { key: 'security', label: 'Security & 2FA', icon: ShieldCheck },
   { key: 'notifications', label: 'Notifications', icon: Bell },
@@ -60,7 +59,7 @@ function StaffPermissionRow({ staff }: { staff: any }) {
         </div>
         <div style={{ flex: 1, textAlign: 'left' }}>
           <div style={{ fontWeight: 600, fontSize: '0.9rem', color: 'var(--text-primary)' }}>{staff.firstName} {staff.lastName}</div>
-          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{staff.designation || 'Staff'} · {staff.department?.name || 'No dept'}</div>
+          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{staff.designation || 'Staff'}</div>
         </div>
         <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginRight: '0.5rem' }}>
           {Object.values(effective).filter(Boolean).length} / {MODULES.length} modules
@@ -140,36 +139,6 @@ function BusinessProfile() {
       </button>
       {saveMutation.isSuccess && <span style={{ color: 'var(--success)', fontSize: '0.82rem', fontWeight: 600 }}>✓ Saved successfully</span>}
     </form>
-  );
-}
-
-// ── Departments section ───────────────────────────────────────
-function DepartmentsSection() {
-  const qc = useQueryClient();
-  const { data } = useQuery({ queryKey: ['departments'], queryFn: () => businessApi.departments().then((r) => r.data) });
-  const [name, setName] = useState('');
-  const createMutation = useMutation({ mutationFn: (d: any) => businessApi.createDepartment(d), onSuccess: () => { qc.invalidateQueries({ queryKey: ['departments'] }); setName(''); } });
-
-  const depts = data || [];
-  return (
-    <div>
-      <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem' }}>
-        <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="New department name..." style={{ flex: 1 }}
-          onKeyDown={(e) => e.key === 'Enter' && name.trim() && createMutation.mutate({ name })} />
-        <button className="btn btn-primary-owner" onClick={() => name.trim() && createMutation.mutate({ name })} disabled={!name.trim() || createMutation.isPending}>
-          <Plus size={15} /> Add
-        </button>
-      </div>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
-        {depts.map((d: any) => (
-          <div key={d.id} style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', padding: '0.375rem 0.75rem', borderRadius: 99, background: 'var(--accent-subtle)', border: '1px solid var(--accent-glow)', fontSize: '0.82rem', color: 'var(--accent-dark)', fontWeight: 600 }}>
-            {d.name}
-            <span style={{ opacity: 0.35, fontSize: '0.7rem' }}>({d._count?.users || 0})</span>
-          </div>
-        ))}
-        {depts.length === 0 && <p style={{ opacity: 0.3, fontSize: '0.85rem' }}>No departments yet</p>}
-      </div>
-    </div>
   );
 }
 
@@ -397,8 +366,6 @@ export default function SettingsPage() {
               </h2>
 
               {active === 'business' && <BusinessProfile />}
-
-              {active === 'departments' && <DepartmentsSection />}
 
               {active === 'permissions' && (
                 <div>

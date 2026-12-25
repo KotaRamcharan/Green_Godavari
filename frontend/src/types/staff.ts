@@ -33,8 +33,6 @@ export interface StaffMember {
   phone?: string;
   assignedVehicle?: string;
   role: UserRole;
-  department?: string | { id: string; name: string };
-  departmentName?: string;
   salaryType?: SalaryType;
   dailyWage?: number;
   baseSalary?: number;

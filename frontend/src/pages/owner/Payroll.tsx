@@ -3,7 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Loader2, Download, Users, CreditCard, CalendarDays,
-  ChevronLeft, ChevronRight, Briefcase, Wallet, Search,
+  ChevronLeft, ChevronRight, Wallet, Search,
 } from 'lucide-react';
 import { payrollApi, usersApi } from '@/lib';
 import { WorkingDaysPortal } from '@/components/owner/WorkingDaysPortal';
@@ -12,11 +12,10 @@ const MONTH_NAMES = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct'
 
 function PayslipRow({ record, onGeneratePDF }: any) {
   const isDaily = record.salaryType === 'DAILY';
-  const dept = record.staff?.departmentName || record.staff?.department?.name || 'General Staff';
 
   return (
     <tr>
-      {/* Employee & Dept */}
+      {/* Employee & Role */}
       <td>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
           <div style={{
@@ -29,12 +28,7 @@ function PayslipRow({ record, onGeneratePDF }: any) {
           </div>
           <div>
             <div style={{ fontWeight: 700, fontSize: '0.85rem' }}>{record.staff?.firstName} {record.staff?.lastName}</div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginTop: 1 }}>
-              <span style={{ fontSize: '0.65rem', padding: '0.08rem 0.35rem', borderRadius: 4, background: 'var(--accent-subtle)', color: 'var(--accent-dark)', fontWeight: 600 }}>
-                {dept}
-              </span>
-              <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{record.staff?.designation || 'Staff'}</span>
-            </div>
+            <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{record.staff?.designation || 'Staff'}</div>
           </div>
         </div>
       </td>
@@ -74,7 +68,6 @@ function PayslipRow({ record, onGeneratePDF }: any) {
 // ── Mobile Responsive Payslip Card ────────────────────────────
 function MobilePayslipCard({ record, onGeneratePDF }: any) {
   const isDaily = record.salaryType === 'DAILY';
-  const dept = record.staff?.departmentName || record.staff?.department?.name || 'General Staff';
 
   return (
     <div className="glass" style={{ padding: '0.875rem', borderRadius: 10, display: 'flex', flexDirection: 'column', gap: '0.625rem' }}>
@@ -100,9 +93,6 @@ function MobilePayslipCard({ record, onGeneratePDF }: any) {
       </div>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', alignItems: 'center' }}>
-        <span style={{ fontSize: '0.65rem', padding: '0.12rem 0.4rem', borderRadius: 4, background: 'var(--accent-subtle)', color: 'var(--accent-dark)', fontWeight: 600 }}>
-          <Briefcase size={10} style={{ display: 'inline', marginRight: 2 }} /> {dept}
-        </span>
         <span style={{ fontSize: '0.65rem', padding: '0.12rem 0.4rem', borderRadius: 4, background: 'var(--bg-overlay)', color: 'var(--text-secondary)', fontWeight: 600 }}>
           <Wallet size={10} style={{ display: 'inline', marginRight: 2 }} />
           {isDaily ? `₹${(record.rate || record.dailyWage || 500).toLocaleString('en-IN')}/d (Daily)` : `₹${(record.rate || record.baseSalary || 0).toLocaleString('en-IN')}/mo (Monthly)`}
@@ -137,7 +127,6 @@ export default function PayrollPage() {
   const [year, setYear] = useState(now.getFullYear());
   const [bulkLoading, setBulkLoading] = useState(false);
   const [showWorkingDaysModal, setShowWorkingDaysModal] = useState(false);
-  const [deptFilter, setDeptFilter] = useState('ALL');
   const [salaryFilter, setSalaryFilter] = useState<'ALL' | 'DAILY' | 'MONTHLY'>('ALL');
   const [search, setSearch] = useState('');
 
@@ -152,14 +141,6 @@ export default function PayrollPage() {
   });
 
   const allStaff = staffData?.data || [];
-
-  // Collect available departments
-  const departmentCounts: Record<string, number> = {};
-  allStaff.forEach((s: any) => {
-    const d = s.departmentName || s.department?.name || 'General Staff';
-    departmentCounts[d] = (departmentCounts[d] || 0) + 1;
-  });
-  const availableDepts = Object.keys(departmentCounts);
 
   const bulkCalc = async () => {
     setBulkLoading(true);
@@ -192,7 +173,6 @@ export default function PayrollPage() {
           netPay,
           staff: {
             ...r.staff,
-            departmentName: matchingStaff?.departmentName || matchingStaff?.department?.name,
           },
         };
       });
@@ -246,14 +226,12 @@ export default function PayrollPage() {
   // Filter records
   const filteredRecords = useMemo(() => {
     return unifiedRecords.filter((r: any) => {
-      const dept = r.staff?.departmentName || r.staff?.department?.name || 'General Staff';
-      const name = `${r.staff?.firstName || ''} ${r.staff?.lastName || ''}`.toLowerCase();
-      const matchesSearch = !search || name.includes(search.toLowerCase()) || dept.toLowerCase().includes(search.toLowerCase());
-      const matchesDept = deptFilter === 'ALL' || dept === deptFilter;
+      const name = `${r.staff?.firstName || ''} ${r.staff?.lastName || ''} ${r.staff?.designation || ''}`.toLowerCase();
+      const matchesSearch = !search || name.includes(search.toLowerCase());
       const matchesSalary = salaryFilter === 'ALL' || r.salaryType === salaryFilter;
-      return matchesSearch && matchesDept && matchesSalary;
+      return matchesSearch && matchesSalary;
     });
-  }, [unifiedRecords, search, deptFilter, salaryFilter]);
+  }, [unifiedRecords, search, salaryFilter]);
 
   const totalGross  = filteredRecords.reduce((s: number, r: any) => s + (r.grossSalary || 0), 0);
   const totalNet    = filteredRecords.reduce((s: number, r: any) => s + (r.netPay || 0), 0);
@@ -318,7 +296,7 @@ export default function PayrollPage() {
               className="input"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Filter employee or department..."
+              placeholder="Filter employee..."
               style={{ paddingLeft: '2.1rem', height: 34, fontSize: '0.8rem' }}
             />
           </div>
@@ -341,42 +319,12 @@ export default function PayrollPage() {
           </div>
         </div>
 
-        {/* Department Filter Pills (Horizontally Scrollable) */}
-        <div
-          className="scrollable-tabs-row"
-          style={{
-            display: 'flex',
-            gap: '0.3rem',
-            overflowX: 'auto',
-            whiteSpace: 'nowrap',
-            paddingBottom: '0.125rem',
-          }}
-        >
-          <button
-            onClick={() => setDeptFilter('ALL')}
-            className={deptFilter === 'ALL' ? 'btn btn-primary-owner btn-sm' : 'btn btn-ghost btn-sm'}
-            style={{ fontSize: '0.7rem', height: 26, padding: '0 0.5rem', flexShrink: 0 }}
-          >
-            All Departments ({allStaff.length})
-          </button>
-          {availableDepts.map((d) => (
-            <button
-              key={d}
-              onClick={() => setDeptFilter(d)}
-              className={deptFilter === d ? 'btn btn-primary-owner btn-sm' : 'btn btn-ghost btn-sm'}
-              style={{ fontSize: '0.7rem', height: 26, padding: '0 0.5rem', flexShrink: 0 }}
-            >
-              {d} ({departmentCounts[d]})
-            </button>
-          ))}
-        </div>
-
         {/* ── Desktop View: Dense Table (Hidden on Mobile) ── */}
         <div className="table-container desktop-only" style={{ margin: 0 }}>
           <table>
             <thead>
               <tr>
-                <th>Employee &amp; Dept</th>
+                <th>Employee</th>
                 <th>Salary Structure</th>
                 <th style={{ textAlign: 'right' }}>Gross</th>
                 <th style={{ textAlign: 'right' }}>Deductions</th>

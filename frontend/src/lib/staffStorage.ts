@@ -13,21 +13,8 @@ export interface StoredStaff {
   role: 'STAFF' | 'OWNER';
   isActive: boolean;
   joiningDate?: string;
-  department?: { id: string; name: string };
-  departmentName?: string;
   createdAt?: string;
 }
-
-export const STANDARD_DEPARTMENTS = [
-  'Delivery & Logistics',
-  'Kitchen & Food Prep',
-  'Sales & Billing',
-  'Production & Milling',
-  'Packaging & Dispatch',
-  'Warehouse & Inventory',
-  'Office & Accounts',
-  'General Staff',
-];
 
 // Purge any legacy localStorage data on load
 try {
@@ -44,7 +31,6 @@ export function getDefaultStaff(): StoredStaff[] {
 }
 
 export function normalizeStaff(s: any): StoredStaff {
-  const deptName = s.departmentName || s.department?.name || 'General Staff';
   const salaryType: 'DAILY' | 'MONTHLY' = s.salaryType || (s.dailyWage && s.dailyWage > 0 ? 'DAILY' : 'MONTHLY');
   const dailyWage = s.dailyWage !== undefined && s.dailyWage !== null ? Number(s.dailyWage) : (salaryType === 'DAILY' ? Math.round(s.baseSalary / 26) : 0);
   const baseSalary = Number(s.baseSalary) || (dailyWage ? dailyWage * 26 : 0);
@@ -54,8 +40,6 @@ export function normalizeStaff(s: any): StoredStaff {
     salaryType,
     dailyWage,
     baseSalary,
-    departmentName: deptName,
-    department: s.department || { id: `dep-${deptName.toLowerCase().replace(/\s+/g, '-')}`, name: deptName },
   };
 }
 
@@ -77,10 +61,6 @@ export function updateStoredStaff(_staffId: string, _updates: Partial<StoredStaf
 
 export function deleteStoredStaff(_staffId: string): boolean {
   return true;
-}
-
-export function getAllDepartments(): string[] {
-  return [...STANDARD_DEPARTMENTS];
 }
 
 export function mergeStaffList(apiStaff: any[] | undefined): StoredStaff[] {

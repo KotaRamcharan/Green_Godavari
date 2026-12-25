@@ -156,7 +156,7 @@ export const StaffDrawer: React.FC<StaffDrawerProps> = ({ staff, isOpen = true, 
                 {fullName}
               </div>
               <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                {staff.designation || staff.role} {staff.department?.name ? `· ${staff.department.name}` : ''}
+                {staff.designation || staff.role}
               </div>
             </div>
           </div>
@@ -197,9 +197,9 @@ export const StaffDrawer: React.FC<StaffDrawerProps> = ({ staff, isOpen = true, 
             }}
           >
             <div>
-              <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', fontWeight: 600, letterSpacing: '0.04em' }}>DEPARTMENT</div>
+              <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', fontWeight: 600, letterSpacing: '0.04em' }}>DESIGNATION</div>
               <div style={{ fontSize: '0.825rem', fontWeight: 600, marginTop: '0.2rem', color: 'var(--accent)' }}>
-                {staff.departmentName || staff.department?.name || 'General Staff'}
+                {staff.designation || staff.role || 'Staff'}
               </div>
             </div>
 
