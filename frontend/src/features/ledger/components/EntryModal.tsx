@@ -7,7 +7,6 @@ import {
 import { Modal } from '@/components';
 import { ledgerApi } from '@/lib';
 import { LedgerType, LedgerCategory, LedgerItemPiece } from '@/types';
-import { useNotificationStore } from '@/stores';
 
 export interface EntryModalProps {
   isOpen?: boolean;
@@ -278,11 +277,6 @@ export const EntryModal: React.FC<EntryModalProps> = ({
       queryClient.invalidateQueries({ queryKey: ['ledger'] });
       queryClient.invalidateQueries({ queryKey: ['customers'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      useNotificationStore.getState().triggerScreenPopup({
-        title: 'Entry Saved',
-        message: `Ledger entry successfully recorded in Cloud.`,
-        type: 'success',
-      });
       onSuccess?.();
       onClose();
     },
@@ -326,15 +320,15 @@ export const EntryModal: React.FC<EntryModalProps> = ({
               height: '1.85rem',
               borderRadius: '0.5rem',
               background: entryMode === 'BOTH'
-                ? 'rgba(62, 120, 29, 0.12)'
+                ? 'var(--accent-subtle)'
                 : entryMode === 'CREDIT'
-                ? 'rgba(34, 197, 94, 0.12)'
-                : 'rgba(239, 68, 68, 0.12)',
+                ? 'var(--success-bg)'
+                : 'var(--error-bg)',
               color: entryMode === 'BOTH'
-                ? '#3E781D'
+                ? 'var(--accent)'
                 : entryMode === 'CREDIT'
-                ? '#16a34a'
-                : '#dc2626',
+                ? 'var(--success)'
+                : 'var(--error)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -365,9 +359,9 @@ export const EntryModal: React.FC<EntryModalProps> = ({
             style={{
               padding: '0.5rem 0.75rem',
               borderRadius: '0.5rem',
-              background: 'rgba(239, 68, 68, 0.08)',
-              border: '1px solid rgba(239, 68, 68, 0.25)',
-              color: '#dc2626',
+              background: 'var(--error-bg)',
+              border: '1px solid var(--error-border)',
+              color: 'var(--error)',
               fontSize: '0.8rem',
             }}
           >
@@ -387,9 +381,9 @@ export const EntryModal: React.FC<EntryModalProps> = ({
               fontSize: '0.75rem',
               cursor: 'pointer',
               textAlign: 'center',
-              border: entryMode === 'BOTH' ? '2px solid #3E781D' : '1px solid var(--border)',
-              background: entryMode === 'BOTH' ? 'rgba(62, 120, 29, 0.1)' : '#FFFFFF',
-              color: entryMode === 'BOTH' ? '#3E781D' : 'var(--text-secondary)',
+              border: entryMode === 'BOTH' ? '2px solid var(--accent)' : '1px solid var(--border)',
+              background: entryMode === 'BOTH' ? 'var(--accent-subtle)' : 'var(--bg-raised)',
+              color: entryMode === 'BOTH' ? 'var(--accent)' : 'var(--text-secondary)',
               transition: 'all 0.12s ease',
             }}
           >
@@ -406,9 +400,9 @@ export const EntryModal: React.FC<EntryModalProps> = ({
               fontSize: '0.75rem',
               cursor: 'pointer',
               textAlign: 'center',
-              border: entryMode === 'CREDIT' ? '2px solid #22c55e' : '1px solid var(--border)',
-              background: entryMode === 'CREDIT' ? 'rgba(34, 197, 94, 0.08)' : '#FFFFFF',
-              color: entryMode === 'CREDIT' ? '#16a34a' : 'var(--text-secondary)',
+              border: entryMode === 'CREDIT' ? '2px solid var(--success)' : '1px solid var(--border)',
+              background: entryMode === 'CREDIT' ? 'var(--success-bg)' : 'var(--bg-raised)',
+              color: entryMode === 'CREDIT' ? 'var(--success)' : 'var(--text-secondary)',
               transition: 'all 0.12s ease',
             }}
           >
@@ -425,9 +419,9 @@ export const EntryModal: React.FC<EntryModalProps> = ({
               fontSize: '0.75rem',
               cursor: 'pointer',
               textAlign: 'center',
-              border: entryMode === 'DEBIT' ? '2px solid #ef4444' : '1px solid var(--border)',
-              background: entryMode === 'DEBIT' ? 'rgba(239, 68, 68, 0.08)' : '#FFFFFF',
-              color: entryMode === 'DEBIT' ? '#dc2626' : 'var(--text-secondary)',
+              border: entryMode === 'DEBIT' ? '2px solid var(--error)' : '1px solid var(--border)',
+              background: entryMode === 'DEBIT' ? 'var(--error-bg)' : 'var(--bg-raised)',
+              color: entryMode === 'DEBIT' ? 'var(--error)' : 'var(--text-secondary)',
               transition: 'all 0.12s ease',
             }}
           >
@@ -441,8 +435,8 @@ export const EntryModal: React.FC<EntryModalProps> = ({
             style={{
               padding: '0.4rem 0.65rem',
               borderRadius: 8,
-              background: category === 'SHOP' ? 'rgba(217, 119, 6, 0.07)' : 'rgba(62, 120, 29, 0.07)',
-              border: category === 'SHOP' ? '1px solid rgba(217, 119, 6, 0.2)' : '1px solid rgba(62, 120, 29, 0.2)',
+              background: category === 'SHOP' ? 'var(--gold-subtle)' : 'var(--accent-subtle)',
+              border: category === 'SHOP' ? '1px solid var(--gold-glow)' : '1px solid var(--accent-glow)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
@@ -456,8 +450,8 @@ export const EntryModal: React.FC<EntryModalProps> = ({
                   height: 24,
                   borderRadius: 6,
                   background: category === 'SHOP'
-                    ? 'linear-gradient(135deg, #D97706 0%, #B45309 100%)'
-                    : 'linear-gradient(135deg, #3E781D 0%, #2A5413 100%)',
+                    ? 'linear-gradient(135deg, var(--gold) 0%, var(--gold-dark) 100%)'
+                    : 'linear-gradient(135deg, var(--accent) 0%, var(--accent-dark) 100%)',
                   color: '#FFFFFF',
                   display: 'flex',
                   alignItems: 'center',
@@ -490,8 +484,8 @@ export const EntryModal: React.FC<EntryModalProps> = ({
                   fontWeight: 700,
                   padding: '2px 6px',
                   borderRadius: 4,
-                  background: category === 'SHOP' ? 'rgba(217, 119, 6, 0.15)' : 'rgba(62, 120, 29, 0.15)',
-                  color: category === 'SHOP' ? '#B45309' : '#3E781D',
+                  background: category === 'SHOP' ? 'var(--gold-subtle)' : 'var(--accent-subtle)',
+                  color: category === 'SHOP' ? 'var(--gold-dark)' : 'var(--accent)',
                 }}
               >
                 {category === 'SHOP' ? '🛍️ Shop' : '🏨 Hotel'}
@@ -512,9 +506,9 @@ export const EntryModal: React.FC<EntryModalProps> = ({
                   fontSize: '0.8rem',
                   fontWeight: 600,
                   cursor: 'pointer',
-                  border: category === 'HOTELS' ? '2px solid #3E781D' : '1px solid var(--border)',
-                  background: category === 'HOTELS' ? 'rgba(62, 120, 29, 0.08)' : '#FFFFFF',
-                  color: category === 'HOTELS' ? '#3E781D' : 'var(--text-secondary)',
+                  border: category === 'HOTELS' ? '2px solid var(--accent)' : '1px solid var(--border)',
+                  background: category === 'HOTELS' ? 'var(--accent-subtle)' : 'var(--bg-raised)',
+                  color: category === 'HOTELS' ? 'var(--accent)' : 'var(--text-secondary)',
                 }}
               >
                 🏨 Hotels
@@ -528,9 +522,9 @@ export const EntryModal: React.FC<EntryModalProps> = ({
                   fontSize: '0.8rem',
                   fontWeight: 600,
                   cursor: 'pointer',
-                  border: category === 'SHOP' ? '2px solid #C47E08' : '1px solid var(--border)',
-                  background: category === 'SHOP' ? 'rgba(232, 156, 21, 0.1)' : '#FFFFFF',
-                  color: category === 'SHOP' ? '#C47E08' : 'var(--text-secondary)',
+                  border: category === 'SHOP' ? '2px solid var(--gold-dark)' : '1px solid var(--border)',
+                  background: category === 'SHOP' ? 'var(--gold-subtle)' : 'var(--bg-raised)',
+                  color: category === 'SHOP' ? 'var(--gold-dark)' : 'var(--text-secondary)',
                 }}
               >
                 🛍️ Shops
@@ -579,7 +573,7 @@ export const EntryModal: React.FC<EntryModalProps> = ({
           >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                <Package size={14} style={{ color: '#3E781D' }} />
+                <Package size={14} style={{ color: 'var(--accent)' }} />
                 <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                   Items Delivered (Puri, Parota, Chapathi)
                 </span>
@@ -592,9 +586,9 @@ export const EntryModal: React.FC<EntryModalProps> = ({
                     fontWeight: 700,
                     padding: '1px 6px',
                     borderRadius: 99,
-                    background: 'rgba(62,120,29,0.12)',
-                    color: '#3E781D',
-                    border: '1px solid rgba(62,120,29,0.25)',
+                    background: 'var(--accent-subtle)',
+                    color: 'var(--accent)',
+                    border: '1px solid var(--accent-glow)',
                   }}
                 >
                   📦 {totalPieces} pcs
@@ -614,8 +608,8 @@ export const EntryModal: React.FC<EntryModalProps> = ({
                   <div
                     key={it.id}
                     style={{
-                      background: '#FFFFFF',
-                      border: pcsNum > 0 ? '1px solid rgba(62, 120, 29, 0.4)' : '1px solid var(--border)',
+                      background: 'var(--bg-raised)',
+                      border: pcsNum > 0 ? '1px solid var(--accent)' : '1px solid var(--border)',
                       borderRadius: 6,
                       padding: '0.4rem 0.55rem',
                       display: 'flex',
@@ -671,7 +665,7 @@ export const EntryModal: React.FC<EntryModalProps> = ({
                               paddingLeft: '0.2rem',
                               paddingRight: '1.4rem',
                               borderRadius: 5,
-                              borderColor: pcsNum > 0 ? '#3E781D' : undefined,
+                              borderColor: pcsNum > 0 ? 'var(--accent)' : undefined,
                             }}
                           />
                           <span
@@ -724,7 +718,7 @@ export const EntryModal: React.FC<EntryModalProps> = ({
                         </div>
 
                         {subtotal > 0 && (
-                          <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#3E781D', whiteSpace: 'nowrap' }}>
+                          <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--accent)', whiteSpace: 'nowrap' }}>
                             =₹{subtotal.toLocaleString('en-IN')}
                           </span>
                         )}
@@ -733,7 +727,7 @@ export const EntryModal: React.FC<EntryModalProps> = ({
                           <button
                             type="button"
                             onClick={() => removeItem(it.id)}
-                            style={{ background: 'none', border: 'none', color: '#DC2626', cursor: 'pointer', padding: '0 2px' }}
+                            style={{ background: 'none', border: 'none', color: 'var(--error)', cursor: 'pointer', padding: '0 2px' }}
                           >
                             <Trash2 size={12} />
                           </button>
@@ -773,7 +767,7 @@ export const EntryModal: React.FC<EntryModalProps> = ({
                             padding: '1px 5px',
                             border: 'none',
                             background: 'transparent',
-                            color: '#DC2626',
+                            color: 'var(--error)',
                             cursor: 'pointer',
                           }}
                         >
@@ -794,7 +788,7 @@ export const EntryModal: React.FC<EntryModalProps> = ({
                 style={{
                   background: 'transparent',
                   border: 'none',
-                  color: '#3E781D',
+                  color: 'var(--accent)',
                   fontSize: '0.72rem',
                   fontWeight: 700,
                   display: 'inline-flex',
@@ -812,9 +806,9 @@ export const EntryModal: React.FC<EntryModalProps> = ({
                   type="button"
                   onClick={applyCalculatedAmount}
                   style={{
-                    background: 'rgba(62,120,29,0.1)',
-                    border: '1px solid rgba(62,120,29,0.25)',
-                    color: '#3E781D',
+                    background: 'var(--accent-subtle)',
+                    border: '1px solid var(--accent-glow)',
+                    color: 'var(--accent)',
                     fontSize: '0.7rem',
                     fontWeight: 700,
                     borderRadius: 4,
@@ -838,11 +832,11 @@ export const EntryModal: React.FC<EntryModalProps> = ({
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.45rem' }}>
               {/* Goods Total Bill (Debit) */}
               <div>
-                <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: 700, color: '#DC2626', marginBottom: '0.15rem' }}>
+                <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: 700, color: 'var(--error)', marginBottom: '0.15rem' }}>
                   − Goods Bill (₹)
                 </label>
                 <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                  <span style={{ position: 'absolute', left: '0.55rem', fontSize: '0.85rem', fontWeight: 700, color: '#DC2626', pointerEvents: 'none' }}>
+                  <span style={{ position: 'absolute', left: '0.55rem', fontSize: '0.85rem', fontWeight: 700, color: 'var(--error)', pointerEvents: 'none' }}>
                     ₹
                   </span>
                   <input
@@ -858,8 +852,8 @@ export const EntryModal: React.FC<EntryModalProps> = ({
                       paddingLeft: '1.35rem',
                       fontSize: '0.95rem',
                       fontWeight: 800,
-                      color: '#DC2626',
-                      borderColor: parsedBill > 0 ? 'rgba(220, 38, 38, 0.4)' : undefined,
+                      color: 'var(--error)',
+                      borderColor: parsedBill > 0 ? 'var(--error-border)' : undefined,
                     }}
                   />
                 </div>
@@ -867,11 +861,11 @@ export const EntryModal: React.FC<EntryModalProps> = ({
 
               {/* Money Received (Credit) */}
               <div>
-                <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: 700, color: '#16A34A', marginBottom: '0.15rem' }}>
+                <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: 700, color: 'var(--success)', marginBottom: '0.15rem' }}>
                   + Received (₹)
                 </label>
                 <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                  <span style={{ position: 'absolute', left: '0.55rem', fontSize: '0.85rem', fontWeight: 700, color: '#16A34A', pointerEvents: 'none' }}>
+                  <span style={{ position: 'absolute', left: '0.55rem', fontSize: '0.85rem', fontWeight: 700, color: 'var(--success)', pointerEvents: 'none' }}>
                     ₹
                   </span>
                   <input
@@ -887,8 +881,8 @@ export const EntryModal: React.FC<EntryModalProps> = ({
                       paddingLeft: '1.35rem',
                       fontSize: '0.95rem',
                       fontWeight: 800,
-                      color: '#16A34A',
-                      borderColor: parsedPaid > 0 ? 'rgba(22, 163, 74, 0.4)' : undefined,
+                      color: 'var(--success)',
+                      borderColor: parsedPaid > 0 ? 'var(--success-border)' : undefined,
                     }}
                   />
                 </div>
@@ -908,9 +902,9 @@ export const EntryModal: React.FC<EntryModalProps> = ({
                       fontWeight: 700,
                       padding: '1px 5px',
                       borderRadius: 4,
-                      border: '1px solid rgba(22, 163, 74, 0.3)',
-                      background: 'rgba(22, 163, 74, 0.08)',
-                      color: '#16A34A',
+                      border: '1px solid var(--success-border)',
+                      background: 'var(--success-bg)',
+                      color: 'var(--success)',
                       cursor: 'pointer',
                     }}
                   >
@@ -940,9 +934,9 @@ export const EntryModal: React.FC<EntryModalProps> = ({
                       fontWeight: 700,
                       padding: '1px 5px',
                       borderRadius: 4,
-                      border: '1px solid rgba(220, 38, 38, 0.3)',
-                      background: 'rgba(220, 38, 38, 0.08)',
-                      color: '#DC2626',
+                      border: '1px solid var(--error-border)',
+                      background: 'var(--error-bg)',
+                      color: 'var(--error)',
                       cursor: 'pointer',
                     }}
                   >
@@ -958,9 +952,9 @@ export const EntryModal: React.FC<EntryModalProps> = ({
                     fontWeight: 800,
                     padding: '2px 7px',
                     borderRadius: 5,
-                    background: remainingDebt > 0 ? 'rgba(220, 38, 38, 0.08)' : 'rgba(22, 163, 74, 0.08)',
-                    color: remainingDebt > 0 ? '#DC2626' : '#16A34A',
-                    border: `1px solid ${remainingDebt > 0 ? 'rgba(220, 38, 38, 0.25)' : 'rgba(22, 163, 74, 0.25)'}`,
+                    background: remainingDebt > 0 ? 'var(--error-bg)' : 'var(--success-bg)',
+                    color: remainingDebt > 0 ? 'var(--error)' : 'var(--success)',
+                    border: `1px solid ${remainingDebt > 0 ? 'var(--error-border)' : 'var(--success-border)'}`,
                   }}
                 >
                   {remainingDebt > 0
@@ -992,7 +986,7 @@ export const EntryModal: React.FC<EntryModalProps> = ({
                   left: '0.75rem',
                   fontSize: '0.95rem',
                   fontWeight: 700,
-                  color: entryMode === 'CREDIT' ? '#16A34A' : '#DC2626',
+                  color: entryMode === 'CREDIT' ? 'var(--success)' : 'var(--error)',
                   pointerEvents: 'none',
                 }}
               >
@@ -1013,7 +1007,7 @@ export const EntryModal: React.FC<EntryModalProps> = ({
                   paddingLeft: '1.8rem',
                   fontSize: '1.05rem',
                   fontWeight: 800,
-                  color: entryMode === 'CREDIT' ? '#16A34A' : '#DC2626',
+                  color: entryMode === 'CREDIT' ? 'var(--success)' : 'var(--error)',
                 }}
               />
             </div>

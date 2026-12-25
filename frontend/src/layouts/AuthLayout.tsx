@@ -1,3 +1,6 @@
+import AnimatedLogo from '@/components/ui/AnimatedLogo';
+import { Suspense } from 'react';
+import Loader from '@/components/ui/Loader';
 import { Outlet } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -10,7 +13,7 @@ export default function AuthLayout() {
         exit={{ opacity: 0 }}
         transition={{ duration: 0.3 }}
       >
-        <Outlet />
+        <div className="gg-auth"><aside><AnimatedLogo style={{ width: 'min(440px, 80%)' }} /></aside><main><Suspense fallback={<Loader />}><Outlet /></Suspense></main></div>
       </motion.div>
     </AnimatePresence>
   );

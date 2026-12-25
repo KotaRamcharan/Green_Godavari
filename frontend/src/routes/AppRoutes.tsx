@@ -2,34 +2,45 @@ import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAuthStore } from '@/stores';
 import { ProtectedRoute } from './ProtectedRoute';
+import Loader from '@/components/ui/Loader';
 
 // Layouts
 import { OwnerLayout, StaffLayout, AuthLayout } from '@/layouts';
 
-// Pages
-import {
-  LoginPage,
-  RegisterPage,
-  OwnerDashboard,
-  AttendancePage,
-  StaffPage,
-  LedgerPage,
-  InventoryPage,
-  PayrollPage,
-  SettingsPage,
-  StaffAttendance,
-  StaffCustomers,
-} from '@/pages';
+const Delivery = React.lazy(() => import('@/pages/staff/Delivery'));
+const LoginPage = React.lazy(() => import('@/pages/auth/LoginPage'));
+const RegisterPage = React.lazy(() => import('@/pages/auth/RegisterPage'));
+const ChangePasswordPage = React.lazy(() => import('@/pages/auth/ChangePasswordPage'));
+const ForgotPasswordPage = React.lazy(() => import('@/pages/auth/ForgotPasswordPage'));
+const OwnerDashboard = React.lazy(() => import('@/pages/owner/Dashboard'));
+const AttendancePage = React.lazy(() => import('@/pages/owner/Attendance'));
+const StaffPage = React.lazy(() => import('@/pages/owner/Staff'));
+const LedgerPage = React.lazy(() => import('@/pages/owner/Ledger'));
+const InventoryPage = React.lazy(() => import('@/pages/owner/Inventory'));
+const PayrollPage = React.lazy(() => import('@/pages/owner/Payroll'));
+const SettingsPage = React.lazy(() => import('@/pages/owner/Settings'));
+const StaffAttendance = React.lazy(() => import('@/pages/staff/Attendance'));
+const StaffCustomers = React.lazy(() => import('@/pages/staff/Customers'));
 
 export const AppRoutes: React.FC = () => {
   const { user } = useAuthStore();
 
   return (
+    <React.Suspense fallback={<Loader />}>
     <Routes>
       {/* ── Auth Routes ─────────────────────────────────────────── */}
       <Route element={<AuthLayout />}>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route
+          path="/change-password"
+          element={
+            <ProtectedRoute allowPasswordChange>
+              <ChangePasswordPage />
+            </ProtectedRoute>
+          }
+        />
       </Route>
 
       {/* ── Owner Portal ────────────────────────────────────────── */}
@@ -62,7 +73,8 @@ export const AppRoutes: React.FC = () => {
         }
       >
         <Route index element={<Navigate to="customers" replace />} />
-        <Route path="dashboard" element={<Navigate to="/staff/customers" replace />} />
+        <Route path="dashboard" element={<Navigate to="/staff/delivery" replace />} />
+        <Route path="delivery" element={<Delivery />} />
         <Route path="attendance" element={<StaffAttendance />} />
         <Route path="customers" element={<StaffCustomers />} />
       </Route>
@@ -97,5 +109,6 @@ export const AppRoutes: React.FC = () => {
 
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </React.Suspense>
   );
 };

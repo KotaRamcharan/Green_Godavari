@@ -3,7 +3,6 @@ import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { authenticate, requireOwner, AuthRequest } from '../middleware/auth';
 import { cacheGet, cacheSet, cacheDelPattern } from '../lib/redis';
-import { invoicePdfQueue } from '../queues';
 
 const router = Router();
 router.use(authenticate);
@@ -168,21 +167,19 @@ router.post('/', async (req: AuthRequest, res: Response) => {
   const data = result.data;
   const bizId = req.user!.businessId;
   let customerId = data.customerId;
-  let currentBalance = 0;
 
-  // 1. Fast customer resolution with direct balance retrieval
+  // 1. Fast customer resolution
   if (customerId) {
     const customer = await prisma.customer.findFirst({
       where: { id: customerId, businessId: bizId },
-      select: { id: true, balance: true },
+      select: { id: true },
     });
     if (!customer) return res.status(404).json({ error: 'Customer not found' });
-    currentBalance = customer.balance;
   } else if (data.customerName && bizId) {
     const cleanCustomerName = data.customerName.trim();
     let customer = await prisma.customer.findFirst({
       where: { name: cleanCustomerName, businessId: bizId },
-      select: { id: true, balance: true },
+      select: { id: true },
     });
     if (!customer) {
       const resolvedAddress = ((data as any).village || (data as any).city || (data as any).address || '').trim() || null;
@@ -193,50 +190,38 @@ router.post('/', async (req: AuthRequest, res: Response) => {
           address: resolvedAddress,
           businessId: bizId,
         },
-        select: { id: true, balance: true },
+        select: { id: true },
       });
       cacheDelPattern('customers:*').catch(() => {});
     }
     customerId = customer.id;
-    currentBalance = customer.balance;
   }
 
   if (data.supplierId && !customerId) {
     const supplier = await prisma.supplier.findFirst({
       where: { id: data.supplierId, businessId: bizId },
-      select: { id: true, balance: true },
+      select: { id: true },
     });
     if (!supplier) return res.status(404).json({ error: 'Supplier not found' });
-    currentBalance = supplier.balance;
   }
-
-  // 2. Running balance
-  const balance = data.type === 'CREDIT' ? currentBalance + data.amount : currentBalance - data.amount;
 
   const { customerName: _cName, category: _cat, note, totalPieces, items, ...restData } = data;
   const description = data.description || note;
 
-  // 3. Parallel insert and balance update
-  const [entry] = await Promise.all([
-    prisma.ledgerEntry.create({
-      data: {
-        ...restData,
-        businessId: bizId,
-        description,
-        customerId,
-        balance,
-        date: data.date ? new Date(data.date) : new Date(),
-      },
-      include: {
-        customer: { select: { id: true, name: true, phone: true, address: true } },
-      },
-    }),
-    customerId
-      ? prisma.customer.update({ where: { id: customerId }, data: { balance } })
+  // Balance and entry change together, so simultaneous entries can't overwrite each other
+  const delta = data.type === 'CREDIT' ? data.amount : -data.amount;
+  const entry = await prisma.$transaction(async (tx) => {
+    const change = { data: { balance: { increment: delta } }, select: { balance: true } };
+    const party = customerId
+      ? await tx.customer.update({ where: { id: customerId }, ...change })
       : data.supplierId
-      ? prisma.supplier.update({ where: { id: data.supplierId }, data: { balance } })
-      : Promise.resolve(null),
-  ]);
+      ? await tx.supplier.update({ where: { id: data.supplierId }, ...change })
+      : null;
+    return tx.ledgerEntry.create({
+      data: { ...restData, businessId: bizId, description, customerId, balance: party?.balance ?? delta, date: data.date ? new Date(data.date) : new Date() },
+      include: { customer: { select: { id: true, name: true, phone: true, address: true } } },
+    });
+  });
 
   // Non-blocking background cache flush
   cacheDelPattern('ledger:*').catch(() => {});
@@ -326,7 +311,7 @@ router.get('/statement/:entityId', async (req: AuthRequest, res: Response) => {
  * @swagger
  * /ledger/send-reminder/{entityId}:
  *   post:
- *     summary: Log payment reminder for on-screen notification
+ *     summary: Generate payment reminder with optional WhatsApp link
  *     tags: [Ledger]
  */
 router.post('/send-reminder/:entityId', requireOwner, async (req: AuthRequest, res: Response) => {

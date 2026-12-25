@@ -1,50 +1,71 @@
 import Bull from 'bull';
 import { logger } from '../lib/logger';
 
-const REDIS_URL = process.env.REDIS_URL || 'redis://localhost:6379';
+type QueueLike = {
+  add: (data: any, opts?: any) => Promise<any>;
+};
 
-// ─── Queue Definitions ───────────────────────────────────────
-export const payslipQueue = new Bull('payslip-generation', REDIS_URL);
-export const reportEmailQueue = new Bull('report-email', REDIS_URL);
-export const invoicePdfQueue = new Bull('invoice-pdf', REDIS_URL);
-export const fcmQueue = new Bull('push-notification', REDIS_URL);
+const noopQueue: QueueLike = {
+  add: async () => null,
+};
 
-// ─── Payslip Generation ──────────────────────────────────────
-payslipQueue.process(async (job) => {
-  const { staffId, month, year } = job.data;
-  logger.info(`Generating payslip for ${staffId} (${month}/${year})`);
-  const { generatePayslipPdf } = await import('./processors/payslip');
-  return generatePayslipPdf(staffId, month, year);
-});
+const queuesEnabled = process.env.ENABLE_QUEUES === 'true' && Boolean(process.env.REDIS_URL?.trim());
 
-// ─── Report Email ────────────────────────────────────────────
-reportEmailQueue.process(async (job) => {
-  const { type, businessId, recipients, format } = job.data;
-  logger.info(`Sending ${type} report to ${recipients.length} recipients`);
-  const { sendReport } = await import('./processors/reports');
-  return sendReport(type, businessId, recipients, format);
-});
+let payslipQueue: QueueLike = noopQueue;
+let reportEmailQueue: QueueLike = noopQueue;
+let invoicePdfQueue: QueueLike = noopQueue;
+let fcmQueue: QueueLike = noopQueue;
 
-// ─── Invoice PDF ─────────────────────────────────────────────
-invoicePdfQueue.process(async (job) => {
-  const { invoiceId } = job.data;
-  logger.info(`Generating invoice PDF: ${invoiceId}`);
-  const { generateInvoicePdf } = await import('./processors/invoice');
-  return generateInvoicePdf(invoiceId);
-});
+if (queuesEnabled) {
+  const redisUrl = process.env.REDIS_URL!.trim();
+  const redisOpts = redisUrl.startsWith('rediss://') ? { redis: { tls: {} } } : undefined;
 
-// ─── FCM Push Notification ───────────────────────────────────
-fcmQueue.process(async (job) => {
-  const { userId, title, body, data } = job.data;
-  logger.info(`Sending FCM to user: ${userId}`);
-  const { sendPushNotification } = await import('./processors/fcm');
-  return sendPushNotification(userId, title, body, data);
-});
+  const _payslip = new Bull('payslip-generation', redisUrl, redisOpts);
+  const _report = new Bull('report-email', redisUrl, redisOpts);
+  const _invoice = new Bull('invoice-pdf', redisUrl, redisOpts);
+  const _fcm = new Bull('push-notification', redisUrl, redisOpts);
 
-// ─── Global Error Handler ─────────────────────────────────────
-[payslipQueue, reportEmailQueue, invoicePdfQueue, fcmQueue].forEach((q) => {
-  q.on('failed', (job, err) => logger.error(`Queue ${q.name} job #${job.id} failed: ${err.message}`));
-  q.on('completed', (job) => logger.debug(`Queue ${q.name} job #${job.id} completed`));
-});
+  _payslip.process(async (job) => {
+    const { staffId, month, year } = job.data;
+    logger.info(`Generating payslip for ${staffId} (${month}/${year})`);
+    const { generatePayslipPdf } = await import('./processors/payslip');
+    return generatePayslipPdf(staffId, month, year);
+  });
 
-logger.info('📬 Bull queues initialized (SMS and Twilio removed)');
+  _report.process(async (job) => {
+    const { type, businessId, recipients, format } = job.data;
+    logger.info(`Sending ${type} report to ${recipients.length} recipients`);
+    const { sendReport } = await import('./processors/reports');
+    return sendReport(type, businessId, recipients, format);
+  });
+
+  _invoice.process(async (job) => {
+    const { invoiceId } = job.data;
+    logger.info(`Generating invoice PDF: ${invoiceId}`);
+    const { generateInvoicePdf } = await import('./processors/invoice');
+    return generateInvoicePdf(invoiceId);
+  });
+
+  _fcm.process(async (job) => {
+    const { userId, title, body, data } = job.data;
+    logger.info(`Sending FCM to user: ${userId}`);
+    const { sendPushNotification } = await import('./processors/fcm');
+    return sendPushNotification(userId, title, body, data);
+  });
+
+  [_payslip, _report, _invoice, _fcm].forEach((q) => {
+    q.on('failed', (job, err) => logger.error(`Queue ${q.name} job #${job.id} failed: ${err.message}`));
+    q.on('completed', (job) => logger.debug(`Queue ${q.name} job #${job.id} completed`));
+  });
+
+  payslipQueue = _payslip;
+  reportEmailQueue = _report;
+  invoicePdfQueue = _invoice;
+  fcmQueue = _fcm;
+  logger.info('Bull background queues enabled');
+} else {
+  // Keeps Upstash free-tier Redis quota safe from idle Bull polling connections
+  logger.info('Bull background queues disabled (set ENABLE_QUEUES=true to activate)');
+}
+
+export { payslipQueue, reportEmailQueue, invoicePdfQueue, fcmQueue };

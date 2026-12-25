@@ -1,12 +1,8 @@
 import { Router, Response } from 'express';
-import multer from 'multer';
+import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { authenticate, requireOwner, AuthRequest } from '../middleware/auth';
 import { cacheGet, cacheSet, cacheDel } from '../lib/redis';
-
-const upload = multer({
-  limits: { fileSize: 5 * 1024 * 1024 },
-});
 
 const router = Router();
 router.use(authenticate, requireOwner);
@@ -72,50 +68,6 @@ router.patch('/settings', async (req: AuthRequest, res: Response) => {
   return res.json({ success: true, message: 'Business settings updated', data: updated });
 });
 
-// ─── GET Departments ───────────────────────────────────────────
-router.get('/departments', async (req: AuthRequest, res: Response) => {
-  const bizId = req.user!.businessId;
-  const cacheKey = `business:departments:${bizId}`;
-  const cached = await cacheGet(cacheKey);
-  if (cached) return res.json({ data: cached });
-
-  const departments = await prisma.department.findMany({
-    where: { businessId: bizId },
-    select: { id: true, name: true, description: true, createdAt: true },
-    orderBy: { name: 'asc' },
-  });
-
-  cacheSet(cacheKey, departments, 300).catch(() => {});
-  return res.json({ data: departments });
-});
-
-// ─── POST Create Department ───────────────────────────────────
-router.post('/departments', async (req: AuthRequest, res: Response) => {
-  const { name, description } = req.body;
-  if (!name || !name.trim()) return res.status(400).json({ error: 'Department name is required' });
-
-  const trimmedName = name.trim();
-  const bizId = req.user!.businessId;
-  let existing = await prisma.department.findFirst({
-    where: { businessId: bizId, name: { equals: trimmedName, mode: 'insensitive' } },
-  });
-
-  if (existing) {
-    return res.status(200).json(existing);
-  }
-
-  const dept = await prisma.department.create({
-    data: {
-      businessId: bizId,
-      name: trimmedName,
-      description: description?.trim() || null,
-    },
-  });
-
-  cacheDel(`business:departments:${bizId}`).catch(() => {});
-  return res.status(201).json(dept);
-});
-
 // ─── GET Branches ──────────────────────────────────────────────
 router.get('/branches', async (req: AuthRequest, res: Response) => {
   const bizId = req.user!.businessId;
@@ -153,28 +105,56 @@ router.post('/branches', async (req: AuthRequest, res: Response) => {
   return res.status(201).json(branch);
 });
 
-// ─── POST Upload Logo ──────────────────────────────────────────
-router.post('/logo', upload.single('logo'), async (req: AuthRequest, res: Response) => {
-  let logoUrl: string | null = null;
+// ─── Working Days Configuration (Persisted in PostgreSQL) ──────
+const workingDaysSchema = z.object({
+  year: z.coerce.number().int().min(2020).max(2100),
+  month: z.coerce.number().int().min(1).max(12),
+  targetWorkingDays: z.coerce.number().int().min(1).max(31),
+  weeklyOffDays: z.array(z.number().int().min(0).max(6)).default([0]),
+  overrides: z.record(z.object({
+    type: z.enum(['WORKING', 'WEEKLY_OFF', 'HOLIDAY', 'CUSTOM_WORKING', 'MAINTENANCE']),
+    label: z.string().max(120),
+  })).default({}),
+  policyName: z.string().max(120).default('Standard 6-Day Business Schedule'),
+});
 
-  if (req.file) {
-    logoUrl = `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`;
-  } else if (req.body?.logoUrl) {
-    logoUrl = req.body.logoUrl;
+router.get('/working-days', async (req: AuthRequest, res: Response) => {
+  const year = parseInt(String(req.query.year || new Date().getFullYear()), 10);
+  const month = parseInt(String(req.query.month || new Date().getMonth() + 1), 10);
+  if (!Number.isInteger(year) || !Number.isInteger(month) || month < 1 || month > 12) {
+    return res.status(400).json({ error: 'Valid year and month are required' });
   }
 
-  if (!logoUrl) {
-    return res.status(400).json({ error: 'No logo file or logoUrl provided' });
-  }
+  const bizId = req.user!.businessId;
+  const cacheKey = `business:working-days:${bizId}:${year}:${month}`;
+  const cached = await cacheGet(cacheKey);
+  if (cached) return res.json({ data: cached });
 
-  const updated = await prisma.business.update({
-    where: { id: req.user!.businessId },
-    data: { logoUrl },
-    select: { id: true, logoUrl: true },
+  const cfg = await prisma.workingDaysConfig.findUnique({
+    where: { businessId_year_month: { businessId: bizId, year, month } },
   });
 
-  cacheDel(`business:settings:${req.user!.businessId}`).catch(() => {});
-  return res.json({ success: true, logoUrl: updated.logoUrl });
+  if (cfg) cacheSet(cacheKey, cfg, 300).catch(() => {});
+  return res.json({ data: cfg || null });
+});
+
+router.put('/working-days', async (req: AuthRequest, res: Response) => {
+  const parsed = workingDaysSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: 'Invalid working days configuration', details: parsed.error.issues });
+  }
+
+  const bizId = req.user!.businessId;
+  const { year, month, targetWorkingDays, weeklyOffDays, overrides, policyName } = parsed.data;
+
+  const saved = await prisma.workingDaysConfig.upsert({
+    where: { businessId_year_month: { businessId: bizId, year, month } },
+    update: { targetWorkingDays, weeklyOffDays, overrides, policyName },
+    create: { businessId: bizId, year, month, targetWorkingDays, weeklyOffDays, overrides, policyName },
+  });
+
+  cacheDel(`business:working-days:${bizId}:${year}:${month}`).catch(() => {});
+  return res.json({ success: true, data: saved });
 });
 
 export default router;

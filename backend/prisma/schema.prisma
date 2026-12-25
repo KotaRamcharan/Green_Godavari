@@ -109,10 +109,30 @@ model Business {
   suppliers     Supplier[]
   inventory     InventoryItem[]
   expenses      Expense[]
-  messages      Message[]
-  announcements Announcement[]
+  messages          Message[]
+  announcements     Announcement[]
+  workingDaysConfigs WorkingDaysConfig[]
+  salaryPayments    SalaryPayment[]
 
   @@map("businesses")
+}
+
+model WorkingDaysConfig {
+  id                String   @id @default(cuid())
+  businessId        String
+  year              Int
+  month             Int
+  targetWorkingDays Int
+  weeklyOffDays     Int[]    @default([0])
+  overrides         Json     @default("{}")
+  policyName        String   @default("Standard 6-Day Business Schedule")
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, year, month])
+  @@map("working_days_configs")
 }
 
 model Branch {
@@ -162,8 +182,9 @@ model User {
   designation     String?
   joiningDate     DateTime?
   baseSalary      Float     @default(0)
-  isActive        Boolean   @default(true)
-  isTwoFAEnabled  Boolean   @default(false)
+  isActive           Boolean   @default(true)
+  mustChangePassword Boolean   @default(false)
+  isTwoFAEnabled     Boolean   @default(false)
   twoFASecret     String?
   fcmToken        String?
   permissions     String[]  @default([])
@@ -182,6 +203,7 @@ model User {
   sentMessages     Message[]       @relation("SentMessages")
   receivedMessages Message[]       @relation("ReceivedMessages")
   leaveRequests    LeaveRequest[]
+  salaryPayments   SalaryPayment[]
 
   @@map("users")
 }
@@ -269,6 +291,25 @@ model PayrollRecord {
 
   @@unique([staffId, month, year])
   @@map("payroll_records")
+}
+
+model SalaryPayment {
+  id         String   @id @default(cuid())
+  businessId String
+  staffId    String
+  amount     Float
+  paidAt     DateTime @default(now())
+  method     String   @default("CASH")
+  note       String?
+  recordedBy String?
+  createdAt  DateTime @default(now())
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  staff    User     @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@index([businessId, paidAt(sort: Desc)])
+  @@index([staffId, paidAt(sort: Desc)])
+  @@map("salary_payments")
 }
 
 // ─── Customer Accounts & Accounting ──────────────────────────

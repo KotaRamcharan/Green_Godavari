@@ -10,7 +10,6 @@
     "build:backend": "npm run build --prefix backend",
     "db:generate": "npm run db:generate --prefix backend",
     "db:migrate": "npm run db:migrate --prefix backend",
-    "db:seed": "npm run db:seed --prefix backend",
     "db:studio": "npm run db:studio --prefix backend",
     "install:all": "npm install --prefix frontend && npm install --prefix backend",
     "docker:up": "docker-compose up -d",

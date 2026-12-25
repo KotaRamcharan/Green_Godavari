@@ -1,0 +1,13 @@
+{
+  "appId": "com.greengodavari.app",
+  "appName": "Green Godavari",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https",
+    "cleartext": false
+  },
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#F6F7F1"
+  }
+}

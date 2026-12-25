@@ -47,25 +47,6 @@ export const useAuthStore = create<AuthState>()(
         accessToken: state.accessToken,
         refreshToken: state.refreshToken,
       }),
-      onRehydrateStorage: () => (state) => {
-        // Automatically clear any legacy demo/mock credentials from localStorage
-        if (
-          state?.user?.id?.startsWith('mock-') ||
-          state?.user?.email?.includes('buzcore.com') ||
-          state?.accessToken?.startsWith('dev-mock')
-        ) {
-          state.logout();
-        }
-        // Eradicate all local business data from localStorage so app operates strictly on Supabase Cloud
-        try {
-          localStorage.removeItem('buzcore_local_ledger_entries');
-          localStorage.removeItem('buzcore_local_staff_members');
-          localStorage.removeItem('buzcore_working_days_configs');
-          localStorage.removeItem('greengodavari_local_ledger_entries');
-          localStorage.removeItem('greengodavari_local_staff_members');
-          localStorage.removeItem('greengodavari_working_days_configs');
-        } catch { /* ignore */ }
-      },
     },
   ),
 );

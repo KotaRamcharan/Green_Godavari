@@ -1,8 +1,6 @@
 import { Router, Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
-import * as speakeasy from 'speakeasy';
-import * as qrcode from 'qrcode';
 import { prisma } from '../lib/prisma';
 import {
   signAccessToken, signRefreshToken, verifyRefreshToken,
@@ -11,6 +9,8 @@ import {
 import { authenticate, AuthRequest } from '../middleware/auth';
 import { cacheSet, cacheDel } from '../lib/redis';
 import { logger } from '../lib/logger';
+import { isEmailConfigured, sendPasswordResetOtpEmail } from '../lib/email';
+import { createResetOtp, verifyResetOtp, clearResetOtp } from '../lib/otp';
 
 const router = Router();
 
@@ -27,10 +27,42 @@ const registerSchema = z.object({
 const loginSchema = z.object({
   email: z.string().min(1, 'Email or mobile number is required'),
   password: z.string().min(1, 'Password is required'),
-  totpCode: z.string().optional(),
 });
 
 const refreshSchema = z.object({ refreshToken: z.string() });
+
+const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, 'Current password is required'),
+  newPassword: z.string().min(8, 'New password must be at least 8 characters'),
+});
+
+const forgotPasswordSchema = z.object({
+  email: z.string().min(1, 'Email or mobile number is required'),
+});
+
+const resetPasswordSchema = z.object({
+  email: z.string().min(1, 'Email or mobile number is required'),
+  otp: z.string().regex(/^\d{6}$/, 'Enter the 6-digit verification code'),
+  newPassword: z.string().min(8, 'New password must be at least 8 characters'),
+});
+
+async function findUserByIdentifier(rawIdentifier: string) {
+  const trimmed = rawIdentifier.trim();
+  const cleanDigits = trimmed.replace(/[^0-9]/g, '');
+  const phoneCandidates = cleanDigits.length >= 10
+    ? [trimmed, cleanDigits, cleanDigits.slice(-10), `+91${cleanDigits.slice(-10)}`, `+91 ${cleanDigits.slice(-10)}`]
+    : (cleanDigits.length > 0 ? [trimmed, cleanDigits] : []);
+
+  return prisma.user.findFirst({
+    where: {
+      OR: [
+        { email: { equals: trimmed, mode: 'insensitive' } },
+        ...(phoneCandidates.length > 0 ? [{ phone: { in: phoneCandidates } }] : []),
+      ],
+    },
+    include: { business: { select: { id: true, name: true } } },
+  });
+}
 
 /**
  * @swagger
@@ -132,50 +164,21 @@ router.post('/register', async (req: Request, res: Response) => {
  *             properties:
  *               email: { type: string }
  *               password: { type: string }
- *               totpCode: { type: string, description: "Required if 2FA is enabled" }
  *     responses:
  *       200: { description: Login successful }
  *       401: { description: Invalid credentials }
- *       403: { description: 2FA code required or invalid }
  */
 router.post('/login', async (req: Request, res: Response) => {
   const result = loginSchema.safeParse(req.body);
   if (!result.success) return res.status(400).json({ error: 'Validation failed', details: result.error.issues });
 
-  const { email: rawIdentifier, password, totpCode } = result.data;
-  const trimmed = rawIdentifier.trim();
-  const cleanDigits = trimmed.replace(/[^0-9]/g, '');
-
-  const phoneCandidates = cleanDigits.length >= 10
-    ? [trimmed, cleanDigits, cleanDigits.slice(-10), `+91${cleanDigits.slice(-10)}`, `+91 ${cleanDigits.slice(-10)}`]
-    : (cleanDigits.length > 0 ? [trimmed, cleanDigits] : []);
-
-  const user = await prisma.user.findFirst({
-    where: {
-      OR: [
-        { email: { equals: trimmed, mode: 'insensitive' } },
-        ...(phoneCandidates.length > 0 ? [{ phone: { in: phoneCandidates } }] : []),
-      ],
-    },
-    include: { business: { select: { id: true, name: true } } },
-  });
+  const { email: rawIdentifier, password } = result.data;
+  const user = await findUserByIdentifier(rawIdentifier);
 
   if (!user || !user.isActive) return res.status(401).json({ error: 'Invalid credentials' });
 
   const valid = await bcrypt.compare(password, user.passwordHash);
   if (!valid) return res.status(401).json({ error: 'Invalid credentials' });
-
-  // 2FA check
-  if (user.isTwoFAEnabled && user.twoFASecret) {
-    if (!totpCode) return res.status(403).json({ error: '2FA code required', twoFARequired: true });
-    const verified = speakeasy.totp.verify({
-      secret: user.twoFASecret,
-      encoding: 'base32',
-      token: totpCode,
-      window: 2,
-    });
-    if (!verified) return res.status(403).json({ error: 'Invalid 2FA code' });
-  }
 
   const payload = { userId: user.id, businessId: user.businessId, role: user.role, email: user.email };
   const accessToken = signAccessToken(payload);
@@ -196,7 +199,8 @@ router.post('/login', async (req: Request, res: Response) => {
       id: user.id, email: user.email, firstName: user.firstName,
       lastName: user.lastName, role: user.role,
       businessId: user.businessId, businessName: user.business?.name,
-      isTwoFAEnabled: user.isTwoFAEnabled, avatarUrl: user.avatarUrl,
+      avatarUrl: user.avatarUrl,
+      mustChangePassword: user.mustChangePassword,
       permissions: user.permissions, language: user.language, darkMode: user.darkMode,
     },
   });
@@ -248,71 +252,6 @@ router.post('/logout', authenticate, async (req: AuthRequest, res: Response) => 
 
 /**
  * @swagger
- * /auth/2fa/setup:
- *   post:
- *     summary: Initialize 2FA setup, returns QR code
- *     tags: [Auth]
- */
-router.post('/2fa/setup', authenticate, async (req: AuthRequest, res: Response) => {
-  const secret = speakeasy.generateSecret({
-    name: `${process.env.TOTP_APP_NAME} (${req.user!.email})`,
-    length: 20,
-  });
-
-  await prisma.user.update({
-    where: { id: req.user!.userId },
-    data: { twoFASecret: secret.base32 },
-  });
-
-  const qrDataUrl = await qrcode.toDataURL(secret.otpauth_url!);
-  return res.json({ secret: secret.base32, qrCode: qrDataUrl });
-});
-
-/**
- * @swagger
- * /auth/2fa/verify:
- *   post:
- *     summary: Verify TOTP code and enable 2FA
- *     tags: [Auth]
- */
-router.post('/2fa/verify', authenticate, async (req: AuthRequest, res: Response) => {
-  const { code } = req.body;
-  if (!code) return res.status(400).json({ error: 'TOTP code required' });
-
-  const user = await prisma.user.findUnique({ where: { id: req.user!.userId }, select: { twoFASecret: true } });
-  if (!user?.twoFASecret) return res.status(400).json({ error: '2FA not initialized' });
-
-  const valid = speakeasy.totp.verify({ secret: user.twoFASecret, encoding: 'base32', token: code, window: 2 });
-  if (!valid) return res.status(400).json({ error: 'Invalid TOTP code' });
-
-  await prisma.user.update({ where: { id: req.user!.userId }, data: { isTwoFAEnabled: true } });
-  return res.json({ message: '2FA enabled successfully' });
-});
-
-/**
- * @swagger
- * /auth/2fa/disable:
- *   post:
- *     summary: Disable 2FA
- *     tags: [Auth]
- */
-router.post('/2fa/disable', authenticate, async (req: AuthRequest, res: Response) => {
-  const { password } = req.body;
-  const user = await prisma.user.findUnique({ where: { id: req.user!.userId }, select: { passwordHash: true } });
-  if (!user) return res.status(404).json({ error: 'User not found' });
-
-  const valid = await bcrypt.compare(password, user.passwordHash);
-  if (!valid) return res.status(401).json({ error: 'Invalid password' });
-
-  await prisma.user.update({
-    where: { id: req.user!.userId },
-    data: { isTwoFAEnabled: false, twoFASecret: null },
-  });
-  return res.json({ message: '2FA disabled' });
-});
-
-/**
- * @swagger
  * /auth/me:
  *   get:
  *     summary: Get current user profile
@@ -323,17 +262,161 @@ router.get('/me', authenticate, async (req: AuthRequest, res: Response) => {
     where: { id: req.user!.userId },
     select: {
       id: true, email: true, firstName: true, lastName: true,
-      role: true, businessId: true, branchId: true, departmentId: true,
+      role: true, businessId: true, branchId: true,
       avatarUrl: true, phone: true, designation: true, employeeCode: true,
       joiningDate: true, baseSalary: true, permissions: true,
-      isTwoFAEnabled: true, language: true, darkMode: true, lastSeenAt: true,
+      mustChangePassword: true, language: true, darkMode: true, lastSeenAt: true,
       createdAt: true,
       business: { select: { id: true, name: true, logoUrl: true, currency: true } },
-      department: { select: { id: true, name: true } },
     },
   });
   if (!user) return res.status(404).json({ error: 'User not found' });
   return res.json(user);
+});
+
+/**
+ * @swagger
+ * /auth/change-password:
+ *   post:
+ *     summary: Change signed-in user password (clears mustChangePassword flag)
+ *     tags: [Auth]
+ */
+router.post('/change-password', authenticate, async (req: AuthRequest, res: Response) => {
+  const result = changePasswordSchema.safeParse(req.body);
+  if (!result.success) {
+    return res.status(400).json({ error: result.error.issues[0]?.message || 'Validation failed' });
+  }
+
+  const { currentPassword, newPassword } = result.data;
+  if (currentPassword === newPassword) {
+    return res.status(400).json({ error: 'New password must be different from your current password' });
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: req.user!.userId },
+    select: { id: true, passwordHash: true, isActive: true },
+  });
+  if (!user || !user.isActive) {
+    return res.status(404).json({ error: 'User not found' });
+  }
+
+  const valid = await bcrypt.compare(currentPassword, user.passwordHash);
+  if (!valid) {
+    return res.status(401).json({ error: 'Current password is incorrect' });
+  }
+
+  const passwordHash = await bcrypt.hash(newPassword, 12);
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { passwordHash, mustChangePassword: false },
+  });
+
+  cacheDel(`user:${user.id}`).catch(() => {});
+  return res.json({ success: true, mustChangePassword: false, message: 'Password changed successfully.' });
+});
+
+/**
+ * @swagger
+ * /auth/forgot-password:
+ *   post:
+ *     summary: Send a 6-digit password reset OTP via Resend email
+ *     tags: [Auth]
+ *     security: []
+ */
+router.post('/forgot-password', async (req: Request, res: Response) => {
+  const result = forgotPasswordSchema.safeParse(req.body);
+  if (!result.success) {
+    return res.status(400).json({ error: result.error.issues[0]?.message || 'Email or mobile number is required' });
+  }
+
+  if (!isEmailConfigured()) {
+    logger.warn('Password reset requested but RESEND_API_KEY is not configured.');
+    return res.status(503).json({
+      error: 'Email OTP service is not configured yet. Please ask the business owner to reset your password.',
+    });
+  }
+
+  const genericResponse = {
+    success: true,
+    message: 'If an account with a registered email exists, a 6-digit verification code has been sent.',
+    expiresInMinutes: 10,
+  };
+
+  const user = await findUserByIdentifier(result.data.email);
+  if (!user || !user.isActive) {
+    return res.json(genericResponse);
+  }
+
+  if (!user.email || !user.email.includes('@') || user.email.toLowerCase().endsWith('.local')) {
+    return res.status(400).json({
+      code: 'NO_EMAIL',
+      error: 'No email address is linked to this account. Please ask your business owner to reset your password.',
+    });
+  }
+
+  const otpResult = await createResetOtp(user.id);
+  if (!otpResult.ok) {
+    return res.status(429).json({
+      error: `Please wait ${otpResult.retryAfterSeconds} seconds before requesting another code.`,
+      retryAfterSeconds: otpResult.retryAfterSeconds,
+    });
+  }
+
+  const emailResult = await sendPasswordResetOtpEmail({
+    to: user.email,
+    name: user.firstName,
+    otp: otpResult.otp,
+    expiresMinutes: otpResult.expiresMinutes,
+  });
+
+  if (!emailResult.ok) {
+    await clearResetOtp(user.id);
+    return res.status(502).json({
+      error: 'Could not send verification email right now. Please try again shortly.',
+    });
+  }
+
+  return res.json(genericResponse);
+});
+
+/**
+ * @swagger
+ * /auth/reset-password:
+ *   post:
+ *     summary: Verify 6-digit email OTP and set a new password
+ *     tags: [Auth]
+ *     security: []
+ */
+router.post('/reset-password', async (req: Request, res: Response) => {
+  const result = resetPasswordSchema.safeParse(req.body);
+  if (!result.success) {
+    return res.status(400).json({ error: result.error.issues[0]?.message || 'Validation failed' });
+  }
+
+  const user = await findUserByIdentifier(result.data.email);
+  if (!user || !user.isActive) {
+    return res.status(400).json({ error: 'Verification code is invalid or has expired.' });
+  }
+
+  const verification = await verifyResetOtp(user.id, result.data.otp);
+  if (!verification.ok) {
+    return res.status(verification.status).json({ error: verification.error });
+  }
+
+  const passwordHash = await bcrypt.hash(result.data.newPassword, 12);
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { passwordHash, mustChangePassword: false },
+  });
+
+  await revokeAllUserTokens(user.id);
+  cacheDel(`user:${user.id}`).catch(() => {});
+  cacheDel(`auth:status:${user.id}`).catch(() => {});
+
+  return res.json({
+    success: true,
+    message: 'Password reset successfully. You can now sign in with your new password.',
+  });
 });
 
 export default router;

@@ -1,13 +1,10 @@
 import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
-import {
-  X, Phone, Calendar, IndianRupee, Clock, CheckCircle, XCircle,
-  Trash2, AlertTriangle, Shield, Lock, Truck,
-} from 'lucide-react';
-import { attendanceApi, payrollApi, formatCurrency, formatDate, usersApi } from '@/lib';
+import { X, Phone, Trash2, AlertTriangle, Lock, Truck } from 'lucide-react';
+import { attendanceApi, formatDate, usersApi } from '@/lib';
 import { StaffMember } from '@/types';
-import { useAuthStore, useNotificationStore } from '@/stores';
+import { useAuthStore } from '@/stores';
 
 export interface StaffDrawerProps {
   staff: StaffMember | any;
@@ -17,10 +14,10 @@ export interface StaffDrawerProps {
 }
 
 const S_COLOR: Record<string, string> = {
-  PRESENT: '#4ADE80',
-  ABSENT: '#FCA5A5',
-  LEAVE: '#C084FC',
-  HALF_DAY: '#60A5FA',
+  PRESENT: 'var(--success)',
+  ABSENT: 'var(--error)',
+  LEAVE: 'var(--plum)',
+  HALF_DAY: 'var(--info)',
 };
 
 export const StaffDrawer: React.FC<StaffDrawerProps> = ({ staff, isOpen = true, onClose, onStaffDeleted }) => {
@@ -47,16 +44,9 @@ export const StaffDrawer: React.FC<StaffDrawerProps> = ({ staff, isOpen = true, 
     enabled: !!staff?.id && isOpen,
   });
 
-  const { data: payrollData } = useQuery({
-    queryKey: ['payroll', 'staff', staff?.id],
-    queryFn: () => payrollApi.list({ staffId: staff!.id, limit: 6 }).then((r) => r.data),
-    enabled: !!staff?.id && isOpen,
-  });
-
   if (!isOpen || !staff) return null;
 
   const records = attData?.data || [];
-  const payrolls = payrollData?.data || [];
   const initials = `${staff.firstName?.[0] ?? ''}${staff.lastName?.[0] ?? ''}`;
   const fullName = `${staff.firstName} ${staff.lastName}`;
 
@@ -66,11 +56,6 @@ export const StaffDrawer: React.FC<StaffDrawerProps> = ({ staff, isOpen = true, 
     setIsDeleting(true);
     try {
       await usersApi.delete(staff.id);
-      useNotificationStore.getState().triggerScreenPopup({
-        title: 'Staff Member Deleted',
-        message: `${fullName} has been removed from the business account.`,
-        type: 'info',
-      });
       qc.invalidateQueries({ queryKey: ['users'] });
       setShowDeleteModal(false);
       if (onStaffDeleted) onStaffDeleted(staff.id);
@@ -112,7 +97,7 @@ export const StaffDrawer: React.FC<StaffDrawerProps> = ({ staff, isOpen = true, 
           bottom: 0,
           width: '100%',
           maxWidth: '470px',
-          background: 'var(--card-bg, #ffffff)',
+          background: 'var(--bg-raised)',
           zIndex: 301,
           boxShadow: '-8px 0 32px rgba(0,0,0,0.18)',
           display: 'flex',
@@ -139,7 +124,7 @@ export const StaffDrawer: React.FC<StaffDrawerProps> = ({ staff, isOpen = true, 
                 width: 44,
                 height: 44,
                 borderRadius: '50%',
-                background: 'linear-gradient(135deg, var(--primary) 0%, #16a34a 100%)',
+                background: 'linear-gradient(135deg, var(--accent) 0%, var(--accent-dark) 100%)',
                 color: '#fff',
                 fontWeight: 700,
                 fontSize: '1rem',
@@ -156,7 +141,7 @@ export const StaffDrawer: React.FC<StaffDrawerProps> = ({ staff, isOpen = true, 
                 {fullName}
               </div>
               <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                {staff.designation || staff.role} {staff.department?.name ? `· ${staff.department.name}` : ''}
+                {staff.designation || staff.role}
               </div>
             </div>
           </div>
@@ -197,9 +182,9 @@ export const StaffDrawer: React.FC<StaffDrawerProps> = ({ staff, isOpen = true, 
             }}
           >
             <div>
-              <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', fontWeight: 600, letterSpacing: '0.04em' }}>DEPARTMENT</div>
-              <div style={{ fontSize: '0.825rem', fontWeight: 600, marginTop: '0.2rem', color: '#2E7D32' }}>
-                {staff.departmentName || staff.department?.name || 'General Staff'}
+              <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', fontWeight: 600, letterSpacing: '0.04em' }}>DESIGNATION</div>
+              <div style={{ fontSize: '0.825rem', fontWeight: 600, marginTop: '0.2rem', color: 'var(--accent)' }}>
+                {staff.designation || staff.role || 'Staff'}
               </div>
             </div>
 
@@ -207,7 +192,7 @@ export const StaffDrawer: React.FC<StaffDrawerProps> = ({ staff, isOpen = true, 
               <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', fontWeight: 600, letterSpacing: '0.04em' }}>
                 {staff.salaryType === 'MONTHLY' ? 'MONTHLY SALARY' : 'DAILY WAGE'}
               </div>
-              <div style={{ fontSize: '0.85rem', fontWeight: 700, marginTop: '0.2rem', fontFamily: 'Outfit', color: '#182315' }}>
+              <div style={{ fontSize: '0.85rem', fontWeight: 700, marginTop: '0.2rem', fontFamily: 'var(--font-display)', color: 'var(--text-primary)' }}>
                 {staff.salaryType === 'MONTHLY'
                   ? `₹${(staff.baseSalary || 0).toLocaleString('en-IN')} / mo`
                   : `₹${(staff.dailyWage || Math.round((staff.baseSalary || 0) / 26)).toLocaleString('en-IN')} / day`}
@@ -229,7 +214,7 @@ export const StaffDrawer: React.FC<StaffDrawerProps> = ({ staff, isOpen = true, 
             {staff.assignedVehicle && (
               <div>
                 <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', fontWeight: 600, letterSpacing: '0.04em' }}>ASSIGNED VEHICLE</div>
-                <div style={{ fontSize: '0.825rem', fontWeight: 600, marginTop: '0.2rem', display: 'flex', alignItems: 'center', gap: '0.35rem', color: '#C47E08' }}>
+                <div style={{ fontSize: '0.825rem', fontWeight: 600, marginTop: '0.2rem', display: 'flex', alignItems: 'center', gap: '0.35rem', color: 'var(--gold-dark)' }}>
                   <Truck size={12} style={{ flexShrink: 0 }} /> {staff.assignedVehicle}
                 </div>
               </div>
@@ -244,21 +229,21 @@ export const StaffDrawer: React.FC<StaffDrawerProps> = ({ staff, isOpen = true, 
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.5rem' }}>
                 {[
-                  { label: 'Present', val: summary.present ?? 0, color: '#16a34a' },
-                  { label: 'Absent', val: summary.absent ?? 0, color: '#dc2626' },
-                  { label: 'Leave', val: summary.leave ?? 0, color: '#9333ea' },
-                  { label: 'Half Day', val: summary.halfDay ?? 0, color: '#2563eb' },
+                  { label: 'Present', val: summary.present ?? 0, color: 'var(--success)' },
+                  { label: 'Absent', val: summary.absent ?? 0, color: 'var(--error)' },
+                  { label: 'Leave', val: summary.leave ?? 0, color: 'var(--plum)' },
+                  { label: 'Half Day', val: summary.halfDay ?? 0, color: 'var(--info)' },
                 ].map((s) => (
                   <div
                     key={s.label}
                     style={{
                       padding: '0.625rem',
                       borderRadius: '0.5rem',
-                      background: 'rgba(0,0,0,0.03)',
+                      background: 'var(--bg-overlay)',
                       textAlign: 'center',
                     }}
                   >
-                    <div style={{ fontSize: '1.125rem', fontWeight: 700, color: s.color, fontFamily: 'Outfit' }}>{s.val}</div>
+                    <div style={{ fontSize: '1.125rem', fontWeight: 700, color: s.color, fontFamily: 'var(--font-display)' }}>{s.val}</div>
                     <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>{s.label}</div>
                   </div>
                 ))}
@@ -297,8 +282,8 @@ export const StaffDrawer: React.FC<StaffDrawerProps> = ({ staff, isOpen = true, 
                         borderRadius: '0.375rem',
                         fontSize: '0.72rem',
                         fontWeight: 600,
-                        background: `${S_COLOR[r.status] || '#888'}22`,
-                        color: S_COLOR[r.status] || '#888',
+                        background: r.status === 'PRESENT' ? 'var(--success-bg)' : r.status === 'ABSENT' ? 'var(--error-bg)' : r.status === 'LEAVE' ? 'var(--plum-subtle)' : 'var(--info-bg)',
+                        color: S_COLOR[r.status] || 'var(--text-muted)',
                       }}
                     >
                       {r.status}

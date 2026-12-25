@@ -1,24 +1,26 @@
+import VoiceAgent from '@/components/VoiceAgent';
+import { Truck } from 'lucide-react';
+import { Suspense } from 'react';
+import Loader from '@/components/ui/Loader';
+import AnimatedLogo from '@/components/ui/AnimatedLogo';
 import { Outlet, NavLink, Link, useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuthStore } from '@/stores';
 import {
   ClipboardCheck, BookOpen,
-  LogOut, Menu, ChevronDown, Hotel, ShoppingBag,
-  Users, Building2, Store, CalendarCheck2, LayoutGrid,
+  LogOut, Menu, ChevronDown, KeyRound,
+  Users, CalendarCheck2, LayoutGrid,
 } from 'lucide-react';
-import { useState } from 'react';
-import { MobileBottomNav, NotificationBellButton, ScreenPopups } from '@/components/ui';
+import { useState, useEffect } from 'react';
+import { MobileBottomNav } from '@/components/ui';
 
 const NAV_ITEMS = [
+  { to: '/staff/delivery', icon: Truck, label: 'Deliver' },
   {
     to: '/staff/customers',
     icon: BookOpen,
     label: 'Customer Accounts',
-    children: [
-      { to: '/staff/customers',                icon: BookOpen,    label: 'All Accounts' },
-      { to: '/staff/customers?category=HOTELS', icon: Hotel,       label: 'Hotels' },
-      { to: '/staff/customers?category=SHOP',   icon: ShoppingBag, label: 'Shops' },
-    ],
+    children: undefined as undefined | any[],
   },
   { to: '/staff/attendance', icon: ClipboardCheck, label: 'Attendance' },
 ];
@@ -30,13 +32,16 @@ export default function StaffLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [ledgerOpen, setLedgerOpen] = useState(true);
 
+  useEffect(() => {
+    document.body.dataset.portal = 'staff';
+    return () => { delete document.body.dataset.portal; };
+  }, []);
+
   const Sidebar = ({ isMobile }: { isMobile?: boolean }) => (
     <aside className={`sidebar ${isMobile ? 'mobile-sidebar' : ''}`} style={{ borderRight: '1px solid var(--border)' }}>
         {/* Brand Logo */}
         <div className="sidebar-logo" style={{ padding: '0.75rem 1rem 1rem', display: 'flex', alignItems: 'center' }}>
-          <img
-            src="/green_godavari_transparent.png"
-            alt="Green Godavari"
+          <AnimatedLogo
             style={{ height: 38, width: 'auto', maxWidth: '100%', objectFit: 'contain' }}
           />
         </div>
@@ -89,7 +94,7 @@ export default function StaffLayout() {
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
-                    <Icon size={16} strokeWidth={isParentActive ? 2.2 : 1.8} style={{ color: isParentActive ? '#2E7D32' : 'inherit' }} />
+                    <Icon size={16} strokeWidth={isParentActive ? 2.2 : 1.8} style={{ color: isParentActive ? 'var(--accent)' : 'inherit' }} />
                     <span>{item.label}</span>
                   </div>
                   <ChevronDown
@@ -147,8 +152,8 @@ export default function StaffLayout() {
                                   width: 6,
                                   height: 6,
                                   borderRadius: '50%',
-                                  background: '#2E7D32',
-                                  boxShadow: '0 0 0 2px rgba(46,125,50,0.25)',
+                                  background: 'var(--accent)',
+                                  boxShadow: '0 0 0 2px var(--accent-glow)',
                                 }}
                               />
                             )}
@@ -168,10 +173,6 @@ export default function StaffLayout() {
               to={item.to}
               onClick={() => setSidebarOpen(false)}
               className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
-              style={({ isActive }) => isActive ? {
-                background: 'rgba(62,120,29,0.09)',
-                color: '#2C5814',
-              } : {}}
             >
               <Icon size={16} strokeWidth={2} />
               {item.label}
@@ -179,9 +180,17 @@ export default function StaffLayout() {
           );
         })}
 
-        <div style={{ marginTop: 'auto', paddingTop: '1rem', borderTop: '1px solid var(--border)' }}>
+        <div style={{ marginTop: 'auto', paddingTop: '1rem', borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+          <NavLink
+            to="/change-password"
+            onClick={() => setSidebarOpen(false)}
+            className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
+          >
+            <KeyRound size={16} />
+            Change Password
+          </NavLink>
           <button className="nav-item" onClick={() => { logout(); navigate('/login'); }}
-            style={{ color: '#DC2626' }}>
+            style={{ color: 'var(--error)' }}>
             <LogOut size={16} />
             Logout
           </button>
@@ -190,23 +199,12 @@ export default function StaffLayout() {
   );
 
   const mobileNavItems = [
+    { id: 'nav-deliver', label: 'Deliver', icon: Truck, to: '/staff/delivery' },
     {
       id: 'customers',
-      label: 'Accounts',
+      label: 'Customers',
       icon: Users,
       to: '/staff/customers',
-    },
-    {
-      id: 'hotels',
-      label: 'Hotels',
-      icon: Building2,
-      to: '/staff/customers?category=HOTELS',
-    },
-    {
-      id: 'shops',
-      label: 'Shops',
-      icon: Store,
-      to: '/staff/customers?category=SHOP',
     },
     {
       id: 'attendance',
@@ -224,9 +222,6 @@ export default function StaffLayout() {
 
   return (
     <div className="page-layout">
-      {/* Floating On-Screen Popups */}
-      <ScreenPopups />
-
       <Sidebar />
 
       {/* Mobile sidebar overlay */}
@@ -256,17 +251,13 @@ export default function StaffLayout() {
               <Menu size={18} />
             </button>
             <div className="mobile-only" style={{ alignItems: 'center' }}>
-              <img
-                src="/green_godavari_transparent.png"
-                alt="Green Godavari"
+              <AnimatedLogo
                 style={{ height: 26, width: 'auto', objectFit: 'contain' }}
               />
             </div>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
-            {/* On-Screen Notifications Bell */}
-            <NotificationBellButton />
             <div style={{
               display: 'flex', alignItems: 'center', gap: '0.45rem',
               padding: '0.35rem 0.65rem', borderRadius: 8,
@@ -274,7 +265,7 @@ export default function StaffLayout() {
             }}>
               <div style={{
                 width: 26, height: 26, borderRadius: '50%',
-                background: 'var(--staff-accent-raw, #2E7D32)', color: '#fff',
+                background: 'var(--staff-accent-raw)', color: '#fff',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 fontSize: '0.68rem', fontWeight: 700, flexShrink: 0,
               }}>
@@ -292,11 +283,15 @@ export default function StaffLayout() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.25 }}
+            style={{ width: '100%', minWidth: 0, maxWidth: '100%', flex: 1, display: 'flex', flexDirection: 'column' }}
           >
-            <Outlet />
+            <Suspense fallback={<Loader />}><Outlet /></Suspense>
           </motion.div>
         </AnimatePresence>
       </div>
+
+      {/* Persistent App-Wide Voice Assistant */}
+      <VoiceAgent />
 
       {/* Mobile Bottom Navigation with Hover */}
       <MobileBottomNav items={mobileNavItems} portal="staff" />

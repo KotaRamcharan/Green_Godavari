@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { useAuthStore } from '@/stores';
+import { disconnectSocket } from './socket';
 
 const BASE_URL = import.meta.env.VITE_API_URL || '/api/v1';
 
@@ -25,11 +26,20 @@ api.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config;
 
+    if (error.response?.status === 401 && error.response?.data?.code === 'ACCOUNT_REVOKED') {
+      useAuthStore.getState().logout();
+      disconnectSocket();
+      if (window.location.pathname !== '/login') {
+        window.location.href = '/login?reason=removed';
+      }
+      return Promise.reject(error);
+    }
+
     if (error.response?.status === 401 && !originalRequest._retry) {
       originalRequest._retry = true;
       const { refreshToken, setAccessToken, logout } = useAuthStore.getState();
 
-      if (!refreshToken) { logout(); return Promise.reject(error); }
+      if (!refreshToken) { logout(); disconnectSocket(); return Promise.reject(error); }
 
       if (!refreshPromise) {
         refreshPromise = axios
@@ -45,6 +55,7 @@ api.interceptors.response.use(
         return api(originalRequest);
       } catch {
         logout();
+        disconnectSocket();
         window.location.href = '/login';
         return Promise.reject(error);
       }
@@ -59,14 +70,18 @@ export default api;
 // ─── Typed API Helpers ────────────────────────────────────────
 
 export const authApi = {
-  login: (email: string, password: string, totpCode?: string) =>
-    api.post('/auth/login', { email, password, totpCode }),
+  login: (email: string, password: string) =>
+    api.post('/auth/login', { email, password }),
   register: (data: object) => api.post('/auth/register', data),
   refresh: (refreshToken: string) => api.post('/auth/refresh', { refreshToken }),
   logout: (refreshToken: string) => api.post('/auth/logout', { refreshToken }),
   me: () => api.get('/auth/me'),
-  setup2FA: () => api.post('/auth/2fa/setup'),
-  verify2FA: (code: string) => api.post('/auth/2fa/verify', { code }),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    api.post('/auth/change-password', { currentPassword, newPassword }),
+  forgotPassword: (email: string) =>
+    api.post('/auth/forgot-password', { email }),
+  resetPassword: (email: string, otp: string, newPassword: string) =>
+    api.post('/auth/reset-password', { email, otp, newPassword }),
 };
 
 export const dashboardApi = {
@@ -134,6 +149,15 @@ export const usersApi = {
 };
 
 export const payrollApi = {
+  summary: (month: number, year: number) =>
+    api.get('/payroll/summary', { params: { month, year } }),
+  payments: (params?: { staffId?: string; month?: number; year?: number; allTime?: boolean; limit?: number }) =>
+    api.get('/payroll/payments', { params }),
+  recordPayment: (data: { staffId: string; amount: number; paidAt?: string; method: 'CASH' | 'UPI' | 'BANK'; note?: string }) =>
+    api.post('/payroll/payments', data),
+  deletePayment: (id: string) => api.delete(`/payroll/payments/${id}`),
+  myPayments: (month: number, year: number) =>
+    api.get('/payroll/my-payments', { params: { month, year } }),
   list: (params?: object) => api.get('/payroll', { params }),
   myLatest: () => api.get('/payroll/my-latest'),
   calculate: (staffId: string, month: number, year: number) =>
@@ -145,21 +169,22 @@ export const payrollApi = {
 
 
 
-export const notificationsApi = {
-  list: async () => ({ data: [] }),
-  markAllRead: async () => ({ success: true }),
-  markRead: async (_id: string) => ({ success: true }),
-};
-
 // ─── Business / Settings ────────────────────────────────────
 export const businessApi = {
   get: () => api.get('/business/settings'),
   update: (data: object) => api.patch('/business/settings', data),
-  departments: () => api.get('/business/departments'),
-  createDepartment: (data: object) => api.post('/business/departments', data),
   branches: () => api.get('/business/branches'),
   createBranch: (data: object) => api.post('/business/branches', data),
-  uploadLogo: (fd: FormData) => api.post('/business/logo', fd, { headers: { 'Content-Type': 'multipart/form-data' } }),
+  getWorkingDays: (year: number, month: number) =>
+    api.get('/business/working-days', { params: { year, month } }),
+  saveWorkingDays: (config: {
+    year: number;
+    month: number;
+    targetWorkingDays: number;
+    weeklyOffDays: number[];
+    overrides: Record<string, { type: string; label: string }>;
+    policyName: string;
+  }) => api.put('/business/working-days', config),
 };
 
 // ─── Permission Engine ───────────────────────────────────────

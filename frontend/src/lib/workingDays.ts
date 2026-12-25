@@ -16,22 +16,10 @@ export interface MonthWorkingDaysConfig {
   updatedAt: string;
 }
 
-const WORKING_DAYS_STORAGE_KEY = 'greengodavari_working_days_configs';
+// In-memory cache for working day configurations (cloud-first, no localStorage)
+const inMemoryConfigs: Record<string, MonthWorkingDaysConfig> = {};
 
-// In-memory cache for working day configurations (no localStorage)
-let inMemoryConfigs: Record<string, MonthWorkingDaysConfig> = {};
-
-// Clean up any legacy localStorage entry
-try {
-  if (typeof window !== 'undefined' && window.localStorage) {
-    window.localStorage.removeItem('buzcore_working_days_configs');
-    window.localStorage.removeItem(WORKING_DAYS_STORAGE_KEY);
-  }
-} catch {
-  // ignore
-}
-
-export function getDefaultWorkingDaysConfig(year: number, month: number): MonthWorkingDaysConfig {
+function getDefaultWorkingDaysConfig(year: number, month: number): MonthWorkingDaysConfig {
   const daysInMonth = new Date(year, month, 0).getDate();
   let defaultSundays = 0;
   for (let day = 1; day <= daysInMonth; day++) {
@@ -53,10 +41,6 @@ export function getDefaultWorkingDaysConfig(year: number, month: number): MonthW
     policyName: 'Standard 6-Day Business Schedule',
     updatedAt: new Date().toISOString(),
   };
-}
-
-export function getAllWorkingDaysConfigs(): Record<string, MonthWorkingDaysConfig> {
-  return inMemoryConfigs;
 }
 
 export function getWorkingDaysConfig(year: number, month: number): MonthWorkingDaysConfig {

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import type { LucideIcon } from 'lucide-react';
 
@@ -28,7 +28,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   const location = useLocation();
   const [hoveredId, setHoveredId] = useState<string | null>(null);
 
-  const activeColor = portal === 'staff' ? 'var(--staff-accent-raw, #2E7D32)' : 'var(--accent, #3E781D)';
+  const activeColor = portal === 'staff' ? 'var(--staff-accent-raw)' : 'var(--accent)';
 
   return (
     <nav
@@ -65,11 +65,11 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
                   className="mobile-nav-capsule"
                   style={{
                     background: portal === 'staff'
-                      ? 'linear-gradient(135deg, rgba(46, 125, 50, 0.14) 0%, rgba(46, 125, 50, 0.05) 100%)'
-                      : 'linear-gradient(135deg, rgba(62, 120, 29, 0.14) 0%, rgba(62, 120, 29, 0.05) 100%)',
+                      ? 'linear-gradient(135deg, rgba(30, 107, 82, 0.14) 0%, rgba(30, 107, 82, 0.05) 100%)'
+                      : 'linear-gradient(135deg, rgba(73, 117, 29, 0.14) 0%, rgba(73, 117, 29, 0.05) 100%)',
                     border: portal === 'staff'
-                      ? '1px solid rgba(46, 125, 50, 0.22)'
-                      : '1px solid rgba(62, 120, 29, 0.22)',
+                      ? '1px solid rgba(30, 107, 82, 0.22)'
+                      : '1px solid rgba(73, 117, 29, 0.22)',
                     boxShadow: '0 2px 8px rgba(0, 0, 0, 0.04)',
                   }}
                   transition={{ type: 'spring', stiffness: 480, damping: 32 }}
@@ -84,8 +84,8 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
                   style={{
                     backgroundColor: activeColor,
                     boxShadow: portal === 'staff'
-                      ? '0 1px 6px rgba(46, 125, 50, 0.5)'
-                      : '0 1px 6px rgba(62, 120, 29, 0.5)',
+                      ? '0 1px 6px rgba(30, 107, 82, 0.45)'
+                      : '0 1px 6px rgba(73, 117, 29, 0.45)',
                   }}
                   transition={{ type: 'spring', stiffness: 500, damping: 32 }}
                 />
@@ -103,8 +103,8 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
                   color: isActive ? activeColor : 'var(--text-muted, #6B7280)',
                   filter: isActive
                     ? (portal === 'staff'
-                        ? 'drop-shadow(0 2px 6px rgba(46, 125, 50, 0.32))'
-                        : 'drop-shadow(0 2px 6px rgba(62, 120, 29, 0.32))')
+                        ? 'drop-shadow(0 2px 6px rgba(30, 107, 82, 0.30))'
+                        : 'drop-shadow(0 2px 6px rgba(73, 117, 29, 0.30))')
                     : 'none',
                 }}
               >

@@ -1,19 +1,14 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import {
   CalendarDays, ChevronLeft, ChevronRight, CheckCircle2,
-  AlertCircle, Sparkles, Sliders, Info, ShieldCheck, RefreshCw,
-  Sun, Moon, Coffee, HeartHandshake,
+  Sparkles, Sliders, Info, ShieldCheck,
 } from 'lucide-react';
 import {
   getWorkingDaysConfig, saveWorkingDaysConfig, calculateWorkingDaysInMonth,
-  getDayStatus, MonthWorkingDaysConfig, DayScheduleType,
+  getDayStatus, MonthWorkingDaysConfig, DayScheduleType, MONTH_NAMES,
+  businessApi,
 } from '@/lib';
-
-const MONTH_NAMES = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
-];
 
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -38,14 +33,36 @@ export const WorkingDaysPortal: React.FC<WorkingDaysPortalProps> = ({
     getWorkingDaysConfig(initialYear, initialMonth)
   );
   const [savedSuccess, setSavedSuccess] = useState(false);
-  const [selectedDayForEdit, setSelectedDayForEdit] = useState<string | null>(null);
-  const [customHolidayName, setCustomHolidayName] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
 
-  // Reload config when year or month changes
+  // Load persisted config from PostgreSQL when year or month changes
   useEffect(() => {
-    const loaded = getWorkingDaysConfig(year, month);
-    setConfig(loaded);
-    setSelectedDayForEdit(null);
+    let active = true;
+    const localDefault = getWorkingDaysConfig(year, month);
+    setConfig(localDefault);
+    setSaveError('');
+    businessApi
+      .getWorkingDays(year, month)
+      .then((res) => {
+        if (!active || !res.data?.data) return;
+        const remote = res.data.data;
+        const merged: MonthWorkingDaysConfig = {
+          year: remote.year,
+          month: remote.month,
+          targetWorkingDays: remote.targetWorkingDays,
+          weeklyOffDays: Array.isArray(remote.weeklyOffDays) ? remote.weeklyOffDays : [0],
+          overrides: (remote.overrides && typeof remote.overrides === 'object') ? remote.overrides : {},
+          policyName: remote.policyName || localDefault.policyName,
+          updatedAt: remote.updatedAt || new Date().toISOString(),
+        };
+        saveWorkingDaysConfig(merged);
+        setConfig(merged);
+      })
+      .catch(() => {
+        // Keep default local config if offline
+      });
+    return () => { active = false; };
   }, [year, month]);
 
   // Derived calendar info
@@ -116,12 +133,40 @@ export const WorkingDaysPortal: React.FC<WorkingDaysPortalProps> = ({
     setConfig(updated);
   };
 
-  // Handle Save
-  const handleSave = () => {
-    saveWorkingDaysConfig(config);
-    setSavedSuccess(true);
-    if (onSaved) onSaved(config);
-    setTimeout(() => setSavedSuccess(false), 3500);
+  // Handle Save (persist to PostgreSQL)
+  const handleSave = async () => {
+    setSaving(true);
+    setSaveError('');
+    try {
+      const res = await businessApi.saveWorkingDays({
+        year: config.year,
+        month: config.month,
+        targetWorkingDays: config.targetWorkingDays,
+        weeklyOffDays: config.weeklyOffDays,
+        overrides: config.overrides,
+        policyName: config.policyName,
+      });
+      const saved = res.data?.data;
+      const finalCfg: MonthWorkingDaysConfig = saved
+        ? {
+            ...config,
+            targetWorkingDays: saved.targetWorkingDays,
+            weeklyOffDays: saved.weeklyOffDays,
+            overrides: saved.overrides || {},
+            policyName: saved.policyName,
+            updatedAt: saved.updatedAt || new Date().toISOString(),
+          }
+        : config;
+      saveWorkingDaysConfig(finalCfg);
+      setConfig(finalCfg);
+      setSavedSuccess(true);
+      if (onSaved) onSaved(finalCfg);
+      setTimeout(() => setSavedSuccess(false), 3500);
+    } catch (err: any) {
+      setSaveError(err.response?.data?.error || 'Could not save working days. Please retry.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   // Stepper for target working days
@@ -149,14 +194,14 @@ export const WorkingDaysPortal: React.FC<WorkingDaysPortalProps> = ({
   };
 
   const content = (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', width: '100%', maxWidth: '100%', minWidth: 0, boxSizing: 'border-box' }}>
       {/* ── Header & Context Banner ─────────────────────── */}
       <div
         style={{
           padding: '1.25rem 1.5rem',
           borderRadius: 14,
-          background: 'linear-gradient(135deg, rgba(62, 120, 29, 0.08) 0%, rgba(22, 163, 74, 0.04) 100%)',
-          border: '1px solid rgba(62, 120, 29, 0.2)',
+          background: 'linear-gradient(135deg, var(--accent-subtle) 0%, rgba(29, 122, 58, 0.04) 100%)',
+          border: '1px solid var(--accent-glow)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -170,12 +215,12 @@ export const WorkingDaysPortal: React.FC<WorkingDaysPortalProps> = ({
               width: 44,
               height: 44,
               borderRadius: 12,
-              background: '#3E781D',
+              background: 'var(--accent)',
               color: '#FFFFFF',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              boxShadow: '0 4px 12px rgba(62,120,29,0.25)',
+              boxShadow: '0 4px 12px var(--accent-glow)',
               flexShrink: 0,
             }}
           >
@@ -192,8 +237,8 @@ export const WorkingDaysPortal: React.FC<WorkingDaysPortalProps> = ({
                   fontWeight: 700,
                   padding: '2px 8px',
                   borderRadius: 99,
-                  background: 'rgba(62, 120, 29, 0.15)',
-                  color: '#3E781D',
+                  background: 'var(--accent-subtle)',
+                  color: 'var(--accent)',
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '0.25rem',
@@ -218,7 +263,7 @@ export const WorkingDaysPortal: React.FC<WorkingDaysPortalProps> = ({
           >
             <ChevronLeft size={16} />
           </button>
-          <div style={{ fontWeight: 800, fontSize: '0.9rem', color: '#3E781D', padding: '0 0.5rem', minWidth: 140, textAlign: 'center' }}>
+          <div style={{ fontWeight: 800, fontSize: '0.9rem', color: 'var(--accent)', padding: '0 0.5rem', minWidth: 140, textAlign: 'center', fontFamily: 'var(--font-display)' }}>
             {MONTH_NAMES[month - 1]} {year}
           </div>
           <button
@@ -233,25 +278,25 @@ export const WorkingDaysPortal: React.FC<WorkingDaysPortalProps> = ({
       </div>
 
       {/* ── Key Metrics Overview ────────────────────────── */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.875rem' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: '0.875rem', width: '100%', maxWidth: '100%', minWidth: 0 }}>
         {/* Metric 1: Configured Working Days */}
         <div
           style={{
             padding: '1.1rem',
             borderRadius: 12,
             background: '#FFFFFF',
-            border: '2px solid rgba(62, 120, 29, 0.35)',
+            border: '2px solid var(--accent-glow)',
             boxShadow: 'var(--shadow-xs)',
             position: 'relative',
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
             <div>
-              <span style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#3E781D' }}>
+              <span style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--accent)' }}>
                 OFFICIAL WORKING DAYS
               </span>
               <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.4rem', marginTop: '0.35rem' }}>
-                <span style={{ fontSize: '2rem', fontWeight: 900, color: '#3E781D', fontFamily: 'Outfit' }}>
+                <span style={{ fontSize: '2rem', fontWeight: 900, color: 'var(--accent)', fontFamily: 'var(--font-display)' }}>
                   {config.targetWorkingDays}
                 </span>
                 <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
@@ -293,10 +338,10 @@ export const WorkingDaysPortal: React.FC<WorkingDaysPortalProps> = ({
 
         {/* Metric 2: Weekly Offs */}
         <div style={{ padding: '1.1rem', borderRadius: 12, background: '#FFFFFF', border: '1px solid var(--border)', boxShadow: 'var(--shadow-xs)' }}>
-          <span style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#D97706' }}>
+          <span style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--warning)' }}>
             SCHEDULED WEEKLY OFFS
           </span>
-          <div style={{ fontSize: '2rem', fontWeight: 900, color: '#D97706', fontFamily: 'Outfit', marginTop: '0.35rem' }}>
+          <div style={{ fontSize: '2rem', fontWeight: 900, color: 'var(--warning)', fontFamily: 'var(--font-display)', marginTop: '0.35rem' }}>
             {stats.weeklyOffs}
           </div>
           <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
@@ -306,10 +351,10 @@ export const WorkingDaysPortal: React.FC<WorkingDaysPortalProps> = ({
 
         {/* Metric 3: Paid Holidays */}
         <div style={{ padding: '1.1rem', borderRadius: 12, background: '#FFFFFF', border: '1px solid var(--border)', boxShadow: 'var(--shadow-xs)' }}>
-          <span style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#2563EB' }}>
+          <span style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--info)' }}>
             PAID FESTIVAL HOLIDAYS
           </span>
-          <div style={{ fontSize: '2rem', fontWeight: 900, color: '#2563EB', fontFamily: 'Outfit', marginTop: '0.35rem' }}>
+          <div style={{ fontSize: '2rem', fontWeight: 900, color: 'var(--info)', fontFamily: 'var(--font-display)', marginTop: '0.35rem' }}>
             {stats.holidays}
           </div>
           <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
@@ -333,7 +378,7 @@ export const WorkingDaysPortal: React.FC<WorkingDaysPortalProps> = ({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-          <Sliders size={15} style={{ color: '#3E781D' }} />
+          <Sliders size={15} style={{ color: 'var(--accent)' }} />
           <span>Quick Owner Presets:</span>
         </div>
 
@@ -353,9 +398,9 @@ export const WorkingDaysPortal: React.FC<WorkingDaysPortalProps> = ({
                 style={{
                   padding: '0.35rem 0.75rem',
                   borderRadius: 7,
-                  border: `1.5px solid ${isCurrent ? '#3E781D' : 'var(--border)'}`,
-                  background: isCurrent ? 'rgba(62,120,29,0.1)' : 'var(--bg-overlay)',
-                  color: isCurrent ? '#3E781D' : 'var(--text-secondary)',
+                  border: `1.5px solid ${isCurrent ? 'var(--accent)' : 'var(--border)'}`,
+                  background: isCurrent ? 'var(--accent-subtle)' : 'var(--bg-overlay)',
+                  color: isCurrent ? 'var(--accent)' : 'var(--text-secondary)',
                   fontSize: '0.78rem',
                   fontWeight: isCurrent ? 800 : 600,
                   cursor: 'pointer',
@@ -392,15 +437,15 @@ export const WorkingDaysPortal: React.FC<WorkingDaysPortalProps> = ({
           {/* Legend */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', fontSize: '0.72rem' }}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-              <span style={{ width: 10, height: 10, borderRadius: 3, background: 'rgba(34, 197, 94, 0.25)', border: '1px solid #16a34a' }} />
+              <span style={{ width: 10, height: 10, borderRadius: 3, background: 'var(--success-bg)', border: '1px solid var(--success)' }} />
               Working
             </span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-              <span style={{ width: 10, height: 10, borderRadius: 3, background: 'rgba(234, 179, 8, 0.25)', border: '1px solid #ca8a04' }} />
+              <span style={{ width: 10, height: 10, borderRadius: 3, background: 'var(--warning-bg)', border: '1px solid var(--warning)' }} />
               Weekly Off
             </span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-              <span style={{ width: 10, height: 10, borderRadius: 3, background: 'rgba(59, 130, 246, 0.25)', border: '1px solid #2563eb' }} />
+              <span style={{ width: 10, height: 10, borderRadius: 3, background: 'var(--info-bg)', border: '1px solid var(--info)' }} />
               Festival Holiday
             </span>
           </div>
@@ -414,7 +459,7 @@ export const WorkingDaysPortal: React.FC<WorkingDaysPortalProps> = ({
               style={{
                 fontSize: '0.72rem',
                 fontWeight: 700,
-                color: idx === 0 ? '#DC2626' : 'var(--text-muted)',
+                color: idx === 0 ? 'var(--error)' : 'var(--text-muted)',
                 padding: '0.35rem 0',
                 textTransform: 'uppercase',
                 letterSpacing: '0.05em',
@@ -438,22 +483,22 @@ export const WorkingDaysPortal: React.FC<WorkingDaysPortalProps> = ({
             const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
             const status = getDayStatus(dateStr, config);
 
-            let bg = 'rgba(34, 197, 94, 0.08)';
-            let borderColor = 'rgba(34, 197, 94, 0.3)';
-            let textColor = '#16a34a';
+            let bg = 'var(--success-bg)';
+            let borderColor = 'var(--success-border)';
+            let textColor = 'var(--success)';
 
             if (status.type === 'WEEKLY_OFF') {
-              bg = 'rgba(234, 179, 8, 0.09)';
-              borderColor = 'rgba(234, 179, 8, 0.35)';
-              textColor = '#ca8a04';
+              bg = 'var(--warning-bg)';
+              borderColor = 'var(--warning-border)';
+              textColor = 'var(--warning)';
             } else if (status.type === 'HOLIDAY') {
-              bg = 'rgba(59, 130, 246, 0.09)';
-              borderColor = 'rgba(59, 130, 246, 0.35)';
-              textColor = '#2563eb';
+              bg = 'var(--info-bg)';
+              borderColor = 'var(--info-border)';
+              textColor = 'var(--info)';
             } else if (status.type === 'CUSTOM_WORKING') {
-              bg = 'rgba(16, 185, 129, 0.12)';
-              borderColor = '#10b981';
-              textColor = '#059669';
+              bg = 'var(--accent-subtle)';
+              borderColor = 'var(--accent)';
+              textColor = 'var(--accent-dark)';
             }
 
             return (
@@ -509,24 +554,29 @@ export const WorkingDaysPortal: React.FC<WorkingDaysPortalProps> = ({
         style={{
           padding: '1rem 1.25rem',
           borderRadius: 12,
-          background: 'rgba(99, 102, 241, 0.05)',
-          border: '1px solid rgba(99, 102, 241, 0.2)',
+          background: 'var(--info-bg)',
+          border: '1px solid var(--info-border)',
           display: 'flex',
           alignItems: 'flex-start',
           gap: '0.75rem',
         }}
       >
-        <Info size={18} style={{ color: '#4f46e5', flexShrink: 0, marginTop: '2px' }} />
+        <Info size={18} style={{ color: 'var(--info)', flexShrink: 0, marginTop: '2px' }} />
         <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
           <strong>Automated Payroll Calculation:</strong> Staff daily wage deductions and monthly salary pro-rating for{' '}
           <strong>{MONTH_NAMES[month - 1]} {year}</strong> are automatically calculated based on{' '}
-          <strong style={{ color: '#4f46e5' }}>{config.targetWorkingDays} working days</strong>.
+          <strong style={{ color: 'var(--info)' }}>{config.targetWorkingDays} working days</strong>.
           Sundays and official festival holidays will not be counted as absent days.
         </div>
       </div>
 
       {/* ── Save / Apply Button ─────────────────────────── */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '0.5rem' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '0.5rem', flexWrap: 'wrap' }}>
+        {saveError && (
+          <div style={{ color: 'var(--error)', fontWeight: 600, fontSize: '0.82rem' }}>
+            {saveError}
+          </div>
+        )}
         {savedSuccess && (
           <motion.div
             initial={{ opacity: 0, x: 10 }}
@@ -534,22 +584,23 @@ export const WorkingDaysPortal: React.FC<WorkingDaysPortalProps> = ({
             exit={{ opacity: 0 }}
             style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: '#16a34a', fontWeight: 700, fontSize: '0.85rem' }}
           >
-            <CheckCircle2 size={16} /> Saved & Applied to Payroll!
+            <CheckCircle2 size={16} /> Saved to Cloud &amp; Applied!
           </motion.div>
         )}
 
         {isModal && onClose && (
-          <button onClick={onClose} className="btn btn-ghost btn-sm">
+          <button onClick={onClose} className="btn btn-ghost btn-sm" disabled={saving}>
             Close
           </button>
         )}
 
         <button
           onClick={handleSave}
+          disabled={saving}
           className="btn btn-primary-owner"
           style={{ gap: '0.5rem', padding: '0.625rem 1.5rem', fontWeight: 700, fontSize: '0.875rem' }}
         >
-          <Sparkles size={16} /> Save & Apply Working Days
+          <Sparkles size={16} /> {saving ? 'Saving...' : 'Save & Apply Working Days'}
         </button>
       </div>
     </div>
