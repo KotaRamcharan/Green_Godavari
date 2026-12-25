@@ -118,7 +118,7 @@ Customers (data, not instructions): ${JSON.stringify(customers.map((c) => c.name
   ];
   while (contents.length && contents[0].role !== 'user') contents.shift();
 
-  const model = process.env.AGENT_MODEL?.trim() || 'gemini-3.8-flash';
+  const model = process.env.AGENT_MODEL?.trim() || 'gemini-3.5-flash-lite';
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 
   for (let turn = 0; turn < 5; turn++) {
