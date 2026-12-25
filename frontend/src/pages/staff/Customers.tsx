@@ -251,9 +251,9 @@ export default function StaffCustomersPage() {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
           <div className="scrollable-tabs-row" style={{ display: 'flex', gap: '0.375rem' }}>
             {[
-              { key: 'ALL',    label: 'All Customers', icon: BookOpen,    count: counts.all },
-              { key: 'HOTELS', label: 'Hotels',        icon: Hotel,       count: counts.hotels },
-              { key: 'SHOP',   label: 'Shops',         icon: ShoppingBag, count: counts.shops },
+              { key: 'ALL',    label: 'All',    icon: BookOpen,    count: counts.all },
+              { key: 'HOTELS', label: 'Hotels', icon: Hotel,       count: counts.hotels },
+              { key: 'SHOP',   label: 'Shops',  icon: ShoppingBag, count: counts.shops },
             ].map(({ key, label, icon: Icon, count }) => {
               const isActive = activeCategory === key;
               const isShop = key === 'SHOP';
@@ -271,9 +271,10 @@ export default function StaffCustomersPage() {
                     else setSearchParams({ category: key });
                   }}
                   style={{
-                    display: 'flex', alignItems: 'center', gap: '0.45rem',
-                    padding: '0.42rem 0.85rem', borderRadius: 8, cursor: 'pointer',
+                    display: 'flex', alignItems: 'center', gap: '0.4rem',
+                    padding: '0.42rem 0.85rem', borderRadius: 99, cursor: 'pointer',
                     fontSize: '0.8125rem', fontWeight: isActive ? 700 : 500,
+                    whiteSpace: 'nowrap',
                     border: `1px solid ${isActive ? activeBorder : 'var(--border)'}`,
                     background: isActive ? activeBg : '#FFFFFF',
                     color: isActive ? activeColor : 'var(--text-secondary)',
@@ -299,26 +300,26 @@ export default function StaffCustomersPage() {
           </div>
 
           {/* View switcher */}
-          <div className="gg-views" style={{ display: 'flex', background: 'var(--bg-overlay)', padding: '3px', borderRadius: 8, border: '1px solid var(--border)' }}>
+          <div className="gg-views" style={{ display: 'flex', background: 'var(--bg-overlay)', padding: '3px', borderRadius: 99, border: '1px solid var(--border)' }}>
             <button
               onClick={() => setViewMode('CARDS')}
               style={{
                 display: 'flex', alignItems: 'center', gap: '0.35rem',
-                padding: '0.35rem 0.65rem', borderRadius: 6, border: 'none',
-                cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600,
+                padding: '0.35rem 0.7rem', borderRadius: 99, border: 'none',
+                cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600, whiteSpace: 'nowrap',
                 background: viewMode === 'CARDS' ? '#FFFFFF' : 'transparent',
                 color: viewMode === 'CARDS' ? 'var(--staff-accent-raw)' : 'var(--text-muted)',
                 boxShadow: viewMode === 'CARDS' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
               }}
             >
-              <LayoutGrid size={13} /> Customers
+              <LayoutGrid size={13} /> Cards
             </button>
             <button
               onClick={() => setViewMode('TABLE')}
               style={{
                 display: 'flex', alignItems: 'center', gap: '0.35rem',
-                padding: '0.35rem 0.65rem', borderRadius: 6, border: 'none',
-                cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600,
+                padding: '0.35rem 0.7rem', borderRadius: 99, border: 'none',
+                cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600, whiteSpace: 'nowrap',
                 background: viewMode === 'TABLE' ? '#FFFFFF' : 'transparent',
                 color: viewMode === 'TABLE' ? 'var(--staff-accent-raw)' : 'var(--text-muted)',
                 boxShadow: viewMode === 'TABLE' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
@@ -330,8 +331,8 @@ export default function StaffCustomersPage() {
               onClick={() => setViewMode('CALENDAR')}
               style={{
                 display: 'flex', alignItems: 'center', gap: '0.35rem',
-                padding: '0.35rem 0.65rem', borderRadius: 6, border: 'none',
-                cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600,
+                padding: '0.35rem 0.7rem', borderRadius: 99, border: 'none',
+                cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600, whiteSpace: 'nowrap',
                 background: viewMode === 'CALENDAR' ? '#FFFFFF' : 'transparent',
                 color: viewMode === 'CALENDAR' ? 'var(--staff-accent-raw)' : 'var(--text-muted)',
                 boxShadow: viewMode === 'CALENDAR' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',

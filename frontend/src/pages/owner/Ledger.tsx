@@ -301,9 +301,9 @@ export default function LedgerPage() {
           {/* Category Tabs */}
           <div className="scrollable-tabs-row" style={{ display: 'flex', gap: '0.375rem' }}>
             {[
-              { key: 'ALL' as Category,    label: 'All Customers', icon: BookOpen,    color: 'var(--accent)', bg: 'var(--accent-subtle)',  count: counts.all },
-              { key: 'HOTELS' as Category, label: 'Hotels',        icon: Hotel,       color: 'var(--accent)', bg: 'var(--accent-subtle)',  count: counts.hotels },
-              { key: 'SHOP' as Category,   label: 'Shops',         icon: ShoppingBag, color: 'var(--gold-dark)', bg: 'var(--gold-subtle)', count: counts.shops },
+              { key: 'ALL' as Category,    label: 'All',    icon: BookOpen,    color: 'var(--accent)',    bg: 'var(--accent-subtle)', count: counts.all },
+              { key: 'HOTELS' as Category, label: 'Hotels', icon: Hotel,       color: 'var(--accent)',    bg: 'var(--accent-subtle)', count: counts.hotels },
+              { key: 'SHOP' as Category,   label: 'Shops',  icon: ShoppingBag, color: 'var(--gold-dark)', bg: 'var(--gold-subtle)',   count: counts.shops },
             ].map(({ key, label, icon: Icon, color, bg, count }) => {
               const isActive = activeCategory === key;
               return (
@@ -312,9 +312,10 @@ export default function LedgerPage() {
                   type="button"
                   onClick={() => handleCategoryChange(key)}
                   style={{
-                    display: 'flex', alignItems: 'center', gap: '0.45rem',
-                    padding: '0.42rem 0.85rem', borderRadius: 8, cursor: 'pointer',
+                    display: 'flex', alignItems: 'center', gap: '0.4rem',
+                    padding: '0.42rem 0.85rem', borderRadius: 99, cursor: 'pointer',
                     fontSize: '0.8125rem', fontWeight: isActive ? 700 : 500,
+                    whiteSpace: 'nowrap',
                     border: `1px solid ${isActive ? color : 'var(--border)'}`,
                     background: isActive ? bg : '#FFFFFF',
                     color: isActive ? color : 'var(--text-secondary)',
@@ -340,29 +341,29 @@ export default function LedgerPage() {
           </div>
 
           {/* View mode switcher */}
-          <div style={{
+          <div className="gg-views" style={{
             display: 'flex', background: 'var(--bg-overlay)', padding: '3px',
-            borderRadius: 8, border: '1px solid var(--border)',
+            borderRadius: 99, border: '1px solid var(--border)',
           }}>
             <button
               onClick={() => setViewMode('CARDS')}
               style={{
                 display: 'flex', alignItems: 'center', gap: '0.35rem',
-                padding: '0.35rem 0.65rem', borderRadius: 6, border: 'none',
-                cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600,
+                padding: '0.35rem 0.7rem', borderRadius: 99, border: 'none',
+                cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600, whiteSpace: 'nowrap',
                 background: viewMode === 'CARDS' ? 'var(--bg-raised)' : 'transparent',
                 color: viewMode === 'CARDS' ? 'var(--accent)' : 'var(--text-muted)',
                 boxShadow: viewMode === 'CARDS' ? 'var(--shadow-xs)' : 'none',
               }}
             >
-              <LayoutGrid size={13} /> Customers
+              <LayoutGrid size={13} /> Cards
             </button>
             <button
               onClick={() => setViewMode('TABLE')}
               style={{
                 display: 'flex', alignItems: 'center', gap: '0.35rem',
-                padding: '0.35rem 0.65rem', borderRadius: 6, border: 'none',
-                cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600,
+                padding: '0.35rem 0.7rem', borderRadius: 99, border: 'none',
+                cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600, whiteSpace: 'nowrap',
                 background: viewMode === 'TABLE' ? 'var(--bg-raised)' : 'transparent',
                 color: viewMode === 'TABLE' ? 'var(--accent)' : 'var(--text-muted)',
                 boxShadow: viewMode === 'TABLE' ? 'var(--shadow-xs)' : 'none',
@@ -374,8 +375,8 @@ export default function LedgerPage() {
               onClick={() => setViewMode('CALENDAR')}
               style={{
                 display: 'flex', alignItems: 'center', gap: '0.35rem',
-                padding: '0.35rem 0.65rem', borderRadius: 6, border: 'none',
-                cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600,
+                padding: '0.35rem 0.7rem', borderRadius: 99, border: 'none',
+                cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600, whiteSpace: 'nowrap',
                 background: viewMode === 'CALENDAR' ? 'var(--bg-raised)' : 'transparent',
                 color: viewMode === 'CALENDAR' ? 'var(--accent)' : 'var(--text-muted)',
                 boxShadow: viewMode === 'CALENDAR' ? 'var(--shadow-xs)' : 'none',

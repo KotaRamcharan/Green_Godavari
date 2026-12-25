@@ -1493,10 +1493,11 @@ hr { border: none; border-top: 1px solid var(--border); }
 .gg-save{position:sticky;bottom:90px;min-height:56px;justify-content:center;z-index:5}
 .gg-ok{background:#E3F2E8;color:#14532D;border-radius:16px;padding:1rem}
 @media(max-width:700px){
-.scrollable-tabs-row{display:grid!important;grid-template-columns:repeat(3,1fr);width:100%;overflow:visible!important}
-.scrollable-tabs-row button{justify-content:center;padding-inline:.3rem!important;min-width:0}
+.scrollable-tabs-row{display:grid!important;grid-template-columns:repeat(3,1fr);width:100%;overflow:visible!important;gap:0.4rem!important}
+.scrollable-tabs-row button{justify-content:center;padding:0.45rem 0.5rem!important;min-width:0;min-height:40px;white-space:nowrap;border-radius:99px!important}
 .scrollable-tabs-row button svg{display:none}
-.gg-views{margin-left:auto}.gg-views button{font-size:0!important;min-width:44px;min-height:36px;justify-content:center}
+.gg-views{display:grid!important;grid-template-columns:repeat(3,1fr);width:100%;gap:3px;border-radius:99px!important;padding:3px!important}
+.gg-views button{justify-content:center;font-size:0.76rem!important;min-width:0;min-height:36px;padding:0.35rem 0.45rem!important;white-space:nowrap;border-radius:99px!important}
 }
 .gg-save:not(:disabled){background:#1E6B4F;color:#fff}
 
