@@ -180,9 +180,8 @@ export default function OwnerLayout() {
             {/* On-Screen Notifications Bell */}
             <NotificationBellButton />
 
-            {/* Account: direct buttons, no menu */}
+            {/* Account: direct settings link */}
             <button className="btn btn-outline" aria-label="Settings" onClick={() => navigate('/owner/settings')}><UserCircle size={16} /><span className="desktop-only">{user?.firstName}</span></button>
-            <button className="btn btn-outline" aria-label="Log out" onClick={handleLogout}><LogOut size={16} /></button>
           </div>
         </header>
 
