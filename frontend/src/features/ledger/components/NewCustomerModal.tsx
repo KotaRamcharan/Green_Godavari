@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { X, UserPlus, Hotel, ShoppingBag, Loader2, MapPin } from 'lucide-react';
+import { X, UserPlus, Hotel, ShoppingBag, Loader2, MapPin, Phone } from 'lucide-react';
 import { ledgerApi } from '@/lib';
 import { LedgerCategory } from '@/types';
 
@@ -22,6 +22,7 @@ export const NewCustomerModal: React.FC<NewCustomerModalProps> = ({
   onSuccess,
 }) => {
   const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
   const [village, setVillage] = useState('');
   const [category, setCategory] = useState<LedgerCategory>(defaultCategory);
   const [initialBalance, setInitialBalance] = useState('');
@@ -34,6 +35,7 @@ export const NewCustomerModal: React.FC<NewCustomerModalProps> = ({
   React.useEffect(() => {
     if (isOpen) {
       setName('');
+      setPhone('');
       setVillage('');
       setCategory(defaultCategory);
       setInitialBalance('');
@@ -62,6 +64,7 @@ export const NewCustomerModal: React.FC<NewCustomerModalProps> = ({
       // 1. Create Customer in Supabase Cloud
       await ledgerApi.createCustomer({
         name: trimmed,
+        phone: phone.trim() || undefined,
         category,
         creditLimit: 0,
         village: village.trim(),
@@ -183,6 +186,20 @@ export const NewCustomerModal: React.FC<NewCustomerModalProps> = ({
               onChange={(e) => setName(e.target.value)}
               placeholder="Customer or business name"
               autoFocus
+            />
+          </div>
+
+          <div className="form-group">
+            <label className="input-label" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+              <Phone size={13} style={{ color: 'var(--accent)' }} /> Mobile Number
+            </label>
+            <input
+              className="input"
+              type="tel"
+              inputMode="tel"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="e.g. 9848012345"
             />
           </div>
 

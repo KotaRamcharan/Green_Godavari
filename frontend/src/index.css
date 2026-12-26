@@ -761,13 +761,14 @@ code, pre { font-family: var(--font-mono); }
     pointer-events: auto;
     display: flex;
     align-items: center;
-    justify-content: space-around;
-    padding: 0.35rem 0.4rem;
-    background: rgba(255, 255, 255, 0.94);
+    justify-content: space-between;
+    gap: 2px;
+    padding: 0.35rem;
+    background: rgba(255, 255, 255, 0.96);
     backdrop-filter: blur(24px) saturate(180%);
     -webkit-backdrop-filter: blur(24px) saturate(180%);
     border: 1px solid var(--border);
-    border-radius: 26px;
+    border-radius: 99px;
     box-shadow: 0 16px 42px -6px rgba(20, 32, 14, 0.16), 0 3px 12px rgba(20, 32, 14, 0.05);
   }
 
@@ -791,8 +792,9 @@ code, pre { font-family: var(--font-mono); }
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 0.45rem 0.25rem 0.35rem;
-    border-radius: 18px;
+    gap: 2px;
+    padding: 0.5rem 0.25rem;
+    border-radius: 99px;
     width: 100%;
     cursor: pointer;
     transition: transform 0.15s ease;
@@ -800,19 +802,10 @@ code, pre { font-family: var(--font-mono); }
 
   .mobile-nav-capsule {
     position: absolute;
-    inset: 2px;
-    border-radius: 16px;
+    inset: 0;
+    border-radius: 99px;
     pointer-events: none;
     z-index: 1;
-  }
-
-  .mobile-nav-dot {
-    position: absolute;
-    bottom: 3px;
-    width: 14px;
-    height: 3px;
-    border-radius: 99px;
-    z-index: 3;
   }
 
   .mobile-nav-icon-wrap {
@@ -843,10 +836,9 @@ code, pre { font-family: var(--font-mono); }
   }
 
   .mobile-nav-label {
-    font-size: 0.62rem;
-    line-height: 1.15;
-    margin-top: 0.18rem;
-    letter-spacing: -0.01em;
+    font-size: 0.61rem;
+    line-height: 1.1;
+    letter-spacing: 0.01em;
     z-index: 2;
     transition: color 0.15s ease, font-weight 0.15s ease;
     white-space: nowrap;
@@ -858,12 +850,12 @@ code, pre { font-family: var(--font-mono); }
 
   .mobile-nav-btn:hover .mobile-nav-icon-wrap,
   .mobile-nav-btn:focus-visible .mobile-nav-icon-wrap {
-    transform: translateY(-3px) scale(1.15);
+    transform: translateY(-1px) scale(1.08);
+    color: var(--accent) !important;
   }
 
   .mobile-nav-btn:hover .mobile-nav-label {
-    color: var(--text-primary);
-    font-weight: 600;
+    color: var(--text-primary) !important;
   }
 }
 
@@ -958,8 +950,8 @@ code, pre { font-family: var(--font-mono); }
     bottom: calc(8px + env(safe-area-inset-bottom, 0px)) !important;
   }
   .mobile-bottom-nav-inner {
-    padding: 0.25rem 0.35rem !important;
-    border-radius: 20px !important;
+    padding: 0.32rem !important;
+    border-radius: 99px !important;
   }
 }
 

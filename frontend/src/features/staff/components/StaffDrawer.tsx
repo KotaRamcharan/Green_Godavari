@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Phone, Trash2, AlertTriangle, Truck, Hotel, ShoppingBag, Loader2 } from 'lucide-react';
+import { X, Phone, Trash2, Truck, Hotel, ShoppingBag, Loader2 } from 'lucide-react';
+import { DangerConfirmModal } from '@/components/ui';
 import { attendanceApi, formatDate, permissionsApi, usersApi } from '@/lib';
 import { StaffMember } from '@/types';
 import { useAuthStore } from '@/stores';
@@ -396,109 +397,27 @@ export const StaffDrawer: React.FC<StaffDrawerProps> = ({ staff, isOpen = true, 
         </div>
 
         {/* ── DELETE STAFF CONFIRMATION MODAL ─────────────────── */}
-        <AnimatePresence>
-          {showDeleteModal && (
-            <div
-              style={{
-                position: 'fixed',
-                inset: 0,
-                zIndex: 400,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                padding: '1rem',
-              }}
-            >
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                onClick={() => setShowDeleteModal(false)}
-                style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(3px)' }}
-              />
-              <motion.div
-                initial={{ scale: 0.95, opacity: 0, y: 12 }}
-                animate={{ scale: 1, opacity: 1, y: 0 }}
-                exit={{ scale: 0.95, opacity: 0, y: 12 }}
-                onClick={(e) => e.stopPropagation()}
-                style={{
-                  position: 'relative',
-                  zIndex: 1,
-                  width: '100%',
-                  maxWidth: 420,
-                  background: '#FFFFFF',
-                  borderRadius: 14,
-                  boxShadow: '0 20px 40px rgba(0,0,0,0.25)',
-                  padding: '1.5rem',
-                  border: '1px solid var(--border)',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem' }}>
-                  <div
-                    style={{
-                      width: 42,
-                      height: 42,
-                      borderRadius: '50%',
-                      background: 'rgba(239, 68, 68, 0.12)',
-                      color: '#dc2626',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0,
-                    }}
-                  >
-                    <AlertTriangle size={22} />
-                  </div>
-                  <div>
-                    <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: '#111827' }}>
-                      Delete Staff Member?
-                    </h3>
-                    <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                      Owner Rights Verification: Confirmed
-                    </p>
-                  </div>
-                </div>
-
-                <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.5, marginBottom: '1rem' }}>
-                  Are you sure you want to delete <strong style={{ color: '#111827' }}>{fullName}</strong>?
-                  Their app access will be revoked immediately, and all attendance, salary payout, and payroll records will be permanently removed.
-                </p>
-
-                {deleteError && (
-                  <div style={{ padding: '0.55rem 0.75rem', borderRadius: 8, marginBottom: '1rem', background: 'var(--error-bg)', border: '1px solid var(--error-border)', color: 'var(--error)', fontSize: '0.8rem' }}>
-                    {deleteError}
-                  </div>
-                )}
-
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
-                  <button
-                    onClick={() => setShowDeleteModal(false)}
-                    className="btn btn-ghost btn-sm"
-                    disabled={isDeleting}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    onClick={handleDeleteStaff}
-                    className="btn btn-sm"
-                    disabled={isDeleting}
-                    style={{
-                      background: '#dc2626',
-                      color: '#fff',
-                      border: 'none',
-                      fontWeight: 700,
-                      gap: '0.35rem',
-                      padding: '0.5rem 1rem',
-                      borderRadius: 6,
-                    }}
-                  >
-                    {isDeleting ? 'Deleting...' : 'Yes, Delete Staff'}
-                  </button>
-                </div>
-              </motion.div>
-            </div>
-          )}
-        </AnimatePresence>
+        {/* ── DELETE CONFIRMATION MODAL ──────────────────────── */}
+        <DangerConfirmModal
+          isOpen={showDeleteModal}
+          eyebrow="Permanent Action"
+          title="Delete Staff Member?"
+          description={
+            <>
+              Are you sure you want to delete{' '}
+              <strong style={{ color: '#FFFFFF' }}>{fullName}</strong>? Their app access
+              will be revoked immediately, and all attendance, salary payout, and payroll
+              records will be permanently removed.
+            </>
+          }
+          confirmLabel="Delete Staff"
+          loadingLabel="Deleting..."
+          isLoading={isDeleting}
+          error={deleteError}
+          icon={Trash2}
+          onCancel={() => !isDeleting && setShowDeleteModal(false)}
+          onConfirm={handleDeleteStaff}
+        />
       </motion.aside>
     </AnimatePresence>
   );

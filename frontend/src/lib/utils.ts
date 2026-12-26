@@ -92,12 +92,14 @@ export function toLocalDateStr(d: Date = new Date()): string {
 }
 
 /**
- * Extracts clean uppercase initials from first and last names.
+ * Converts a raw phone number into a dialer-safe `tel:` URL (preserving leading `+`).
  */
-export function getInitials(firstName?: string, lastName?: string): string {
-  const f = firstName?.trim()?.[0] || '';
-  const l = lastName?.trim()?.[0] || '';
-  return `${f}${l}`.toUpperCase() || 'U';
+export function toTelHref(phone?: string | null): string | null {
+  if (!phone) return null;
+  const trimmed = phone.trim();
+  const digits = trimmed.replace(/\D/g, '');
+  if (!digits) return null;
+  return `tel:${trimmed.startsWith('+') ? '+' : ''}${digits}`;
 }
 
 export const UNASSIGNED_ROUTE = 'No Route';
