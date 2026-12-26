@@ -71,7 +71,7 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({
               className="input"
               style={{ width: '100%', marginTop: '0.25rem' }}
             >
-              {['pcs', 'kg', 'g', 'l', 'ml', 'box', 'pack', 'set', 'pair', 'roll', 'sheet', 'dozen', 'bag'].map((u) => (
+              {['pcs', 'kg', 'l', 'box', 'pack', 'roll', 'bag'].map((u) => (
                 <option key={u} value={u}>
                   {u}
                 </option>
@@ -108,7 +108,7 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({
             />
           </div>
 
-          <div className="form-group">
+          <div className="form-group" style={{ gridColumn: 'span 2' }}>
             <label className="input-label" style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
               Low Stock Alert Threshold
             </label>
@@ -118,18 +118,6 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({
               type="number"
               min="0"
               defaultValue={10}
-              style={{ width: '100%', marginTop: '0.25rem' }}
-            />
-          </div>
-
-          <div className="form-group">
-            <label className="input-label" style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-              Barcode (Optional)
-            </label>
-            <input
-              {...register('barcode')}
-              className="input"
-              placeholder="Scan or enter barcode"
               style={{ width: '100%', marginTop: '0.25rem' }}
             />
           </div>

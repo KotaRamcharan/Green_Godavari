@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { authenticate, requireOwner, AuthRequest } from '../middleware/auth';
 import { cacheGet, cacheSet, cacheDelPattern } from '../lib/redis';
+import { categoryLabel, getModuleAccess, isCategoryAllowed } from '../lib/access';
 
 const router = Router();
 router.use(authenticate);
@@ -55,9 +56,13 @@ const entrySchema = z.object({
  *         schema: { type: integer, default: 50 }
  */
 router.get('/customers', async (req: AuthRequest, res: Response) => {
+  const access = await getModuleAccess(req);
+  const filterAllowed = (rows: any[]) =>
+    access.isOwner ? rows : rows.filter((c) => isCategoryAllowed(access, c.notes));
+
   const cacheKey = `customers:${req.user!.businessId}`;
-  const cached = await cacheGet(cacheKey);
-  if (cached) return res.json({ data: cached });
+  const cached = await cacheGet<any[]>(cacheKey);
+  if (cached) return res.json({ data: filterAllowed(cached) });
 
   const customers = await prisma.customer.findMany({
     where: { businessId: req.user!.businessId },
@@ -75,13 +80,18 @@ router.get('/customers', async (req: AuthRequest, res: Response) => {
     },
   });
   cacheSet(cacheKey, customers, 120).catch(() => {});
-  return res.json({ data: customers });
+  return res.json({ data: filterAllowed(customers) });
 });
 
 router.post('/customers', async (req: AuthRequest, res: Response) => {
   const { name, phone, address, village, city, creditLimit, category } = req.body;
   if (!name || !name.trim()) {
     return res.status(400).json({ error: 'Customer name is required' });
+  }
+  const targetCategory = String(category || 'HOTELS').toUpperCase() === 'SHOP' ? 'SHOP' : 'HOTELS';
+  const access = await getModuleAccess(req);
+  if (!isCategoryAllowed(access, targetCategory)) {
+    return res.status(403).json({ error: `You do not have access to the ${categoryLabel(targetCategory)} module.` });
   }
   const cleanName = name.trim();
   const existing = await prisma.customer.findFirst({
@@ -98,7 +108,7 @@ router.post('/customers', async (req: AuthRequest, res: Response) => {
       phone: phone?.trim() || null,
       address: resolvedAddress,
       creditLimit: parseFloat(creditLimit) || 0,
-      notes: category || 'HOTELS',
+      notes: targetCategory,
       businessId: req.user!.businessId,
     },
   });
@@ -113,9 +123,18 @@ router.get('/', async (req: AuthRequest, res: Response) => {
   const skip = (parsedPage - 1) * take;
   const bizId = req.user!.businessId;
 
+  const access = await getModuleAccess(req);
+  const isOwner = access.isOwner;
+  const filterEntriesForRole = (rows: any[]) => {
+    if (isOwner) return rows;
+    return rows
+      .filter((e) => !e.customer || isCategoryAllowed(access, e.customer.notes))
+      .map(({ addedById: _id, addedByName: _name, ...rest }) => rest);
+  };
+
   const cacheKey = `ledger:list:${bizId}:${customerId || ''}:${supplierId || ''}:${type || ''}:${from || ''}:${to || ''}:${parsedPage}:${take}`;
-  const cached = await cacheGet(cacheKey);
-  if (cached) return res.json(cached);
+  const cached = await cacheGet<any>(cacheKey);
+  if (cached) return res.json({ ...cached, data: filterEntriesForRole(cached.data || []) });
 
   const where: any = {};
   if (bizId) {
@@ -157,7 +176,7 @@ router.get('/', async (req: AuthRequest, res: Response) => {
 
   const result = { data: entries, meta: { total, page: parsedPage, limit: take, totalPages: Math.ceil(total / take) } };
   cacheSet(cacheKey, result, 60).catch(() => {});
-  return res.json(result);
+  return res.json({ ...result, data: filterEntriesForRole(entries) });
 });
 
 router.post('/', async (req: AuthRequest, res: Response) => {
@@ -166,31 +185,42 @@ router.post('/', async (req: AuthRequest, res: Response) => {
 
   const data = result.data;
   const bizId = req.user!.businessId;
+  const access = await getModuleAccess(req);
   let customerId = data.customerId;
 
-  // 1. Fast customer resolution
+  // 1. Fast customer resolution + module access check
   if (customerId) {
     const customer = await prisma.customer.findFirst({
       where: { id: customerId, businessId: bizId },
-      select: { id: true },
+      select: { id: true, notes: true },
     });
     if (!customer) return res.status(404).json({ error: 'Customer not found' });
+    if (!isCategoryAllowed(access, customer.notes)) {
+      return res.status(403).json({ error: `You do not have access to the ${categoryLabel(customer.notes)} module.` });
+    }
   } else if (data.customerName && bizId) {
     const cleanCustomerName = data.customerName.trim();
     let customer = await prisma.customer.findFirst({
       where: { name: cleanCustomerName, businessId: bizId },
-      select: { id: true },
+      select: { id: true, notes: true },
     });
+    if (customer && !isCategoryAllowed(access, customer.notes)) {
+      return res.status(403).json({ error: `You do not have access to the ${categoryLabel(customer.notes)} module.` });
+    }
     if (!customer) {
+      const targetCategory = String(data.category || 'HOTELS').toUpperCase() === 'SHOP' ? 'SHOP' : 'HOTELS';
+      if (!isCategoryAllowed(access, targetCategory)) {
+        return res.status(403).json({ error: `You do not have access to the ${categoryLabel(targetCategory)} module.` });
+      }
       const resolvedAddress = ((data as any).village || (data as any).city || (data as any).address || '').trim() || null;
       customer = await prisma.customer.create({
         data: {
           name: cleanCustomerName,
-          notes: data.category || 'HOTELS',
+          notes: targetCategory,
           address: resolvedAddress,
           businessId: bizId,
         },
-        select: { id: true },
+        select: { id: true, notes: true },
       });
       cacheDelPattern('customers:*').catch(() => {});
     }
@@ -207,6 +237,11 @@ router.post('/', async (req: AuthRequest, res: Response) => {
 
   const { customerName: _cName, category: _cat, note, totalPieces, items, ...restData } = data;
   const description = data.description || note;
+  const actor = await prisma.user.findUnique({
+    where: { id: req.user!.userId },
+    select: { firstName: true, lastName: true },
+  });
+  const addedByName = actor ? `${actor.firstName} ${actor.lastName}`.trim() : null;
 
   // Balance and entry change together, so simultaneous entries can't overwrite each other
   const delta = data.type === 'CREDIT' ? data.amount : -data.amount;
@@ -218,7 +253,16 @@ router.post('/', async (req: AuthRequest, res: Response) => {
       ? await tx.supplier.update({ where: { id: data.supplierId }, ...change })
       : null;
     return tx.ledgerEntry.create({
-      data: { ...restData, businessId: bizId, description, customerId, balance: party?.balance ?? delta, date: data.date ? new Date(data.date) : new Date() },
+      data: {
+        ...restData,
+        businessId: bizId,
+        description,
+        customerId,
+        balance: party?.balance ?? delta,
+        date: data.date ? new Date(data.date) : new Date(),
+        addedById: req.user!.userId,
+        addedByName,
+      },
       include: { customer: { select: { id: true, name: true, phone: true, address: true } } },
     });
   });
@@ -244,10 +288,14 @@ router.get('/balance/:entityId', async (req: AuthRequest, res: Response) => {
 
   const customer = await prisma.customer.findFirst({
     where: { id: entityId, businessId },
-    select: { id: true, name: true, balance: true, creditLimit: true },
+    select: { id: true, name: true, balance: true, creditLimit: true, notes: true },
   });
 
   if (customer) {
+    const access = await getModuleAccess(req);
+    if (!isCategoryAllowed(access, customer.notes)) {
+      return res.status(403).json({ error: `You do not have access to the ${categoryLabel(customer.notes)} module.` });
+    }
     return res.json({
       type: 'customer', ...customer,
       overLimit: customer.balance < -(customer.creditLimit),
@@ -280,7 +328,11 @@ router.get('/statement/:entityId', async (req: AuthRequest, res: Response) => {
   let supplier: any = null;
   const where: any = {};
 
+  const access = await getModuleAccess(req);
   if (customer) {
+    if (!isCategoryAllowed(access, customer.notes)) {
+      return res.status(403).json({ error: `You do not have access to the ${categoryLabel(customer.notes)} module.` });
+    }
     where.customerId = entityId;
   } else {
     supplier = await prisma.supplier.findFirst({ where: { id: entityId, businessId } });
@@ -300,9 +352,12 @@ router.get('/statement/:entityId', async (req: AuthRequest, res: Response) => {
   const totalDebit = entries.filter((e: any) => e.type === 'DEBIT').reduce((s: number, e: any) => s + e.amount, 0);
   const closingBalance = entries.length ? entries[entries.length - 1].balance : 0;
 
+  const isOwner = req.user!.role === 'OWNER' || req.user!.role === 'ADMIN';
+  const safeEntries = isOwner ? entries : entries.map(({ addedById: _id, addedByName: _name, ...rest }) => rest);
+
   return res.json({
     entity: customer || supplier,
-    entries,
+    entries: safeEntries,
     summary: { totalCredit, totalDebit, closingBalance },
   });
 });
@@ -368,9 +423,16 @@ router.patch('/customer/:name', async (req: AuthRequest, res: Response) => {
   const { newName, category, phone, address, village, city } = req.body;
   const customer = await prisma.customer.findFirst({
     where: { name: customerName, businessId: req.user!.businessId },
-    select: { id: true },
+    select: { id: true, notes: true },
   });
   if (customer) {
+    const access = await getModuleAccess(req);
+    if (!isCategoryAllowed(access, customer.notes)) {
+      return res.status(403).json({ error: `You do not have access to the ${categoryLabel(customer.notes)} module.` });
+    }
+    if (category && !isCategoryAllowed(access, category)) {
+      return res.status(403).json({ error: `You do not have access to the ${categoryLabel(category)} module.` });
+    }
     const resolvedAddress = village !== undefined || city !== undefined
       ? ((village || city || '').trim() || null)
       : (address !== undefined ? (address?.trim() || null) : undefined);

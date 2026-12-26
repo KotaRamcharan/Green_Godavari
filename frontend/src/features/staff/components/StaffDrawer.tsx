@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Phone, Trash2, AlertTriangle, Lock, Truck } from 'lucide-react';
-import { attendanceApi, formatDate, usersApi } from '@/lib';
+import { X, Phone, Trash2, AlertTriangle, Truck, Hotel, ShoppingBag, Loader2 } from 'lucide-react';
+import { attendanceApi, formatDate, permissionsApi, usersApi } from '@/lib';
 import { StaffMember } from '@/types';
 import { useAuthStore } from '@/stores';
 
@@ -24,10 +24,33 @@ export const StaffDrawer: React.FC<StaffDrawerProps> = ({ staff, isOpen = true, 
   const qc = useQueryClient();
   const { user } = useAuthStore();
   // Role check: Only OWNER or ADMIN can delete staff members
-  const isOwner = user?.role === 'OWNER' || user?.role === 'ADMIN' || !user;
+  const isOwner = user?.role === 'OWNER' || user?.role === 'ADMIN';
 
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+  const [savingModule, setSavingModule] = useState<string | null>(null);
+  const [localPerms, setLocalPerms] = useState<string[] | null>(null);
+
+  const staffPerms: string[] = localPerms ?? (Array.isArray(staff?.permissions) ? staff.permissions : []);
+
+  const toggleAssignedModule = async (mod: 'hotels' | 'shops') => {
+    if (!isOwner || !staff?.id) return;
+    const nextPerms = staffPerms.includes(mod)
+      ? staffPerms.filter((p) => p !== mod)
+      : [...staffPerms, mod];
+    setSavingModule(mod);
+    setLocalPerms(nextPerms);
+    try {
+      await permissionsApi.setStaffPermissions(staff.id, nextPerms);
+      qc.invalidateQueries({ queryKey: ['users'] });
+      qc.invalidateQueries({ queryKey: ['permissions', staff.id] });
+    } catch {
+      setLocalPerms(null);
+    } finally {
+      setSavingModule(null);
+    }
+  };
 
   const now = new Date();
 
@@ -54,14 +77,18 @@ export const StaffDrawer: React.FC<StaffDrawerProps> = ({ staff, isOpen = true, 
   const handleDeleteStaff = async () => {
     if (!isOwner) return;
     setIsDeleting(true);
+    setDeleteError('');
     try {
       await usersApi.delete(staff.id);
       qc.invalidateQueries({ queryKey: ['users'] });
+      qc.invalidateQueries({ queryKey: ['attendance'] });
+      qc.invalidateQueries({ queryKey: ['payroll-summary'] });
+      qc.invalidateQueries({ queryKey: ['payroll-payments'] });
       setShowDeleteModal(false);
       if (onStaffDeleted) onStaffDeleted(staff.id);
       onClose();
     } catch (err: any) {
-      console.error('Failed to delete staff member from Cloud:', err);
+      setDeleteError(err?.response?.data?.error || 'Could not delete staff member. Please try again.');
     } finally {
       setIsDeleting(false);
     }
@@ -147,16 +174,6 @@ export const StaffDrawer: React.FC<StaffDrawerProps> = ({ staff, isOpen = true, 
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
-            {isOwner && (
-              <button
-                onClick={() => setShowDeleteModal(true)}
-                className="btn btn-ghost btn-sm"
-                title="Delete Staff Member (Owner Only)"
-                style={{ padding: '0.4rem 0.6rem', fontSize: '0.75rem', gap: '0.35rem', borderRadius: 6, color: '#dc2626' }}
-              >
-                <Trash2 size={14} /> Delete
-              </button>
-            )}
             <button
               onClick={onClose}
               className="btn btn-ghost btn-sm"
@@ -220,6 +237,64 @@ export const StaffDrawer: React.FC<StaffDrawerProps> = ({ staff, isOpen = true, 
               </div>
             )}
           </div>
+
+          {/* Owner-Assigned Modules: Hotels & Shops */}
+          {isOwner && (
+            <div
+              style={{
+                padding: '0.875rem',
+                borderRadius: '0.75rem',
+                background: 'var(--bg-base)',
+                border: '1px solid var(--border)',
+              }}
+            >
+              <div style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-secondary)', marginBottom: '0.55rem' }}>
+                ASSIGNED MODULES
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+                {[
+                  { key: 'hotels' as const, label: 'Hotels', icon: Hotel, activeColor: 'var(--accent)', activeBg: 'var(--accent-subtle)' },
+                  { key: 'shops' as const, label: 'Shops', icon: ShoppingBag, activeColor: 'var(--gold-dark)', activeBg: 'var(--gold-subtle)' },
+                ].map(({ key, label, icon: Icon, activeColor, activeBg }) => {
+                  const enabled = staffPerms.includes(key);
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      disabled={savingModule !== null}
+                      onClick={() => toggleAssignedModule(key)}
+                      style={{
+                        height: 38,
+                        borderRadius: 8,
+                        border: `1.5px solid ${enabled ? activeColor : 'var(--border)'}`,
+                        background: enabled ? activeBg : '#fff',
+                        color: enabled ? activeColor : 'var(--text-muted)',
+                        fontWeight: 700,
+                        fontSize: '0.82rem',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '0.4rem',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {savingModule === key ? <Loader2 size={14} className="animate-spin" /> : <Icon size={15} />}
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+              <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: '0.4rem' }}>
+                {staffPerms.includes('hotels') && staffPerms.includes('shops')
+                  ? 'Has access to both Hotels and Shops.'
+                  : staffPerms.includes('hotels')
+                    ? 'Only Hotels module assigned.'
+                    : staffPerms.includes('shops')
+                      ? 'Only Shops module assigned.'
+                      : 'No module assigned yet.'}
+              </div>
+            </div>
+          )}
 
           {/* Monthly Attendance Summary */}
           {summary && (
@@ -294,67 +369,30 @@ export const StaffDrawer: React.FC<StaffDrawerProps> = ({ staff, isOpen = true, 
             )}
           </div>
 
-          {/* Owner Staff Administration Box */}
-          <div style={{ marginTop: 'auto', paddingTop: '1rem', borderTop: '1px solid var(--border)' }}>
-            {isOwner ? (
-              <div
+          {/* Owner Staff Administration */}
+          {isOwner && (
+            <div style={{ marginTop: 'auto', paddingTop: '1rem', borderTop: '1px solid var(--border)' }}>
+              <button
+                type="button"
+                onClick={() => setShowDeleteModal(true)}
+                className="btn btn-sm"
                 style={{
-                  padding: '0.875rem',
-                  borderRadius: 10,
-                  background: 'rgba(239, 68, 68, 0.04)',
-                  border: '1px solid rgba(239, 68, 68, 0.2)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '0.75rem',
+                  width: '100%',
+                  justifyContent: 'center',
+                  background: 'rgba(220, 38, 38, 0.08)',
+                  color: '#dc2626',
+                  border: '1px solid rgba(220, 38, 38, 0.22)',
+                  fontWeight: 700,
+                  fontSize: '0.82rem',
+                  gap: '0.4rem',
+                  borderRadius: 99,
+                  minHeight: 42,
                 }}
               >
-                <div>
-                  <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#dc2626' }}>
-                    Owner Privileges: Delete Staff
-                  </div>
-                  <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                    Only Business Owner has permission to delete staff
-                  </div>
-                </div>
-                <button
-                  onClick={() => setShowDeleteModal(true)}
-                  className="btn btn-sm"
-                  style={{
-                    background: '#dc2626',
-                    color: '#fff',
-                    border: 'none',
-                    fontWeight: 600,
-                    fontSize: '0.75rem',
-                    gap: '0.35rem',
-                    borderRadius: 6,
-                    padding: '0.4rem 0.75rem',
-                  }}
-                >
-                  <Trash2 size={13} /> Remove Staff
-                </button>
-              </div>
-            ) : (
-              <div
-                style={{
-                  padding: '0.75rem 1rem',
-                  borderRadius: 8,
-                  background: 'var(--bg-overlay)',
-                  border: '1px solid var(--border)',
-                  fontSize: '0.75rem',
-                  color: 'var(--text-muted)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.5rem',
-                }}
-              >
-                <Lock size={14} style={{ color: 'var(--text-secondary)', flexShrink: 0 }} />
-                <span>
-                  Staff member deletion is strictly restricted to the <strong>Business Owner</strong>.
-                </span>
-              </div>
-            )}
-          </div>
+                <Trash2 size={15} /> Remove Staff
+              </button>
+            </div>
+          )}
         </div>
 
         {/* ── DELETE STAFF CONFIRMATION MODAL ─────────────────── */}
@@ -421,10 +459,16 @@ export const StaffDrawer: React.FC<StaffDrawerProps> = ({ staff, isOpen = true, 
                   </div>
                 </div>
 
-                <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.5, marginBottom: '1.25rem' }}>
+                <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.5, marginBottom: '1rem' }}>
                   Are you sure you want to delete <strong style={{ color: '#111827' }}>{fullName}</strong>?
-                  All associated attendance entries and payroll records will be removed.
+                  Their app access will be revoked immediately, and all attendance, salary payout, and payroll records will be permanently removed.
                 </p>
+
+                {deleteError && (
+                  <div style={{ padding: '0.55rem 0.75rem', borderRadius: 8, marginBottom: '1rem', background: 'var(--error-bg)', border: '1px solid var(--error-border)', color: 'var(--error)', fontSize: '0.8rem' }}>
+                    {deleteError}
+                  </div>
+                )}
 
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
                   <button

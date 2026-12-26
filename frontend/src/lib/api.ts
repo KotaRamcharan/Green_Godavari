@@ -86,12 +86,10 @@ export const authApi = {
 
 export const dashboardApi = {
   overview: () => api.get('/dashboard/overview'),
-  revenueTrend: () => api.get('/dashboard/revenue-trend'),
 };
 
 export const attendanceApi = {
   list: (params?: object) => api.get('/attendance', { params }),
-  heatmap: (staffId: string) => api.get(`/attendance/heatmap/${staffId}`),
   mark: (data: object) => api.post('/attendance/mark', data),
   summary: (staffId: string, month: number, year: number) =>
     api.get(`/attendance/summary/${staffId}`, { params: { month, year } }),
@@ -117,15 +115,6 @@ export const ledgerApi = {
     api.delete(`/ledger/customer/${encodeURIComponent(customerName)}`),
   updateCustomer: (customerName: string, data: object) =>
     api.patch(`/ledger/customer/${encodeURIComponent(customerName)}`, data),
-};
-
-export const invoicesApi = {
-  list: (params?: object) => api.get('/invoices', { params }),
-  create: (data: object) => api.post('/invoices', data),
-  get: (id: string) => api.get(`/invoices/${id}`),
-  updateStatus: (id: string, status: string) => api.patch(`/invoices/${id}/status`, { status }),
-  recordPayment: (id: string, data: object) => api.post(`/invoices/${id}/payment`, data),
-  getUpiLink: (id: string) => api.get(`/invoices/${id}/upi-link`),
 };
 
 export const inventoryApi = {
@@ -163,8 +152,6 @@ export const payrollApi = {
   calculate: (staffId: string, month: number, year: number) =>
     api.post(`/payroll/calculate/${staffId}`, { month, year }),
   bulkCalculate: (month: number, year: number) => api.post('/payroll/bulk-calculate', { month, year }),
-  generatePayslip: (id: string) => api.post(`/payroll/${id}/generate-payslip`),
-  downloadPayslip: (id: string) => api.get(`/payroll/${id}/payslip-url`),
 };
 
 

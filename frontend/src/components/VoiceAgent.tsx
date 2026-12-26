@@ -1,32 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { AlertCircle, CheckCircle2, Loader2, Mic, Send, Square, Trash2, Volume2, VolumeX, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  AlertCircle, ArrowUp, Check, CheckCircle2, Mic, Trash2, Volume2, VolumeX, X,
+} from 'lucide-react';
 import api from '@/lib/api';
+import { RecordedAudio, RecorderHandle, startVoiceRecording } from '@/lib/recorder';
 
 type SavedAction = { kind: string; status: 'saved' | 'skipped' | 'error'; summary: string };
-type Turn = { role: 'user' | 'assistant'; content: string; isAudio?: boolean; actions?: SavedAction[] };
-
-const blobToBase64 = (blob: Blob) =>
-  new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      const out = String(reader.result || '');
-      const idx = out.indexOf(',');
-      resolve(idx >= 0 ? out.slice(idx + 1) : out);
-    };
-    reader.onerror = () => reject(new Error('Failed to read audio'));
-    reader.readAsDataURL(blob);
-  });
-
-const pickRecorderMime = () => {
-  if (typeof MediaRecorder === 'undefined') return '';
-  for (const m of ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/ogg']) {
-    if (MediaRecorder.isTypeSupported(m)) return m;
-  }
-  return '';
-};
+type Turn = { role: 'user' | 'assistant'; content: string; actions?: SavedAction[] };
 
 export default function VoiceAgent() {
   const qc = useQueryClient();
@@ -37,55 +20,29 @@ export default function VoiceAgent() {
   const [text, setText] = useState('');
   const [voiceOut, setVoiceOut] = useState(true);
   const [state, setState] = useState<'idle' | 'listening' | 'busy'>('idle');
-  const [liveCaption, setLiveCaption] = useState('');
+  const [speaking, setSpeaking] = useState(false);
   const [level, setLevel] = useState(0);
   const [seconds, setSeconds] = useState(0);
+  const [busyStage, setBusyStage] = useState('Understanding…');
 
-  const turnsRef = useRef<HTMLDivElement>(null);
-  const recorderRef = useRef<MediaRecorder | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const audioCtxRef = useRef<AudioContext | null>(null);
-  const rafRef = useRef<number | null>(null);
-  const timerRef = useRef<number | null>(null);
-  const recRef = useRef<any>(null);
-  const chunksRef = useRef<Blob[]>([]);
-  const heardSpeechRef = useRef(false);
-  const lastSoundRef = useRef(0);
-  const cancelSendRef = useRef(false);
-  const finalTextRef = useRef('');
-  const silenceTimerRef = useRef<number | null>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const recorderRef = useRef<RecorderHandle | null>(null);
+  const speechFallbackRef = useRef<any>(null);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
-    if (turnsRef.current) turnsRef.current.scrollTop = turnsRef.current.scrollHeight;
-  }, [turns, state, liveCaption]);
-
-  useEffect(() => {
+    mountedRef.current = true;
     return () => {
-      cleanupAudio();
+      mountedRef.current = false;
+      recorderRef.current?.stop(true);
+      try { speechFallbackRef.current?.stop(); } catch { /* ignore */ }
       if ('speechSynthesis' in window) speechSynthesis.cancel();
     };
   }, []);
 
-  const cleanupAudio = () => {
-    if (rafRef.current) cancelAnimationFrame(rafRef.current);
-    rafRef.current = null;
-    if (timerRef.current) window.clearInterval(timerRef.current);
-    timerRef.current = null;
-    if (silenceTimerRef.current) window.clearTimeout(silenceTimerRef.current);
-    silenceTimerRef.current = null;
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((t) => t.stop());
-      streamRef.current = null;
-    }
-    if (audioCtxRef.current) {
-      audioCtxRef.current.close().catch(() => {});
-      audioCtxRef.current = null;
-    }
-    recorderRef.current = null;
-    recRef.current = null;
-    setLevel(0);
-    setSeconds(0);
-  };
+  useEffect(() => {
+    if (stageRef.current) stageRef.current.scrollTop = stageRef.current.scrollHeight;
+  }, [turns, state]);
 
   const speak = (content: string, replyLang?: string) => {
     if (!voiceOut || !('speechSynthesis' in window)) return;
@@ -102,411 +59,391 @@ export default function VoiceAgent() {
     speechSynthesis.speak(u);
   };
 
-  const addAssistantTurn = (reply: string, replyLang?: string, actions?: SavedAction[]) => {
+  const pushAssistant = (reply: string, replyLang?: string, actions?: SavedAction[]) => {
+    if (!mountedRef.current) return;
     setTurns((t) => [...t, { role: 'assistant', content: reply, actions }]);
     speak(reply, replyLang);
   };
 
   const sendToAgent = async (
     payload: { text?: string; audio?: { data: string; mimeType: string } },
-    userBubble: string,
-    isAudio = false,
+    pendingLabel?: string,
   ) => {
     setText('');
-    setLiveCaption('');
     setState('busy');
-    const prior = turns.slice(-8).map((t) => ({ role: t.role, content: t.content.slice(0, 1500) }));
-    setTurns((t) => [...t, { role: 'user', content: userBubble, isAudio }]);
-    try {
-      const { data } = await api.post('/agent', { ...payload, lang: 'auto', history: prior });
-      addAssistantTurn(data.reply, data.replyLang, Array.isArray(data.actions) ? data.actions : undefined);
+    setBusyStage(payload.audio ? 'Listening carefully…' : 'Working on it…');
 
-      if (Array.isArray(data.mutatedQueries) && data.mutatedQueries.length) {
+    const history = turns.slice(-8).map((t) => ({ role: t.role, content: t.content.slice(0, 1500) }));
+    const placeholderIndex = pendingLabel ? turns.length : -1;
+    if (pendingLabel) {
+      setTurns((t) => [...t, { role: 'user', content: pendingLabel }]);
+    }
+
+    try {
+      const { data } = await api.post(
+        '/agent',
+        { ...payload, lang: 'auto', history },
+        { timeout: 60_000 },
+      );
+
+      // Replace temporary label with the exact words the agent heard
+      if (data.heard && placeholderIndex >= 0) {
+        setTurns((prev) =>
+          prev.map((turn, idx) =>
+            idx === placeholderIndex ? { ...turn, content: data.heard } : turn,
+          ),
+        );
+      } else if (data.heard && placeholderIndex < 0) {
+        setTurns((prev) => [...prev, { role: 'user', content: data.heard }]);
+      }
+
+      pushAssistant(
+        data.reply,
+        data.replyLang,
+        Array.isArray(data.actions) ? data.actions : undefined,
+      );
+
+      if (Array.isArray(data.mutatedQueries)) {
         data.mutatedQueries.forEach((key: string) => {
           qc.invalidateQueries({ queryKey: [key] });
         });
       }
-      if (data.navigateTo) {
-        navigate(data.navigateTo);
-      }
+      if (data.navigateTo) navigate(data.navigateTo);
     } catch (e: any) {
-      addAssistantTurn(e?.response?.data?.error ?? 'Could not reach assistant. Please try again.', 'en-IN');
+      if (placeholderIndex >= 0 && payload.audio) {
+        setTurns((prev) => prev.filter((_, idx) => idx !== placeholderIndex));
+      }
+      pushAssistant(
+        e?.response?.data?.error ?? 'Connection issue. Please try again.',
+        'en-IN',
+      );
     } finally {
-      setState('idle');
+      if (mountedRef.current) setState('idle');
     }
   };
 
-  const stopRecording = (discard = false) => {
-    cancelSendRef.current = discard;
-    if (recorderRef.current && recorderRef.current.state !== 'inactive') {
-      recorderRef.current.stop();
-      return;
-    }
-    if (recRef.current) {
-      try {
-        recRef.current.stop();
-      } catch {
-        // ignore
-      }
-      if (discard) {
-        finalTextRef.current = '';
-        setLiveCaption('');
-        setState('idle');
-      }
-      cleanupAudio();
-    }
-  };
-
-  // Silent fallback only when MediaRecorder/getUserMedia isn't supported
-  const startBrowserSpeechFallback = () => {
+  const startFallbackSpeech = () => {
     const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SR) {
-      addAssistantTurn('Microphone is not supported on this browser. Please type your request.', 'en-IN');
+      pushAssistant('Microphone is not supported here. Please type your request below.', 'en-IN');
       return;
     }
 
+    let finalStr = '';
     const rec = new SR();
     rec.lang = navigator.language?.startsWith('te') ? 'te-IN' : 'en-IN';
-    rec.continuous = true;
+    rec.continuous = false;
     rec.interimResults = true;
-    rec.maxAlternatives = 2;
-    recRef.current = rec;
-    finalTextRef.current = '';
-    cancelSendRef.current = false;
-
-    const scheduleAutoSend = () => {
-      if (silenceTimerRef.current) window.clearTimeout(silenceTimerRef.current);
-      silenceTimerRef.current = window.setTimeout(() => {
-        if (recRef.current) {
-          try { recRef.current.stop(); } catch { /* ignore */ }
-        }
-      }, 2800);
-    };
+    speechFallbackRef.current = rec;
+    setState('listening');
+    setSpeaking(false);
 
     rec.onresult = (e: any) => {
-      let interim = '';
-      let finalStr = '';
-      for (let i = 0; i < e.results.length; i++) {
-        const res = e.results[i];
-        if (res.isFinal) finalStr += `${res[0].transcript} `;
-        else interim += res[0].transcript;
-      }
-      finalTextRef.current = `${finalStr}${interim}`.trim();
-      setLiveCaption(finalTextRef.current);
-      scheduleAutoSend();
+      let out = '';
+      for (let i = 0; i < e.results.length; i++) out += `${e.results[i][0].transcript} `;
+      finalStr = out.trim();
+      setSpeaking(Boolean(finalStr));
     };
-
-    rec.onerror = (e: any) => {
-      if (e.error === 'no-speech') return;
-      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
-        cancelSendRef.current = true;
-        addAssistantTurn('Microphone access blocked. Allow mic permission in browser settings.', 'en-IN');
-      }
-    };
-
-    rec.onend = () => {
-      const spoken = finalTextRef.current.trim();
-      const cancelled = cancelSendRef.current;
-      cleanupAudio();
-      if (!cancelled && spoken) {
-        void sendToAgent({ text: spoken.slice(0, 4000) }, spoken, false);
-      } else {
-        setLiveCaption('');
-        setState('idle');
-      }
-    };
-
-    setLiveCaption('');
-    setState('listening');
-    try {
-      rec.start();
-    } catch {
-      cleanupAudio();
+    rec.onerror = () => {
       setState('idle');
-    }
+      setSpeaking(false);
+    };
+    rec.onend = () => {
+      speechFallbackRef.current = null;
+      setSpeaking(false);
+      setState('idle');
+      if (finalStr) void sendToAgent({ text: finalStr.slice(0, 4000) }, finalStr);
+    };
+    try { rec.start(); } catch { setState('idle'); }
   };
 
-  const startUnifiedMic = async () => {
+  const beginListening = async () => {
+    if ('speechSynthesis' in window) speechSynthesis.cancel();
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
-      startBrowserSpeechFallback();
+      startFallbackSpeech();
       return;
     }
 
-    cancelSendRef.current = false;
-    chunksRef.current = [];
-    heardSpeechRef.current = false;
-    lastSoundRef.current = Date.now();
-    setLiveCaption('');
     setState('listening');
+    setSpeaking(false);
+    setLevel(0);
+    setSeconds(0);
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
+      recorderRef.current = await startVoiceRecording({
+        onLevel: (lvl, isSpeaking) => {
+          if (!mountedRef.current) return;
+          setLevel(lvl);
+          setSpeaking(isSpeaking);
         },
-      });
-      streamRef.current = stream;
+        onElapsed: (sec) => {
+          if (mountedRef.current) setSeconds(sec);
+        },
+        onFinish: (audio: RecordedAudio | null, reason) => {
+          recorderRef.current = null;
+          if (!mountedRef.current) return;
+          setSpeaking(false);
+          setLevel(0);
+          setSeconds(0);
 
-      const mimeType = pickRecorderMime();
-      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
-      recorderRef.current = recorder;
-
-      recorder.ondataavailable = (ev) => {
-        if (ev.data && ev.data.size > 0) chunksRef.current.push(ev.data);
-      };
-
-      recorder.onstop = async () => {
-        const usedMime = recorder.mimeType || mimeType || 'audio/webm';
-        const blob = new Blob(chunksRef.current, { type: usedMime });
-        const discarded = cancelSendRef.current;
-        const heard = heardSpeechRef.current;
-        cleanupAudio();
-        if (discarded || blob.size < 1000) {
-          setState('idle');
-          return;
-        }
-        if (!heard && blob.size < 3500) {
-          setState('idle');
-          addAssistantTurn('Did not hear anything. Tap the mic and speak clearly.', 'en-IN');
-          return;
-        }
-        try {
-          const data = await blobToBase64(blob);
-          void sendToAgent({ audio: { data, mimeType: usedMime } }, 'Voice message', true);
-        } catch {
-          setState('idle');
-        }
-      };
-
-      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-      if (AudioCtx) {
-        const ctx = new AudioCtx();
-        audioCtxRef.current = ctx;
-        const source = ctx.createMediaStreamSource(stream);
-        const analyser = ctx.createAnalyser();
-        analyser.fftSize = 512;
-        source.connect(analyser);
-        const dataArr = new Uint8Array(analyser.frequencyBinCount);
-        const startedAt = Date.now();
-
-        const tick = () => {
-          if (!recorderRef.current || recorderRef.current.state !== 'recording') return;
-          analyser.getByteTimeDomainData(dataArr);
-          let sum = 0;
-          for (let i = 0; i < dataArr.length; i++) {
-            const v = (dataArr[i] - 128) / 128;
-            sum += v * v;
-          }
-          const rms = Math.sqrt(sum / dataArr.length);
-          setLevel(Math.min(1, rms * 5.5));
-          const now = Date.now();
-          if (rms > 0.032) {
-            heardSpeechRef.current = true;
-            lastSoundRef.current = now;
-          }
-          if ((heardSpeechRef.current && now - lastSoundRef.current > 2800) || now - startedAt > 90_000) {
-            stopRecording(false);
+          if (reason === 'cancel') {
+            setState('idle');
             return;
           }
-          rafRef.current = requestAnimationFrame(tick);
-        };
-        rafRef.current = requestAnimationFrame(tick);
-      }
-
-      timerRef.current = window.setInterval(() => setSeconds((s) => s + 1), 1000);
-      recorder.start(250);
+          if (!audio) {
+            setState('idle');
+            if (reason === 'silence') {
+              pushAssistant('Did not catch your voice. Tap the mic and speak clearly.', 'en-IN');
+            } else {
+              pushAssistant('Could not read microphone audio. Please try again.', 'en-IN');
+            }
+            return;
+          }
+          void sendToAgent({ audio: { data: audio.data, mimeType: audio.mimeType } }, '…');
+        },
+      });
     } catch {
-      cleanupAudio();
+      recorderRef.current = null;
       setState('idle');
-      addAssistantTurn('Microphone access blocked. Allow mic permission in browser settings.', 'en-IN');
+      pushAssistant('Microphone blocked — allow mic permission in browser settings, or type below.', 'en-IN');
     }
   };
 
-  const listen = () => {
-    if ('speechSynthesis' in window) speechSynthesis.cancel();
-    if (state === 'busy') return;
-    if (state === 'listening') {
-      stopRecording(false);
+  const stopListening = (discard = false) => {
+    if (recorderRef.current) {
+      recorderRef.current.stop(discard);
       return;
     }
-    void startUnifiedMic();
+    if (speechFallbackRef.current) {
+      try { speechFallbackRef.current.stop(); } catch { /* ignore */ }
+      speechFallbackRef.current = null;
+      setState('idle');
+      setSpeaking(false);
+    }
   };
 
-  const wakeAndListen = () => {
+  const handleOrbPress = () => {
+    if (state === 'busy') return;
+    if (state === 'listening') {
+      stopListening(false);
+      return;
+    }
+    void beginListening();
+  };
+
+  const handleOpen = () => {
     setOpen(true);
-    listen();
+    void beginListening();
   };
 
   const handleClose = () => {
-    if (state === 'listening') stopRecording(true);
+    if (state === 'listening') stopListening(true);
     if ('speechSynthesis' in window) speechSynthesis.cancel();
     setOpen(false);
   };
 
-  const handleTextSubmit = () => {
+  const handleSendText = () => {
     const q = text.trim();
     if (!q || state === 'busy') return;
-    if (state === 'listening') stopRecording(true);
-    void sendToAgent({ text: q.slice(0, 4000) }, q, false);
+    if (state === 'listening') stopListening(true);
+    void sendToAgent({ text: q.slice(0, 4000) }, q);
   };
 
-  const statusText = state === 'listening' ? 'Listening…' : state === 'busy' ? 'Saving…' : 'Ready';
+  const statusLabel =
+    state === 'listening'
+      ? speaking
+        ? 'Hearing you…'
+        : 'Listening…'
+      : state === 'busy'
+      ? busyStage
+      : 'Tap mic to speak';
+
+  const ringScale1 = state === 'listening' ? 1.12 + level * 0.42 : 1;
+  const ringScale2 = state === 'listening' ? 1.24 + level * 0.72 : 1;
 
   if (!open) {
     return (
       <motion.button
         className="gg-mic"
-        aria-label="Voice assistant"
+        aria-label="Open voice assistant"
         title="Tap to speak"
+        whileHover={{ scale: 1.05 }}
         whileTap={{ scale: 0.92 }}
-        onClick={wakeAndListen}
+        onClick={handleOpen}
       >
-        <Mic size={24} />
+        <Mic size={24} strokeWidth={2.2} />
       </motion.button>
     );
   }
 
   return (
-    <motion.section
-      className="gg-agent"
-      initial={{ y: 56, opacity: 0, scale: 0.97 }}
-      animate={{ y: 0, opacity: 1, scale: 1 }}
-      transition={{ duration: 0.2 }}
-    >
-      <header className="gg-agent-head">
-        <div className="gg-agent-title">
-          <span className={`gg-status-dot ${state}`} />
-          <div>
-            <strong>Assistant</strong>
-            <small>{statusText}</small>
-          </div>
-        </div>
+    <AnimatePresence>
+      <motion.div
+        key="shade"
+        className="gg-shade"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        onClick={handleClose}
+        aria-hidden="true"
+      />
 
-        <div className="gg-head-actions">
-          <button
-            type="button"
-            className="gg-icon-btn"
-            aria-label={voiceOut ? 'Mute replies' : 'Unmute replies'}
-            onClick={() => {
-              if (voiceOut && 'speechSynthesis' in window) speechSynthesis.cancel();
-              setVoiceOut((v) => !v);
-            }}
-          >
-            {voiceOut ? <Volume2 size={16} /> : <VolumeX size={16} />}
-          </button>
-          {turns.length > 0 && (
+      <motion.section
+        key="sheet"
+        className="gg-va-sheet"
+        role="dialog"
+        aria-label="Voice assistant"
+        initial={{ y: 64, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        exit={{ y: 40, opacity: 0 }}
+        transition={{ type: 'spring', damping: 28, stiffness: 320 }}
+      >
+        {/* Drag Handle */}
+        <div className="gg-va-grab" aria-hidden="true" />
+
+        {/* Minimal Header */}
+        <header className="gg-va-head">
+          <div className="gg-va-brand">
+            <span className={`gg-status-dot ${state} ${speaking ? 'speaking' : ''}`} />
+            <div>
+              <strong>Assistant</strong>
+              <small>{statusLabel}</small>
+            </div>
+          </div>
+
+          <div className="gg-head-actions">
             <button
               type="button"
               className="gg-icon-btn"
-              aria-label="Clear conversation"
-              onClick={() => setTurns([])}
+              aria-label={voiceOut ? 'Mute voice replies' : 'Unmute voice replies'}
+              onClick={() => {
+                if (voiceOut && 'speechSynthesis' in window) speechSynthesis.cancel();
+                setVoiceOut((v) => !v);
+              }}
             >
-              <Trash2 size={15} />
+              {voiceOut ? <Volume2 size={16} /> : <VolumeX size={16} />}
             </button>
-          )}
-          <button
-            type="button"
-            className="gg-icon-btn"
-            aria-label="Close"
-            onClick={handleClose}
-          >
-            <X size={16} />
-          </button>
-        </div>
-      </header>
-
-      <div className="gg-turns" ref={turnsRef} aria-live="polite">
-        {!turns.length && (
-          <p className="gg-hint">
-            Just speak naturally — I understand your language automatically and save single or bulk updates right away.
-          </p>
-        )}
-        {turns.map((t, i) => (
-          <div key={i} className="gg-turn-wrap" data-me={t.role === 'user'}>
-            <p data-me={t.role === 'user'}>
-              {t.isAudio ? (
-                <span className="gg-audio-label">
-                  <Mic size={14} /> {t.content}
-                </span>
-              ) : (
-                t.content
-              )}
-            </p>
-            {t.actions && t.actions.length > 0 && (
-              <div className="gg-actions-list">
-                {t.actions.map((a, idx) => (
-                  <div key={idx} className="gg-action-chip" data-status={a.status}>
-                    {a.status === 'saved' ? <CheckCircle2 size={13} /> : <AlertCircle size={13} />}
-                    <span>{a.summary}</span>
-                  </div>
-                ))}
-              </div>
+            {turns.length > 0 && (
+              <button
+                type="button"
+                className="gg-icon-btn"
+                aria-label="Clear chat"
+                onClick={() => setTurns([])}
+              >
+                <Trash2 size={15} />
+              </button>
             )}
+            <button type="button" className="gg-icon-btn" aria-label="Close" onClick={handleClose}>
+              <X size={16} />
+            </button>
           </div>
-        ))}
-        {state === 'listening' && liveCaption && (
-          <div className="gg-turn-wrap" data-me="true">
-            <p data-me="true" style={{ opacity: 0.8 }}>{liveCaption}</p>
-          </div>
-        )}
-        {state === 'busy' && (
-          <p style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-            <Loader2 size={14} className="animate-spin" />
-            Working on it…
-          </p>
-        )}
-      </div>
+        </header>
 
-      <div className="gg-voice-bar">
-        {state === 'listening' ? (
-          <>
-            <button type="button" className="gg-pill-cancel" onClick={() => stopRecording(true)}>
+        {/* Transcript & Replies Stage */}
+        <div className="gg-va-stage" ref={stageRef} aria-live="polite">
+          {!turns.length && state !== 'busy' && (
+            <div className="gg-va-empty">
+              <p>Speak naturally in any mix of Telugu or English — I show what I heard and save entries right away.</p>
+            </div>
+          )}
+
+          {turns.map((t, i) => (
+            <div key={i} className="gg-turn-wrap" data-me={t.role === 'user'}>
+              <p className="gg-va-bubble" data-me={t.role === 'user'}>
+                {t.content}
+              </p>
+              {t.actions && t.actions.length > 0 && (
+                <div className="gg-actions-list">
+                  {t.actions.map((a, idx) => (
+                    <div key={idx} className="gg-action-chip" data-status={a.status}>
+                      {a.status === 'saved' ? <CheckCircle2 size={13} /> : <AlertCircle size={13} />}
+                      <span>{a.summary}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+
+          {state === 'busy' && (
+            <div className="gg-va-busy">
+              <span className="gg-dots"><i /><i /><i /></span>
+            </div>
+          )}
+        </div>
+
+        {/* Centerpiece Interactive Mic Orb */}
+        <div className="gg-va-orb-area">
+          {state === 'listening' && (
+            <button type="button" className="gg-pill-cancel" onClick={() => stopListening(true)}>
               Cancel
             </button>
-            <div className="gg-meter" aria-label="Listening level">
-              {[0.55, 0.9, 1.15, 0.8, 0.6].map((m, i) => (
-                <span key={i} style={{ height: `${Math.max(6, Math.round(6 + level * 26 * m))}px` }} />
-              ))}
-              <small>{`${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`}</small>
-            </div>
-            <button type="button" className="gg-talk active" aria-label="Stop and send" onClick={() => stopRecording(false)}>
-              <Square size={18} fill="currentColor" />
+          )}
+
+          <div className="gg-va-orb-wrap">
+            {state === 'listening' && (
+              <>
+                <span
+                  className="gg-va-ring outer"
+                  style={{ transform: `scale(${ringScale2})`, opacity: 0.16 + level * 0.2 }}
+                />
+                <span
+                  className="gg-va-ring inner"
+                  style={{ transform: `scale(${ringScale1})`, opacity: 0.28 + level * 0.3 }}
+                />
+              </>
+            )}
+            <motion.button
+              type="button"
+              className={`gg-va-orb ${state} ${speaking ? 'speaking' : ''}`}
+              aria-label={state === 'listening' ? 'Done speaking and send' : 'Tap to speak'}
+              disabled={state === 'busy'}
+              whileTap={{ scale: 0.92 }}
+              onClick={handleOrbPress}
+            >
+              {state === 'listening' ? (
+                <div className="gg-va-eq" aria-hidden="true">
+                  {[0.55, 0.95, 1.25, 0.9, 0.5].map((m, i) => (
+                    <span
+                      key={i}
+                      style={{ height: `${Math.max(8, Math.round(8 + (speaking ? Math.max(0.2, level) : 0.08) * 24 * m))}px` }}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <Mic size={28} strokeWidth={2.2} />
+              )}
+            </motion.button>
+          </div>
+
+          {state === 'listening' && (
+            <button type="button" className="gg-va-done-btn" onClick={() => stopListening(false)}>
+              <Check size={15} /> {`${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`}
             </button>
-          </>
-        ) : (
+          )}
+        </div>
+
+        {/* Slim Pill Text Input */}
+        <div className="gg-composer">
+          <input
+            className="input"
+            placeholder="Or type a message…"
+            value={text}
+            disabled={state === 'busy'}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && handleSendText()}
+          />
           <button
             type="button"
-            className="gg-talk"
-            aria-label="Speak"
-            disabled={state === 'busy'}
-            onClick={listen}
+            className="gg-send-btn"
+            aria-label="Send"
+            disabled={!text.trim() || state === 'busy'}
+            onClick={handleSendText}
           >
-            <Mic size={24} />
+            <ArrowUp size={18} strokeWidth={2.4} />
           </button>
-        )}
-      </div>
-
-      <div className="gg-composer">
-        <input
-          className="input"
-          placeholder="Type a command or speak…"
-          value={text}
-          disabled={state === 'busy'}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && handleTextSubmit()}
-        />
-        <button
-          type="button"
-          className="gg-send-btn"
-          aria-label="Send"
-          disabled={!text.trim() || state === 'busy'}
-          onClick={handleTextSubmit}
-        >
-          <Send size={16} />
-        </button>
-      </div>
-    </motion.section>
+        </div>
+      </motion.section>
+    </AnimatePresence>
   );
 }

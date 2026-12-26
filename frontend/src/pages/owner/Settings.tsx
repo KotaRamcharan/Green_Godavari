@@ -19,12 +19,12 @@ type Section = (typeof SECTIONS)[number]['key'];
 
 // ── All available modules permission can be toggled for ────────
 const MODULES = [
-  { key: 'ledger',     label: 'Customer Accounts',  desc: 'View/create ledger entries' },
-  { key: 'invoices',   label: 'Invoices',          desc: 'Create and view invoices' },
-  { key: 'inventory',  label: 'Inventory',         desc: 'View and update stock' },
-  { key: 'customers',  label: 'Customers',         desc: 'View customer accounts and history' },
-  { key: 'reports',    label: 'Reports',           desc: 'Download reports' },
-  { key: 'attendance', label: 'Attendance History','desc': 'View own attendance' },
+  { key: 'hotels',     label: 'Hotels',             desc: 'View & deliver to hotel accounts' },
+  { key: 'shops',      label: 'Shops',              desc: 'View & deliver to shop accounts' },
+  { key: 'inventory',  label: 'Inventory',          desc: 'View and update stock' },
+  { key: 'invoices',   label: 'Invoices',           desc: 'Create and view invoices' },
+  { key: 'reports',    label: 'Reports',            desc: 'Download reports' },
+  { key: 'attendance', label: 'Attendance History', desc: 'View own attendance' },
 ] as const;
 
 // ── Permission engine for one staff member ────────────────────
@@ -40,7 +40,11 @@ function StaffPermissionRow({ staff }: { staff: any }) {
 
   const saveMutation = useMutation({
     mutationFn: (data: object) => permissionsApi.setStaffPermissions(staff.id, data),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['permissions', staff.id] }),
+    onSuccess: () => {
+      setLocal({});
+      qc.invalidateQueries({ queryKey: ['permissions', staff.id] });
+      qc.invalidateQueries({ queryKey: ['users'] });
+    },
   });
 
   const [local, setLocal] = useState<Record<string, boolean>>({});

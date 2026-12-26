@@ -21,6 +21,9 @@ router.get('/overview', async (req: AuthRequest, res: Response) => {
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);
+  const todayIstStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  const todayStartUtc = new Date(`${todayIstStr}T00:00:00.000Z`);
+  const todayEndUtc = new Date(todayStartUtc.getTime() + 86_400_000);
   const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
   const monthEnd = new Date(today.getFullYear(), today.getMonth() + 1, 0);
 
@@ -30,9 +33,9 @@ router.get('/overview', async (req: AuthRequest, res: Response) => {
     monthRevenue,
     monthExpenses,
     lowStockItems,
-    openInvoices,
-    unreadMessages,
-    pendingLeaves,
+    entriesToday,
+    todayCreditAgg,
+    todayDebitAgg,
   ] = await Promise.all([
     prisma.user.count({ where: { businessId: bizId, isActive: true, role: 'STAFF' } }),
     prisma.attendance.count({ where: { date: today, status: 'PRESENT', staff: { businessId: bizId } } }),
@@ -51,22 +54,48 @@ router.get('/overview', async (req: AuthRequest, res: Response) => {
     prisma.inventoryItem.count({
       where: { businessId: bizId, isActive: true, quantity: { lte: 10 } },
     }),
-    prisma.invoice.count({ where: { businessId: bizId, status: { in: ['SENT', 'OVERDUE'] } } }),
-    prisma.message.count({ where: { isRead: false, receiver: { businessId: bizId } } }),
-    prisma.leaveRequest.count({ where: { status: 'PENDING', staff: { businessId: bizId } } }),
+    prisma.ledgerEntry.count({
+      where: {
+        OR: [{ businessId: bizId }, { customer: { businessId: bizId } }],
+        date: { gte: todayStartUtc, lt: todayEndUtc },
+      },
+    }),
+    prisma.ledgerEntry.aggregate({
+      where: {
+        OR: [{ businessId: bizId }, { customer: { businessId: bizId } }],
+        type: 'CREDIT',
+        date: { gte: todayStartUtc, lt: todayEndUtc },
+      },
+      _sum: { amount: true },
+    }),
+    prisma.ledgerEntry.aggregate({
+      where: {
+        OR: [{ businessId: bizId }, { customer: { businessId: bizId } }],
+        type: 'DEBIT',
+        date: { gte: todayStartUtc, lt: todayEndUtc },
+      },
+      _sum: { amount: true },
+    }),
   ]);
+
+  const todayCredit = todayCreditAgg._sum.amount ?? 0;
+  const todayDebit = todayDebitAgg._sum.amount ?? 0;
+  const todayDueAdded = Math.max(0, todayDebit - todayCredit);
 
   const result = {
     staff: { total: totalStaff, presentToday },
+    entries: {
+      today: entriesToday,
+      todayCredit,
+      todayDebit,
+      todayDueAdded,
+    },
     finance: {
       monthRevenue: monthRevenue._sum.amount ?? 0,
       monthExpenses: monthExpenses._sum.amount ?? 0,
       netProfit: (monthRevenue._sum.amount ?? 0) - (monthExpenses._sum.amount ?? 0),
-      openInvoices,
     },
     inventory: { lowStockItems },
-    messages: { unread: unreadMessages },
-    leaves: { pending: pendingLeaves },
     alerts: [],
     generatedAt: new Date().toISOString(),
   };

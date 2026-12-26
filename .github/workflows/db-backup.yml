@@ -22,29 +22,23 @@ jobs:
         run: |
           if [ -z "$DB_URL" ]; then
             echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "Notice: Add DIRECT_URL (or DATABASE_URL) in GitHub Repo Settings -> Secrets -> Actions to enable nightly backups."
+            echo "Notice: Add DATABASE_URL in GitHub Repo Settings -> Secrets -> Actions to enable nightly backups."
           else
             echo "configured=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Install PostgreSQL 17 client
-        if: steps.check.outputs.configured == 'true'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends curl ca-certificates gnupg lsb-release
-          sudo install -d /usr/share/postgresql-common/pgdg
-          curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo gpg --dearmor -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.gpg
-          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.gpg] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends postgresql-client-17
-
       - name: Dump and compress database
         if: steps.check.outputs.configured == 'true'
         id: dump
+        shell: bash
         run: |
+          set -euo pipefail
           BACKUP_FILE="greengodavari-backup-$(date -u +%Y-%m-%d_%H%M).sql.gz"
-          pg_dump "$DB_URL" --no-owner --no-acl --clean --if-exists | gzip > "$BACKUP_FILE"
+          docker run --rm -e PG_URL="$DB_URL" postgres:17-alpine \
+            sh -c 'pg_dump "$PG_URL" --no-owner --no-acl --clean --if-exists' \
+            | gzip > "$BACKUP_FILE"
           test -s "$BACKUP_FILE"
+          gzip -t "$BACKUP_FILE"
           echo "file=$BACKUP_FILE" >> "$GITHUB_OUTPUT"
           ls -lh "$BACKUP_FILE"
 

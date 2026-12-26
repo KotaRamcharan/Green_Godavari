@@ -20,7 +20,7 @@ services:
       timeout: 5s
       retries: 5
 
-  # ─── Redis Cache + Queue ───────────────────────────────────────────
+  # ─── Redis Cache ───────────────────────────────────────────────────
   redis:
     image: redis:7-alpine
     container_name: greengodavari_redis
@@ -36,18 +36,6 @@ services:
       timeout: 5s
       retries: 5
 
-  # ─── ClamAV Virus Scanner ─────────────────────────────────────────
-  clamav:
-    image: clamav/clamav:stable
-    container_name: greengodavari_clamav
-    restart: unless-stopped
-    ports:
-      - "3310:3310"
-    volumes:
-      - clamav_data:/var/lib/clamav
-    environment:
-      - CLAMAV_NO_FRESHCLAMD=false
-
   # ─── Backend API ──────────────────────────────────────────────────
   api:
     build:
@@ -61,7 +49,6 @@ services:
     environment:
       DATABASE_URL: postgresql://greengodavari_user:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/greengodavari_db
       REDIS_URL: redis://redis:6379
-      CLAMAV_HOST: clamav
     depends_on:
       postgres:
         condition: service_healthy
@@ -92,7 +79,6 @@ services:
 volumes:
   pg_data:
   redis_data:
-  clamav_data:
 
 networks:
   default:

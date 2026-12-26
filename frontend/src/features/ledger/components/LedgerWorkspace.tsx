@@ -17,6 +17,7 @@ import { EntryModal } from './EntryModal';
 import { CustomerDrawer } from './CustomerDrawer';
 import { NewCustomerModal } from './NewCustomerModal';
 import { EntryItemsModal } from './EntryItemsModal';
+import { useAuthStore } from '@/stores';
 
 type Category = 'ALL' | 'HOTELS' | 'SHOP';
 type ViewMode = 'CARDS' | 'TABLE' | 'CALENDAR';
@@ -63,11 +64,26 @@ const QUICK_RANGES: { label: string; getRange: () => DateRange | undefined }[] =
 
 export function LedgerWorkspace({ portal }: LedgerWorkspaceProps) {
   const isOwner = portal === 'owner';
+  const { user } = useAuthStore();
+  const staffPerms = Array.isArray(user?.permissions) ? user!.permissions : [];
+  const canHotels = isOwner || staffPerms.includes('hotels');
+  const canShops = isOwner || staffPerms.includes('shops');
+  const noModuleAssigned = !canHotels && !canShops;
   const qc = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const catParam = searchParams.get('category')?.toUpperCase();
   const activeCategory: Category =
-    catParam === 'HOTELS' ? 'HOTELS' : catParam === 'SHOP' ? 'SHOP' : 'ALL';
+    catParam === 'HOTELS' && canHotels
+      ? 'HOTELS'
+      : catParam === 'SHOP' && canShops
+        ? 'SHOP'
+        : canHotels && canShops
+          ? 'ALL'
+          : canHotels
+            ? 'HOTELS'
+            : canShops
+              ? 'SHOP'
+              : 'ALL';
 
   const [viewMode, setViewMode] = useState<ViewMode>('CARDS');
   const [search, setSearch] = useState('');
@@ -118,7 +134,7 @@ export function LedgerWorkspace({ portal }: LedgerWorkspaceProps) {
   }, [allEntries, customerData]);
 
   const customerMap = useMemo(() => {
-    const map: Record<string, { credit: number; debit: number; entries: any[]; category: 'HOTELS' | 'SHOP'; village?: string }> = {};
+    const map: Record<string, { credit: number; debit: number; entries: any[]; category: 'HOTELS' | 'SHOP'; village?: string; phone?: string }> = {};
 
     const serverCustomers: any[] = customerData?.data || [];
     serverCustomers.forEach((c: any) => {
@@ -126,17 +142,19 @@ export function LedgerWorkspace({ portal }: LedgerWorkspaceProps) {
       if (!name) return;
       const cat: 'HOTELS' | 'SHOP' = c.notes === 'SHOP' ? 'SHOP' : 'HOTELS';
       if (activeCategory !== 'ALL' && cat !== activeCategory) return;
-      map[name] = { credit: 0, debit: 0, entries: [], category: cat, village: c.address || '' };
+      map[name] = { credit: 0, debit: 0, entries: [], category: cat, village: c.address || '', phone: c.phone || '' };
     });
 
     categoryEntries.forEach((e: any) => {
       const name = e.customerName?.trim() || 'General Customer';
       const cat: 'HOTELS' | 'SHOP' = e.category === 'SHOP' ? 'SHOP' : 'HOTELS';
       const village = e.customer?.address || '';
+      const phone = e.customer?.phone || '';
       if (!map[name]) {
-        map[name] = { credit: 0, debit: 0, entries: [], category: cat, village };
-      } else if (!map[name].village && village) {
-        map[name].village = village;
+        map[name] = { credit: 0, debit: 0, entries: [], category: cat, village, phone };
+      } else {
+        if (!map[name].village && village) map[name].village = village;
+        if (!map[name].phone && phone) map[name].phone = phone;
       }
       if (e.type === 'CREDIT') map[name].credit += e.amount;
       else map[name].debit += e.amount;
@@ -334,6 +352,7 @@ export function LedgerWorkspace({ portal }: LedgerWorkspaceProps) {
 
           <button
             type="button"
+            disabled={noModuleAssigned}
             onClick={() => setShowNewCustomerModal(true)}
             className={primaryBtnClass}
             id="add-customer-btn"
@@ -364,9 +383,9 @@ export function LedgerWorkspace({ portal }: LedgerWorkspaceProps) {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
           <div className="scrollable-tabs-row" style={{ display: 'flex', gap: '0.375rem' }}>
             {[
-              { key: 'ALL' as Category, label: 'All', icon: BookOpen, count: counts.all, color: 'var(--accent)', bg: 'var(--accent-subtle)' },
-              { key: 'HOTELS' as Category, label: 'Hotels', icon: Hotel, count: counts.hotels, color: 'var(--accent)', bg: 'var(--accent-subtle)' },
-              { key: 'SHOP' as Category, label: 'Shops', icon: ShoppingBag, count: counts.shops, color: 'var(--gold-dark)', bg: 'var(--gold-subtle)' },
+              ...(canHotels && canShops ? [{ key: 'ALL' as Category, label: 'All', icon: BookOpen, count: counts.all, color: 'var(--accent)', bg: 'var(--accent-subtle)' }] : []),
+              ...(canHotels ? [{ key: 'HOTELS' as Category, label: 'Hotels', icon: Hotel, count: counts.hotels, color: 'var(--accent)', bg: 'var(--accent-subtle)' }] : []),
+              ...(canShops ? [{ key: 'SHOP' as Category, label: 'Shops', icon: ShoppingBag, count: counts.shops, color: 'var(--gold-dark)', bg: 'var(--gold-subtle)' }] : []),
             ].map(({ key, label, icon: Icon, count, color, bg }) => {
               const isActive = activeCategory === key;
               return (
@@ -552,12 +571,16 @@ export function LedgerWorkspace({ portal }: LedgerWorkspaceProps) {
               borderRadius: 'var(--radius-lg)', border: '1px solid var(--border)',
               color: 'var(--text-disabled)',
             }}>
-              <div style={{ fontSize: '2.25rem', marginBottom: '0.5rem' }}>📒</div>
+              <div style={{ fontSize: '2.25rem', marginBottom: '0.5rem' }}>{noModuleAssigned ? '🔒' : '📒'}</div>
               <div style={{ fontWeight: 600, fontSize: '0.95rem', color: 'var(--text-secondary)' }}>
-                {search ? `No customer found matching "${search}"` : 'No customers yet in this folder'}
+                {noModuleAssigned
+                  ? 'No module assigned yet'
+                  : search ? `No customer found matching "${search}"` : 'No customers yet in this folder'}
               </div>
               <p style={{ fontSize: '0.8rem', marginTop: '0.25rem', color: 'var(--text-muted)' }}>
-                Click "+ Customer" to add a new customer account
+                {noModuleAssigned
+                  ? 'Please ask the Business Owner to assign the Hotels or Shops module to your account.'
+                  : 'Click "+ Customer" to add a new customer account'}
               </p>
             </div>
           ) : (
@@ -602,18 +625,7 @@ export function LedgerWorkspace({ portal }: LedgerWorkspaceProps) {
                         : 'linear-gradient(90deg, var(--accent), var(--accent-sprout))',
                     }} />
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.875rem' }}>
-                      <div style={{
-                        width: 42, height: 42, borderRadius: 12,
-                        background: isShop
-                          ? 'linear-gradient(135deg, var(--gold) 0%, var(--gold-dark) 100%)'
-                          : 'linear-gradient(135deg, var(--accent) 0%, var(--accent-dark) 100%)',
-                        flexShrink: 0, display: 'flex', alignItems: 'center',
-                        justifyContent: 'center', fontWeight: 800, fontSize: '1.05rem', color: '#fff',
-                        boxShadow: isShop ? '0 3px 8px var(--gold-glow)' : '0 3px 8px var(--accent-glow)',
-                      }}>
-                        {name[0].toUpperCase()}
-                      </div>
+                    <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.875rem' }}>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
                           <span style={{ fontWeight: 700, fontSize: '0.925rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text-primary)' }}>
@@ -743,17 +755,14 @@ export function LedgerWorkspace({ portal }: LedgerWorkspaceProps) {
                         <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
                           {new Date(e.date).toLocaleDateString('en-IN', { weekday: 'short' })}
                         </div>
+                        {isOwner && e.addedByName && (
+                          <div style={{ fontSize: '0.66rem', color: 'var(--accent)', fontWeight: 600, marginTop: 2 }}>
+                            by {e.addedByName}
+                          </div>
+                        )}
                       </td>
                       <td>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }} title="View Items Taken">
-                          <div style={{
-                            width: 26, height: 26, borderRadius: '50%',
-                            background: 'var(--accent)', flexShrink: 0,
-                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                            fontSize: '0.62rem', fontWeight: 700, color: '#fff',
-                          }}>
-                            {(e.customerName || 'G')[0].toUpperCase()}
-                          </div>
+                        <div style={{ display: 'flex', alignItems: 'center' }} title="View Items Taken">
                           <div style={{ display: 'flex', flexDirection: 'column' }}>
                             <span style={{ fontWeight: 600, fontSize: '0.85rem', color: 'var(--accent)' }}>
                               {e.customerName}
@@ -967,17 +976,7 @@ export function LedgerWorkspace({ portal }: LedgerWorkspaceProps) {
                             gap: '0.75rem', cursor: 'pointer',
                           }}
                         >
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flex: 1 }}>
-                            <div style={{
-                              width: 38, height: 38, borderRadius: 10,
-                              background: e.category === 'SHOP' ? 'var(--gold-subtle)' : 'var(--accent-subtle)',
-                              color: e.category === 'SHOP' ? 'var(--gold-dark)' : 'var(--accent)',
-                              border: `1px solid ${e.category === 'SHOP' ? 'var(--gold-glow)' : 'var(--accent-glow)'}`,
-                              display: 'flex', alignItems: 'center', justifyContent: 'center',
-                              fontWeight: 800, fontSize: '0.85rem', flexShrink: 0,
-                            }}>
-                              {(e.customerName || 'G')[0].toUpperCase()}
-                            </div>
+                          <div style={{ display: 'flex', alignItems: 'center', minWidth: 0, flex: 1 }}>
                             <div style={{ minWidth: 0, overflow: 'hidden' }}>
                               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                                 <span
@@ -1005,6 +1004,11 @@ export function LedgerWorkspace({ portal }: LedgerWorkspaceProps) {
                                   </span>
                                 ) : null}
                                 {(e.note || e.notes) && <span>• {e.note || e.notes}</span>}
+                                {isOwner && e.addedByName && (
+                                  <span style={{ fontWeight: 700, color: 'var(--text-secondary)', background: 'var(--bg-overlay)', padding: '1px 6px', borderRadius: 99 }}>
+                                    by {e.addedByName}
+                                  </span>
+                                )}
                               </div>
                             </div>
                           </div>
@@ -1053,6 +1057,7 @@ export function LedgerWorkspace({ portal }: LedgerWorkspaceProps) {
           <CustomerDrawer
             name={selectedCustomer}
             village={customerMap[selectedCustomer].village}
+            phone={customerMap[selectedCustomer].phone}
             routeSuggestions={routeSuggestions}
             entries={customerMap[selectedCustomer].entries}
             isOwner={isOwner}
@@ -1079,7 +1084,8 @@ export function LedgerWorkspace({ portal }: LedgerWorkspaceProps) {
         {showNewCustomerModal && (
           <NewCustomerModal
             isOpen={showNewCustomerModal}
-            defaultCategory={activeCategory === 'SHOP' ? 'SHOP' : 'HOTELS'}
+            defaultCategory={activeCategory === 'SHOP' ? 'SHOP' : canHotels ? 'HOTELS' : 'SHOP'}
+            allowedCategories={[...(canHotels ? (['HOTELS'] as const) : []), ...(canShops ? (['SHOP'] as const) : [])]}
             routeSuggestions={routeSuggestions}
             onClose={() => setShowNewCustomerModal(false)}
             onSuccess={(newName) => {
@@ -1114,7 +1120,7 @@ export function LedgerWorkspace({ portal }: LedgerWorkspaceProps) {
         )}
       </AnimatePresence>
 
-      <EntryItemsModal entry={selectedEntry} onClose={() => setSelectedEntry(null)} />
+      <EntryItemsModal entry={selectedEntry} isOwner={isOwner} onClose={() => setSelectedEntry(null)} />
     </div>
   );
 }

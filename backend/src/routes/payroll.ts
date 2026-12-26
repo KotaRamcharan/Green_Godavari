@@ -2,7 +2,6 @@ import { Router, Response } from 'express';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { authenticate, requireOwner, AuthRequest } from '../middleware/auth';
-import { payslipQueue } from '../queues';
 
 const router = Router();
 router.use(authenticate);
@@ -419,14 +418,6 @@ router.post('/bulk-calculate', requireOwner, async (req: AuthRequest, res: Respo
   for (const staff of allStaff) {
     const computed = await computeAndSavePayroll(staff.id, targetMonth, targetYear, req.user!.businessId);
     if (computed) results.push(computed.record);
-
-    payslipQueue.add({
-      staffId: staff.id,
-      month: targetMonth,
-      year: targetYear,
-      email: staff.email,
-      name: staff.firstName,
-    }).catch(() => null);
   }
 
   return res.json({
@@ -487,25 +478,6 @@ router.patch('/:id/pay', requireOwner, async (req: AuthRequest, res: Response) =
     data: { isPaid: true, paidAt: new Date() },
   });
   return res.json({ success: true, data: record });
-});
-
-// ─── Owner: Queue individual payslip PDF ─────────────────────
-router.post('/:id/generate-payslip', requireOwner, async (req: AuthRequest, res: Response) => {
-  const record = await prisma.payrollRecord.findFirst({
-    where: { id: req.params.id, staff: { businessId: req.user!.businessId } },
-    include: { staff: { select: { id: true, firstName: true, email: true } } },
-  });
-  if (!record) return res.status(404).json({ error: 'Payroll record not found' });
-
-  payslipQueue.add({
-    staffId: record.staffId,
-    month: record.month,
-    year: record.year,
-    email: record.staff.email,
-    name: record.staff.firstName,
-  }).catch(() => null);
-
-  return res.json({ message: 'Payslip generation queued.' });
 });
 
 // ─── Get payslip URL (Owner or Staff for own payslip) ────────

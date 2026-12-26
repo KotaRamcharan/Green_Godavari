@@ -2,12 +2,13 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   X, Plus, TrendingUp, TrendingDown, Calendar, Hotel, ShoppingBag,
-  Trash2, Edit3, AlertTriangle, Lock, Package, MapPin,
+  Trash2, Edit3, AlertTriangle, Package, MapPin, Phone,
 } from 'lucide-react';
 import { LedgerEntry } from '@/types';
 import { formatCurrency, formatDate, ledgerApi } from '@/lib';
 import { useAuthStore } from '@/stores';
 import { EntryItemsModal, parseEntryItems } from './EntryItemsModal';
+import PdfReport from './PdfReport';
 
 export interface CustomerDrawerProps {
   name: string;
@@ -15,6 +16,7 @@ export interface CustomerDrawerProps {
   isOpen?: boolean;
   isOwner?: boolean;
   village?: string;
+  phone?: string;
   routeSuggestions?: string[];
   onClose: () => void;
   onAddEntry: () => void;
@@ -28,6 +30,7 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
   isOpen = true,
   isOwner: isOwnerProp,
   village,
+  phone,
   routeSuggestions = [],
   onClose,
   onAddEntry,
@@ -51,6 +54,7 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
   // Edit form state
   const currentCategory = entries[0]?.category || 'HOTELS';
   const initialVillage = village || entries.find((e: any) => e.customer?.address)?.customer?.address || '';
+  const activePhone = phone || entries.find((e: any) => e.customer?.phone)?.customer?.phone || '';
   const [editName, setEditName] = useState(name);
   const [editCategory, setEditCategory] = useState<'HOTELS' | 'SHOP'>(currentCategory);
   const [editVillage, setEditVillage] = useState(initialVillage);
@@ -183,26 +187,7 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
             gap: '0.625rem',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flex: 1 }}>
-            <div
-              style={{
-                width: 40,
-                height: 40,
-                borderRadius: '0.75rem',
-                background: editCategory === 'SHOP'
-                  ? 'linear-gradient(135deg, var(--gold) 0%, var(--gold-dark) 100%)'
-                  : 'linear-gradient(135deg, var(--accent) 0%, var(--accent-dark) 100%)',
-                color: '#fff',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: '1.05rem',
-                fontWeight: 700,
-                flexShrink: 0,
-              }}
-            >
-              {activeName ? activeName[0].toUpperCase() : 'C'}
-            </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: 0, flex: 1 }}>
             <div style={{ minWidth: 0, flex: 1 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', minWidth: 0 }}>
                 <h3 style={{ fontSize: '1rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -229,9 +214,14 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
                   <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{activeVillage}</span>
                 </div>
               )}
-              <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
-                {entries.length} recorded {entries.length === 1 ? 'transaction' : 'transactions'}
-              </span>
+              {activePhone && (
+                <a
+                  href={`tel:${activePhone}`}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.74rem', color: 'var(--text-secondary)', fontWeight: 600, marginTop: '2px', textDecoration: 'none', whiteSpace: 'nowrap' }}
+                >
+                  <Phone size={11} style={{ flexShrink: 0 }} /> {activePhone}
+                </a>
+              )}
             </div>
           </div>
 
@@ -325,23 +315,31 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
             </div>
           </div>
 
-          {/* Record Transaction Button (Available to both Staff and Owner) */}
-          <button
-            onClick={onAddEntry}
-            className="btn btn-primary-owner"
-            style={{
-              width: '100%',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '0.5rem',
-              padding: '0.75rem',
-              fontWeight: 600,
-              fontSize: '0.875rem',
-            }}
-          >
-            <Plus size={16} /> Record Transaction for {activeName}
-          </button>
+          {/* PDF (left) & Compact Add Entry (right) */}
+          <PdfReport
+            customerId={
+              (entries.find((e: any) => e.customerId || e.customer?.id) as any)?.customerId ||
+              (entries.find((e: any) => e.customer?.id) as any)?.customer?.id
+            }
+            rightSlot={
+              <button
+                type="button"
+                onClick={onAddEntry}
+                className="btn btn-primary-owner btn-sm"
+                style={{
+                  gap: '0.35rem',
+                  padding: '0 0.95rem',
+                  minHeight: 38,
+                  borderRadius: 99,
+                  fontWeight: 700,
+                  fontSize: '0.8rem',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <Plus size={15} /> Add Entry
+              </button>
+            }
+          />
 
           {/* Transaction Timeline */}
           <div>
@@ -433,6 +431,20 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
                               · {rawNote}
                             </span>
                           )}
+                          {isOwner && e.addedByName && (
+                            <span
+                              style={{
+                                fontSize: '0.66rem',
+                                fontWeight: 700,
+                                padding: '1px 6px',
+                                borderRadius: 99,
+                                background: 'var(--bg-overlay)',
+                                color: 'var(--text-secondary)',
+                              }}
+                            >
+                              by {e.addedByName}
+                            </span>
+                          )}
                         </div>
                       </div>
 
@@ -459,66 +471,29 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
           </div>
 
           {/* Account Administration Section */}
-          <div style={{ marginTop: 'auto', paddingTop: '1rem', borderTop: '1px solid var(--border)' }}>
-            {isOwner ? (
-              <div
+          {isOwner && (
+            <div style={{ marginTop: 'auto', paddingTop: '1rem', borderTop: '1px solid var(--border)' }}>
+              <button
+                type="button"
+                onClick={() => setShowDeleteModal(true)}
+                className="btn btn-sm"
                 style={{
-                  padding: '0.875rem',
-                  borderRadius: 10,
-                  background: 'rgba(239, 68, 68, 0.04)',
-                  border: '1px solid rgba(239, 68, 68, 0.2)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '0.75rem',
+                  width: '100%',
+                  justifyContent: 'center',
+                  background: 'rgba(220, 38, 38, 0.08)',
+                  color: '#dc2626',
+                  border: '1px solid rgba(220, 38, 38, 0.22)',
+                  fontWeight: 700,
+                  fontSize: '0.82rem',
+                  gap: '0.4rem',
+                  borderRadius: 99,
+                  minHeight: 42,
                 }}
               >
-                <div>
-                  <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#dc2626' }}>
-                    Delete Customer Account
-                  </div>
-                  <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                    Owner action: removes account and all transactions
-                  </div>
-                </div>
-                <button
-                  onClick={() => setShowDeleteModal(true)}
-                  className="btn btn-sm"
-                  style={{
-                    background: '#dc2626',
-                    color: '#fff',
-                    border: 'none',
-                    fontWeight: 600,
-                    fontSize: '0.75rem',
-                    gap: '0.35rem',
-                    borderRadius: 6,
-                    padding: '0.4rem 0.75rem',
-                  }}
-                >
-                  <Trash2 size={13} /> Delete Account
-                </button>
-              </div>
-            ) : (
-              <div
-                style={{
-                  padding: '0.75rem 1rem',
-                  borderRadius: 8,
-                  background: 'var(--bg-overlay)',
-                  border: '1px solid var(--border)',
-                  fontSize: '0.75rem',
-                  color: 'var(--text-muted)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.5rem',
-                }}
-              >
-                <Lock size={14} style={{ color: 'var(--text-secondary)', flexShrink: 0 }} />
-                <span>
-                  Customer account deletion and modifying account details are restricted to <strong>Business Owner</strong>.
-                </span>
-              </div>
-            )}
-          </div>
+                <Trash2 size={15} /> Delete Account
+              </button>
+            </div>
+          )}
         </div>
 
         {/* ── DELETE CONFIRMATION MODAL (Owner only) ─────────────── */}
@@ -781,7 +756,7 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
           )}
         </AnimatePresence>
       </motion.aside>
-      <EntryItemsModal entry={selectedEntry} customerName={activeName} onClose={() => setSelectedEntry(null)} />
+      <EntryItemsModal entry={selectedEntry} customerName={activeName} isOwner={isOwner} onClose={() => setSelectedEntry(null)} />
     </AnimatePresence>
   );
 };

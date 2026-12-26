@@ -11,6 +11,7 @@ import {
   ledgerApi, formatCurrency, formatRate, toLocalDateStr,
   getRouteLabel, matchesCustomerSearch, groupByRoute,
 } from '@/lib';
+import { useAuthStore } from '@/stores';
 
 type Row = { name: string; pieces: number; rate: string; last?: number };
 
@@ -36,6 +37,12 @@ const isShopCustomer = (c: any) => c?.category === 'SHOP' || c?.notes === 'SHOP'
 export default function Delivery() {
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const { user } = useAuthStore();
+  const isOwner = user?.role === 'OWNER' || user?.role === 'ADMIN';
+  const staffPerms = Array.isArray(user?.permissions) ? user!.permissions : [];
+  const canHotels = isOwner || staffPerms.includes('hotels');
+  const canShops = isOwner || staffPerms.includes('shops');
+  const noModuleAssigned = !canHotels && !canShops;
   const todayStr = toLocalDateStr();
   const todayLabel = new Date().toLocaleDateString('en-IN', {
     weekday: 'short',
@@ -62,7 +69,9 @@ export default function Delivery() {
     queryFn: () => ledgerApi.list({ limit: 500 }).then((r) => rows(r.data)),
   });
 
-  const customers = customersQuery.data ?? [];
+  const customers = (customersQuery.data ?? []).filter((c: any) =>
+    isShopCustomer(c) ? canShops : canHotels,
+  );
 
   const bills = useMemo(
     () =>
@@ -220,7 +229,9 @@ export default function Delivery() {
                   Today’s Deliveries
                 </h2>
                 <div style={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.82)', marginTop: 3 }}>
-                  {todayLabel} · {pendingCount > 0 ? `${pendingCount} left to deliver` : customers.length > 0 ? 'All done for today' : 'No customers yet'}
+                  {noModuleAssigned
+                    ? 'No module assigned yet — ask your Owner to assign Hotels or Shops'
+                    : `${todayLabel} · ${pendingCount > 0 ? `${pendingCount} left to deliver` : customers.length > 0 ? 'All done for today' : 'No customers yet'}`}
                 </div>
               </div>
               <div className="gg-deliver-count">
@@ -341,10 +352,6 @@ export default function Delivery() {
                         transition={{ delay: Math.min(i, 6) * 0.03 }}
                         onClick={() => openCustomer(c)}
                       >
-                        <div className={isShop ? 'gg-cust-avatar shop' : 'gg-cust-avatar'}>
-                          {(c.name || 'C')[0].toUpperCase()}
-                        </div>
-
                         <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
                           <div style={{ fontWeight: 700, fontSize: '0.94rem', color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                             {c.name}
