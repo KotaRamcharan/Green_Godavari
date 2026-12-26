@@ -51,6 +51,6 @@ export function validateEnv(): void {
   // Safe 1-line integration summary (boolean flags only — never logs keys)
   const flag = (name: string) => (process.env[name]?.trim() ? 'ON' : 'OFF');
   logger.info(
-    `Integrations: DB=${flag('DATABASE_URL')} | Redis=${flag('REDIS_URL')} | Queues=${process.env.ENABLE_QUEUES === 'true' ? 'ON' : 'OFF'} | Gemini=${flag('GEMINI_API_KEY')} | Resend=${flag('RESEND_API_KEY')} | Sentry=${flag('SENTRY_DSN')} | UPI=${flag('UPI_VPA')}`,
+    `Integrations: DB=${flag('DATABASE_URL')} | Redis=${flag('REDIS_URL')} | Gemini=${flag('GEMINI_API_KEY')} | Resend=${flag('RESEND_API_KEY')} | Sentry=${flag('SENTRY_DSN')} | UPI=${flag('UPI_VPA')}`,
   );
 }

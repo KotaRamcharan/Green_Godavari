@@ -10,21 +10,20 @@ A production-grade, multi-tenant business operations platform designed for India
 greengodavari/
 ├── backend/                  # Node.js 20 + Express + TypeScript + Prisma ORM
 │   ├── src/
-│   │   ├── lib/              # Prisma client, Redis, JWT, Winston logger, Swagger
+│   │   ├── lib/              # Prisma, Redis, JWT, email OTP, CORS, env validation, logger, Swagger
 │   │   ├── middleware/       # JWT auth & role guards
-│   │   ├── queues/           # Bull background queues & processors
 │   │   ├── routes/           # REST endpoints (/api/v1/*)
-│   │   ├── socket.ts         # Socket.io server setup
+│   │   ├── socket.ts         # Socket.io presence & account revocation
 │   │   └── index.ts          # Express server entry point
 │   ├── prisma/
 │   │   └── schema.prisma     # PostgreSQL schema & indexes
 │   └── package.json          # greengodavari-backend
 ├── frontend/                 # React 18 + Vite + TypeScript + Tailwind CSS
 │   ├── src/
-│   │   ├── components/       # VoiceAgent & shared UI primitives (Modal, Calendar, Loader, Choice, MobileBottomNav)
-│   │   ├── features/         # Domain modules: ledger, staff, inventory, attendance
+│   │   ├── components/       # VoiceAgent & shared UI primitives (Modal, Calendar, Loader, Choice, MobileBottomNav, InstallAppPrompt)
+│   │   ├── features/         # Domain modules: ledger (incl. PDF statement), staff, inventory, attendance
 │   │   ├── layouts/          # AuthLayout, OwnerLayout, StaffLayout
-│   │   ├── lib/              # API client, socket client, workingDays, shared utils/route helpers
+│   │   ├── lib/              # API client, socket client, voice recorder, PDF report, workingDays, utils
 │   │   ├── pages/            # Thin route pages: auth, owner, staff
 │   │   ├── routes/           # AppRoutes & ProtectedRoute
 │   │   ├── stores/           # Zustand authStore
@@ -55,8 +54,7 @@ greengodavari/
 - **Owner Manual Desk**: Dedicated attendance entry desk with date pickers, hours, and custom shift notes (marked exclusively by the business owner).
 - **1-Click Staff Roster**: Fast status toggles (`Present`, `Half-Day`, `Leave`, `Absent`) and bulk mark all active staff as present.
 - **Monthly Working Days Portal**: Configurable standard & custom working days per calendar month.
-- **GitHub-Style Heatmap**: 365-day attendance visual calendar per staff member.
-- **Auto Salary Deductions**: Absent, late, and half-day penalties calculated seamlessly during payroll runs.
+- **Auto Salary Deductions**: Absent, late, and half-day penalties plus flexible partial/advance salary payouts.
 
 ### 📒 Customer Accounts & Digital Ledger
 - **Digital Running-Balance Ledger**: Instant credit/debit accounting per customer, shop, hotel, or distributor.
@@ -72,9 +70,8 @@ greengodavari/
 
 ### ⚙️ Architecture & Security
 - **Relational Integrity**: PostgreSQL with Prisma ORM and 12 strategic performance indexes.
-- **High-Speed Caching**: Redis caching for dashboard metrics, session tokens, and Bull background queues.
-- **Authentication**: JWT access & refresh token rotation with TOTP two-factor authentication (2FA).
-- **Anti-Malware Scanning**: ClamAV integration for automated file upload virus inspection.
+- **High-Speed Caching**: L1 in-memory + optional Redis L2 caching for dashboard metrics and API responses.
+- **Authentication**: JWT access & refresh token rotation with Resend email OTP forgot-password recovery.
 - **Interactive Documentation**: Swagger/OpenAPI 3.0 specification available at `/api/docs`.
 
 ---
@@ -109,7 +106,6 @@ Create or modify `.env` in the root and in `backend/.env`:
 DATABASE_URL="postgresql://[USER]:[YOUR-PASSWORD]@localhost:5432/greengodavari_db?schema=public"
 DIRECT_URL="postgresql://[USER]:[YOUR-PASSWORD]@localhost:5432/greengodavari_db?schema=public"
 REDIS_URL="redis://localhost:6379"
-ENABLE_QUEUES="false"
 
 # Security (min 32 chars each, must be different)
 JWT_SECRET="your-jwt-secret-min-32-chars"
@@ -158,7 +154,7 @@ Visit:
 
 ## 🐳 Docker Deployment
 
-Run the complete container stack (PostgreSQL, Redis, ClamAV, API, Web):
+Run the complete container stack (PostgreSQL, Redis, API, Web):
 
 ```bash
 # Launch containers in detached mode
@@ -173,8 +169,7 @@ npm run docker:down
 
 Container names:
 - Database: `greengodavari_postgres`
-- Cache/Queue: `greengodavari_redis`
-- Antivirus: `greengodavari_clamav`
+- Cache: `greengodavari_redis`
 - API Backend: `greengodavari_api`
 - Frontend Web: `greengodavari_web`
 
@@ -188,10 +183,10 @@ The API is fully documented via OpenAPI / Swagger at `http://localhost:4000/api/
 | Method | Endpoint | Description |
 |---|---|---|
 | `POST` | `/api/v1/auth/register` | Register a new business owner |
-| `POST` | `/api/v1/auth/login` | Authenticate user (supports 2FA challenge) |
+| `POST` | `/api/v1/auth/login` | Authenticate user |
 | `POST` | `/api/v1/auth/refresh` | Refresh expired access token |
-| `POST` | `/api/v1/auth/2fa/setup` | Generate TOTP QR secret for 2FA |
-| `POST` | `/api/v1/auth/2fa/verify` | Verify OTP and activate 2FA |
+| `POST` | `/api/v1/auth/forgot-password` | Send 6-digit email OTP via Resend |
+| `POST` | `/api/v1/auth/reset-password` | Reset password with verified OTP |
 
 ### Attendance Management (Owner Only)
 | Method | Endpoint | Description |
@@ -200,7 +195,6 @@ The API is fully documented via OpenAPI / Swagger at `http://localhost:4000/api/
 | `POST` | `/api/v1/attendance/mark` | Record single staff member attendance |
 | `POST` | `/api/v1/attendance/override` | Manual override of existing attendance records |
 | `POST` | `/api/v1/attendance/bulk-mark` | Bulk mark all active staff as Present |
-| `GET` | `/api/v1/attendance/heatmap/:id` | 365-day GitHub-style attendance calendar |
 | `DELETE` | `/api/v1/attendance/:id` | Remove attendance record |
 
 ### Customer Accounts & Ledger
@@ -227,9 +221,8 @@ The API is fully documented via OpenAPI / Swagger at `http://localhost:4000/api/
 ### Payroll Operations
 | Method | Endpoint | Description |
 |---|---|---|
-| `POST` | `/api/v1/payroll/calculate/:id` | Compute salary for a single staff member |
-| `POST` | `/api/v1/payroll/bulk-calculate` | Execute organization-wide monthly payroll run |
-| `POST` | `/api/v1/payroll/:id/generate-payslip` | Queue automated PDF payslip generation |
+| `GET` | `/api/v1/payroll/summary` | Monthly earnings, paid totals, and pending balance per staff |
+| `POST` | `/api/v1/payroll/payments` | Record partial or advance salary payout |
 
 ---
 

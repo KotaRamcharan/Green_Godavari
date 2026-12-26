@@ -323,12 +323,17 @@ router.delete('/:id', requireOwner, async (req: AuthRequest, res: Response) => {
   if (targetUser.role === 'OWNER') {
     return res.status(403).json({ error: 'Cannot delete the business owner' });
   }
+  if (targetUser.id === req.user!.userId) {
+    return res.status(403).json({ error: 'You cannot delete your own account' });
+  }
 
   // Revoke all active tokens and delete dependent records atomically
   await revokeAllUserTokens(targetId);
   await prisma.$transaction([
     prisma.refreshToken.deleteMany({ where: { userId: targetId } }),
     prisma.attendance.deleteMany({ where: { staffId: targetId } }),
+    prisma.leaveRequest.deleteMany({ where: { staffId: targetId } }),
+    prisma.salaryPayment.deleteMany({ where: { staffId: targetId } }),
     prisma.payrollRecord.deleteMany({ where: { staffId: targetId } }),
     prisma.message.deleteMany({ where: { OR: [{ senderId: targetId }, { receiverId: targetId }] } }),
     prisma.user.delete({ where: { id: targetId } }),
@@ -338,7 +343,8 @@ router.delete('/:id', requireOwner, async (req: AuthRequest, res: Response) => {
   disconnectUser(targetId);
   cacheDelPattern(`user:${targetId}`).catch(() => {});
   cacheDelPattern('users:*').catch(() => {});
-  return res.json({ message: 'Staff member permanently deleted and app access revoked.' });
+  cacheDelPattern('attendance:*').catch(() => {});
+  return res.json({ success: true, deletedId: targetId, message: 'Staff member permanently deleted and app access revoked.' });
 });
 
 export default router;

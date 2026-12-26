@@ -1,13 +1,21 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
-  CalendarDays, ChevronLeft, ChevronRight, CheckCircle2,
-  Sparkles, Sliders, Info, ShieldCheck,
+  CalendarDays, CheckCircle2, ChevronLeft, ChevronRight,
+  Info, Loader2, RotateCcw, Sliders, X,
 } from 'lucide-react';
 import {
-  getWorkingDaysConfig, saveWorkingDaysConfig, calculateWorkingDaysInMonth,
-  getDayStatus, MonthWorkingDaysConfig, DayScheduleType, MONTH_NAMES,
+  MONTH_NAMES,
   businessApi,
+  calculateWorkingDaysInMonth,
+  countScheduledWorkingDays,
+  formatDateKey,
+  getDayOfWeekLocal,
+  getDayStatus,
+  getWorkingDaysConfig,
+  saveWorkingDaysConfig,
+  type DayScheduleType,
+  type MonthWorkingDaysConfig,
 } from '@/lib';
 
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -30,18 +38,27 @@ export const WorkingDaysPortal: React.FC<WorkingDaysPortalProps> = ({
   const [year, setYear] = useState(initialYear);
   const [month, setMonth] = useState(initialMonth);
   const [config, setConfig] = useState<MonthWorkingDaysConfig>(() =>
-    getWorkingDaysConfig(initialYear, initialMonth)
+    getWorkingDaysConfig(initialYear, initialMonth),
   );
-  const [savedSuccess, setSavedSuccess] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [savedSuccess, setSavedSuccess] = useState(false);
   const [saveError, setSaveError] = useState('');
 
-  // Load persisted config from PostgreSQL when year or month changes
+  useEffect(() => {
+    setYear(initialYear);
+    setMonth(initialMonth);
+  }, [initialYear, initialMonth]);
+
+  // Always load latest persisted configuration from PostgreSQL
   useEffect(() => {
     let active = true;
     const localDefault = getWorkingDaysConfig(year, month);
     setConfig(localDefault);
     setSaveError('');
+    setSavedSuccess(false);
+    setLoading(true);
+
     businessApi
       .getWorkingDays(year, month)
       .then((res) => {
@@ -52,7 +69,7 @@ export const WorkingDaysPortal: React.FC<WorkingDaysPortalProps> = ({
           month: remote.month,
           targetWorkingDays: remote.targetWorkingDays,
           weeklyOffDays: Array.isArray(remote.weeklyOffDays) ? remote.weeklyOffDays : [0],
-          overrides: (remote.overrides && typeof remote.overrides === 'object') ? remote.overrides : {},
+          overrides: remote.overrides && typeof remote.overrides === 'object' ? remote.overrides : {},
           policyName: remote.policyName || localDefault.policyName,
           updatedAt: remote.updatedAt || new Date().toISOString(),
         };
@@ -60,87 +77,129 @@ export const WorkingDaysPortal: React.FC<WorkingDaysPortalProps> = ({
         setConfig(merged);
       })
       .catch(() => {
-        // Keep default local config if offline
+        // Keep local fallback when offline
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
+
     return () => { active = false; };
   }, [year, month]);
 
-  // Derived calendar info
   const daysInMonth = new Date(year, month, 0).getDate();
-  const firstDayOfWeek = new Date(year, month - 1, 1).getDay(); // 0 = Sun
+  const firstDayOfWeek = new Date(year, month - 1, 1).getDay();
 
-  const stats = useMemo(() => {
-    return calculateWorkingDaysInMonth(year, month, config);
-  }, [year, month, config]);
+  const stats = useMemo(
+    () => calculateWorkingDaysInMonth(year, month, config),
+    [year, month, config],
+  );
 
-  // Preset Handlers
-  const applyPreset = (presetDays: number, policyName: string) => {
-    const updated: MonthWorkingDaysConfig = {
+  // Real schedule presets that update BOTH weekly off days / overrides AND targetWorkingDays
+  const applySchedulePreset = (preset: 'SUN_OFF' | 'ALT_SAT' | 'SAT_SUN_OFF' | 'NO_OFF') => {
+    let weeklyOffDays: number[] = [0];
+    const overrides: Record<string, { type: DayScheduleType; label: string }> = {};
+    let policyName = 'Mon–Sat Schedule';
+
+    if (preset === 'ALT_SAT') {
+      weeklyOffDays = [0];
+      policyName = 'Alt Sat + Sun Off';
+      let satCount = 0;
+      for (let d = 1; d <= daysInMonth; d++) {
+        if (new Date(year, month - 1, d).getDay() === 6) {
+          satCount++;
+          if (satCount === 2 || satCount === 4) {
+            overrides[formatDateKey(year, month, d)] = { type: 'WEEKLY_OFF', label: `${satCount === 2 ? '2nd' : '4th'} Sat Off` };
+          }
+        }
+      }
+    } else if (preset === 'SAT_SUN_OFF') {
+      weeklyOffDays = [0, 6];
+      policyName = 'Mon–Fri Schedule';
+    } else if (preset === 'NO_OFF') {
+      weeklyOffDays = [];
+      policyName = 'All Days Open';
+    }
+
+    setSavedSuccess(false);
+    setConfig({
       ...config,
-      targetWorkingDays: presetDays,
+      weeklyOffDays,
+      overrides,
       policyName,
+      targetWorkingDays: countScheduledWorkingDays(year, month, weeklyOffDays, overrides),
       updatedAt: new Date().toISOString(),
-    };
-    setConfig(updated);
+    });
   };
 
-  // Toggle Day Status
+  // Toggle a recurring weekday header (e.g. Sun, Sat)
+  const toggleWeeklyOffDay = (dayIdx: number) => {
+    const exists = config.weeklyOffDays.includes(dayIdx);
+    const nextWeeklyOff = exists
+      ? config.weeklyOffDays.filter((d) => d !== dayIdx)
+      : [...config.weeklyOffDays, dayIdx].sort((a, b) => a - b);
+
+    setSavedSuccess(false);
+    setConfig({
+      ...config,
+      weeklyOffDays: nextWeeklyOff,
+      targetWorkingDays: countScheduledWorkingDays(year, month, nextWeeklyOff, config.overrides),
+      updatedAt: new Date().toISOString(),
+    });
+  };
+
+  // Toggle individual day cleanly: Working → Off → Holiday → Working (local timezone safe)
   const handleToggleDay = (dateStr: string) => {
     const current = getDayStatus(dateStr, config);
-    let nextType: DayScheduleType = 'WORKING';
-    let nextLabel = 'Working Day';
+    const dayOfWeek = getDayOfWeekLocal(dateStr);
+    const isDefaultOff = config.weeklyOffDays.includes(dayOfWeek);
 
-    if (current.type === 'WORKING') {
+    let nextType: DayScheduleType;
+    let nextLabel: string;
+
+    if (current.type === 'WORKING' || current.type === 'CUSTOM_WORKING') {
       nextType = 'WEEKLY_OFF';
-      nextLabel = 'Scheduled Off';
+      nextLabel = dayOfWeek === 0 ? 'Sunday Off' : 'Off';
     } else if (current.type === 'WEEKLY_OFF') {
       nextType = 'HOLIDAY';
-      nextLabel = 'Paid Holiday / Festival';
-    } else if (current.type === 'HOLIDAY') {
-      nextType = 'CUSTOM_WORKING';
-      nextLabel = 'Special Shift (Working)';
+      nextLabel = 'Holiday';
     } else {
-      nextType = 'WORKING';
-      nextLabel = 'Working Day';
+      nextType = isDefaultOff ? 'CUSTOM_WORKING' : 'WORKING';
+      nextLabel = isDefaultOff ? 'Special Work' : 'Working';
     }
 
     const updatedOverrides = { ...config.overrides };
-    if (nextType === 'WORKING' && new Date(dateStr).getDay() !== 0) {
-      delete updatedOverrides[dateStr];
-    } else {
-      updatedOverrides[dateStr] = { type: nextType, label: nextLabel };
-    }
+    const matchesDefault =
+      (isDefaultOff && nextType === 'WEEKLY_OFF') ||
+      (!isDefaultOff && nextType === 'WORKING');
 
-    // Auto-calculate new target working days based on actual working days in month
-    let countWorking = 0;
-    for (let day = 1; day <= daysInMonth; day++) {
-      const dStr = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-      const ov = dStr === dateStr ? { type: nextType } : (updatedOverrides[dStr] || null);
-      if (ov) {
-        if (ov.type === 'WORKING' || ov.type === 'CUSTOM_WORKING') countWorking++;
-      } else {
-        const dObj = new Date(year, month - 1, day);
-        if (!config.weeklyOffDays.includes(dObj.getDay())) countWorking++;
-      }
-    }
+    if (matchesDefault) delete updatedOverrides[dateStr];
+    else updatedOverrides[dateStr] = { type: nextType, label: nextLabel };
 
-    const updated: MonthWorkingDaysConfig = {
+    setSavedSuccess(false);
+    setConfig({
       ...config,
       overrides: updatedOverrides,
-      targetWorkingDays: countWorking,
+      targetWorkingDays: countScheduledWorkingDays(year, month, config.weeklyOffDays, updatedOverrides),
       updatedAt: new Date().toISOString(),
-    };
-    setConfig(updated);
+    });
   };
 
-  // Handle Save (persist to PostgreSQL)
+  const adjustTargetDays = (delta: number) => {
+    setSavedSuccess(false);
+    setConfig({
+      ...config,
+      targetWorkingDays: Math.max(1, Math.min(daysInMonth, config.targetWorkingDays + delta)),
+    });
+  };
+
   const handleSave = async () => {
     setSaving(true);
     setSaveError('');
+    setSavedSuccess(false);
     try {
       const res = await businessApi.saveWorkingDays({
-        year: config.year,
-        month: config.month,
+        year,
+        month,
         targetWorkingDays: config.targetWorkingDays,
         weeklyOffDays: config.weeklyOffDays,
         overrides: config.overrides,
@@ -149,19 +208,20 @@ export const WorkingDaysPortal: React.FC<WorkingDaysPortalProps> = ({
       const saved = res.data?.data;
       const finalCfg: MonthWorkingDaysConfig = saved
         ? {
-            ...config,
+            year: saved.year,
+            month: saved.month,
             targetWorkingDays: saved.targetWorkingDays,
-            weeklyOffDays: saved.weeklyOffDays,
-            overrides: saved.overrides || {},
-            policyName: saved.policyName,
+            weeklyOffDays: Array.isArray(saved.weeklyOffDays) ? saved.weeklyOffDays : config.weeklyOffDays,
+            overrides: saved.overrides && typeof saved.overrides === 'object' ? saved.overrides : {},
+            policyName: saved.policyName || config.policyName,
             updatedAt: saved.updatedAt || new Date().toISOString(),
           }
         : config;
       saveWorkingDaysConfig(finalCfg);
       setConfig(finalCfg);
       setSavedSuccess(true);
-      if (onSaved) onSaved(finalCfg);
-      setTimeout(() => setSavedSuccess(false), 3500);
+      onSaved?.(finalCfg);
+      setTimeout(() => setSavedSuccess(false), 3000);
     } catch (err: any) {
       setSaveError(err.response?.data?.error || 'Could not save working days. Please retry.');
     } finally {
@@ -169,438 +229,244 @@ export const WorkingDaysPortal: React.FC<WorkingDaysPortalProps> = ({
     }
   };
 
-  // Stepper for target working days
-  const adjustTargetDays = (delta: number) => {
-    const newTarget = Math.max(1, Math.min(daysInMonth, (config.targetWorkingDays || 26) + delta));
-    setConfig({ ...config, targetWorkingDays: newTarget });
+  const prevMonth = () => {
+    if (month === 1) { setYear((y) => y - 1); setMonth(12); }
+    else setMonth((m) => m - 1);
+  };
+  const nextMonth = () => {
+    if (month === 12) { setYear((y) => y + 1); setMonth(1); }
+    else setMonth((m) => m + 1);
   };
 
-  const handlePrevMonth = () => {
-    if (month === 1) {
-      setYear(year - 1);
-      setMonth(12);
-    } else {
-      setMonth(month - 1);
-    }
-  };
-
-  const handleNextMonth = () => {
-    if (month === 12) {
-      setYear(year + 1);
-      setMonth(1);
-    } else {
-      setMonth(month + 1);
-    }
-  };
-
-  const content = (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', width: '100%', maxWidth: '100%', minWidth: 0, boxSizing: 'border-box' }}>
-      {/* ── Header & Context Banner ─────────────────────── */}
-      <div
-        style={{
-          padding: '1.25rem 1.5rem',
-          borderRadius: 14,
-          background: 'linear-gradient(135deg, var(--accent-subtle) 0%, rgba(29, 122, 58, 0.04) 100%)',
-          border: '1px solid var(--accent-glow)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '1rem',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.875rem' }}>
-          <div
-            style={{
-              width: 44,
-              height: 44,
-              borderRadius: 12,
-              background: 'var(--accent)',
-              color: '#FFFFFF',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              boxShadow: '0 4px 12px var(--accent-glow)',
-              flexShrink: 0,
-            }}
-          >
-            <CalendarDays size={22} />
+  const body = (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', width: '100%', minWidth: 0 }}>
+      {/* Header */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', minWidth: 0 }}>
+          <div style={{ width: 40, height: 40, borderRadius: 12, background: 'var(--accent)', color: '#fff', display: 'grid', placeItems: 'center', flexShrink: 0 }}>
+            <CalendarDays size={20} />
           </div>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <h2 style={{ fontSize: '1.15rem', fontWeight: 800, margin: 0, color: 'var(--text-primary)' }}>
-                Owner Working Days Portal
-              </h2>
-              <span
-                style={{
-                  fontSize: '0.68rem',
-                  fontWeight: 700,
-                  padding: '2px 8px',
-                  borderRadius: 99,
-                  background: 'var(--accent-subtle)',
-                  color: 'var(--accent)',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.25rem',
-                }}
-              >
-                <ShieldCheck size={12} /> Owner Controlled
-              </span>
-            </div>
-            <p style={{ margin: '0.2rem 0 0', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-              Set official monthly working days, weekly offs, and festival holidays to drive Attendance and Payroll calculations.
+          <div style={{ minWidth: 0 }}>
+            <h2 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+              Working Days
+            </h2>
+            <p style={{ margin: '1px 0 0', fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+              Sets monthly days for Attendance &amp; Payroll
             </p>
           </div>
         </div>
 
-        {/* Month Navigation */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: '#FFFFFF', padding: '0.3rem 0.5rem', borderRadius: 10, border: '1px solid var(--border)', boxShadow: 'var(--shadow-xs)' }}>
-          <button
-            onClick={handlePrevMonth}
-            className="btn btn-ghost btn-sm btn-icon"
-            style={{ padding: '0.3rem', borderRadius: 6 }}
-            title="Previous Month"
-          >
-            <ChevronLeft size={16} />
-          </button>
-          <div style={{ fontWeight: 800, fontSize: '0.9rem', color: 'var(--accent)', padding: '0 0.5rem', minWidth: 140, textAlign: 'center', fontFamily: 'var(--font-display)' }}>
-            {MONTH_NAMES[month - 1]} {year}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.2rem', background: 'var(--bg-overlay)', border: '1px solid var(--border)', borderRadius: 10, padding: '0.2rem 0.35rem' }}>
+            <button type="button" onClick={prevMonth} className="btn btn-ghost btn-icon btn-sm" style={{ width: 28, height: 28 }} aria-label="Previous month">
+              <ChevronLeft size={15} />
+            </button>
+            <span style={{ fontWeight: 700, fontSize: '0.84rem', minWidth: 112, textAlign: 'center', color: 'var(--text-primary)' }}>
+              {MONTH_NAMES[month - 1]} {year}
+            </span>
+            <button type="button" onClick={nextMonth} className="btn btn-ghost btn-icon btn-sm" style={{ width: 28, height: 28 }} aria-label="Next month">
+              <ChevronRight size={15} />
+            </button>
           </div>
-          <button
-            onClick={handleNextMonth}
-            className="btn btn-ghost btn-sm btn-icon"
-            style={{ padding: '0.3rem', borderRadius: 6 }}
-            title="Next Month"
-          >
-            <ChevronRight size={16} />
-          </button>
+          {isModal && onClose && (
+            <button type="button" className="gg-icon-btn" onClick={onClose} aria-label="Close">
+              <X size={16} />
+            </button>
+          )}
         </div>
       </div>
 
-      {/* ── Key Metrics Overview ────────────────────────── */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: '0.875rem', width: '100%', maxWidth: '100%', minWidth: 0 }}>
-        {/* Metric 1: Configured Working Days */}
-        <div
-          style={{
-            padding: '1.1rem',
-            borderRadius: 12,
-            background: '#FFFFFF',
-            border: '2px solid var(--accent-glow)',
-            boxShadow: 'var(--shadow-xs)',
-            position: 'relative',
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-            <div>
-              <span style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--accent)' }}>
-                OFFICIAL WORKING DAYS
+      {/* Summary Row */}
+      <div style={{ display: 'grid', gridTemplateColumns: '1.35fr 1fr 1fr', gap: '0.6rem' }}>
+        <div style={{ padding: '0.8rem', borderRadius: 12, background: 'var(--accent-subtle)', border: '1.5px solid var(--accent-glow)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.4rem' }}>
+          <div>
+            <div style={{ fontSize: '0.64rem', fontWeight: 700, color: 'var(--accent)', textTransform: 'uppercase' }}>Working Days</div>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.25rem', marginTop: 2 }}>
+              <span style={{ fontSize: '1.65rem', fontWeight: 900, color: 'var(--accent)', fontFamily: 'var(--font-display)', lineHeight: 1 }}>
+                {loading ? '…' : config.targetWorkingDays}
               </span>
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.4rem', marginTop: '0.35rem' }}>
-                <span style={{ fontSize: '2rem', fontWeight: 900, color: 'var(--accent)', fontFamily: 'var(--font-display)' }}>
-                  {config.targetWorkingDays}
-                </span>
-                <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-                  / {stats.totalCalendarDays} days
-                </span>
-              </div>
-            </div>
-
-            {/* Stepper controls */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-              <button
-                onClick={() => adjustTargetDays(1)}
-                style={{
-                  width: 26, height: 26, borderRadius: 6, border: '1px solid var(--border)',
-                  background: 'var(--bg-overlay)', cursor: 'pointer', fontWeight: 800, fontSize: '0.9rem',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                }}
-                title="Increase Working Days"
-              >
-                +
-              </button>
-              <button
-                onClick={() => adjustTargetDays(-1)}
-                style={{
-                  width: 26, height: 26, borderRadius: 6, border: '1px solid var(--border)',
-                  background: 'var(--bg-overlay)', cursor: 'pointer', fontWeight: 800, fontSize: '0.9rem',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                }}
-                title="Decrease Working Days"
-              >
-                −
-              </button>
+              <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>/{stats.totalCalendarDays}</span>
             </div>
           </div>
-          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
-            Active policy for daily wage & salary
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+            <button type="button" onClick={() => adjustTargetDays(1)} aria-label="Increase working days" style={{ width: 26, height: 24, borderRadius: 6, border: '1px solid var(--border-strong)', background: '#fff', cursor: 'pointer', fontWeight: 800, lineHeight: 1 }}>+</button>
+            <button type="button" onClick={() => adjustTargetDays(-1)} aria-label="Decrease working days" style={{ width: 26, height: 24, borderRadius: 6, border: '1px solid var(--border-strong)', background: '#fff', cursor: 'pointer', fontWeight: 800, lineHeight: 1 }}>−</button>
           </div>
         </div>
 
-        {/* Metric 2: Weekly Offs */}
-        <div style={{ padding: '1.1rem', borderRadius: 12, background: '#FFFFFF', border: '1px solid var(--border)', boxShadow: 'var(--shadow-xs)' }}>
-          <span style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--warning)' }}>
-            SCHEDULED WEEKLY OFFS
-          </span>
-          <div style={{ fontSize: '2rem', fontWeight: 900, color: 'var(--warning)', fontFamily: 'var(--font-display)', marginTop: '0.35rem' }}>
+        <div style={{ padding: '0.8rem', borderRadius: 12, background: 'var(--warning-bg)', border: '1px solid var(--warning-border)' }}>
+          <div style={{ fontSize: '0.64rem', fontWeight: 700, color: 'var(--warning)', textTransform: 'uppercase' }}>Off Days</div>
+          <div style={{ fontSize: '1.65rem', fontWeight: 900, color: 'var(--warning)', fontFamily: 'var(--font-display)', lineHeight: 1, marginTop: 2 }}>
             {stats.weeklyOffs}
           </div>
-          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-            Sundays / Assigned rest shifts
-          </div>
         </div>
 
-        {/* Metric 3: Paid Holidays */}
-        <div style={{ padding: '1.1rem', borderRadius: 12, background: '#FFFFFF', border: '1px solid var(--border)', boxShadow: 'var(--shadow-xs)' }}>
-          <span style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--info)' }}>
-            PAID FESTIVAL HOLIDAYS
-          </span>
-          <div style={{ fontSize: '2rem', fontWeight: 900, color: 'var(--info)', fontFamily: 'var(--font-display)', marginTop: '0.35rem' }}>
+        <div style={{ padding: '0.8rem', borderRadius: 12, background: 'var(--info-bg)', border: '1px solid var(--info-border)' }}>
+          <div style={{ fontSize: '0.64rem', fontWeight: 700, color: 'var(--info)', textTransform: 'uppercase' }}>Holidays</div>
+          <div style={{ fontSize: '1.65rem', fontWeight: 900, color: 'var(--info)', fontFamily: 'var(--font-display)', lineHeight: 1, marginTop: 2 }}>
             {stats.holidays}
-          </div>
-          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-            Official business & state holidays
           </div>
         </div>
       </div>
 
-      {/* ── Policy Presets Row ──────────────────────────── */}
-      <div
-        style={{
-          padding: '0.875rem 1rem',
-          borderRadius: 10,
-          background: '#FFFFFF',
-          border: '1px solid var(--border)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '0.75rem',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-          <Sliders size={15} style={{ color: 'var(--accent)' }} />
-          <span>Quick Owner Presets:</span>
+      {/* Presets */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-secondary)', marginRight: '0.2rem' }}>
+          <Sliders size={13} style={{ color: 'var(--accent)' }} /> Presets:
+        </span>
+        {([
+          ['SUN_OFF', 'Sun Off'],
+          ['ALT_SAT', 'Alt Sat + Sun'],
+          ['SAT_SUN_OFF', 'Sat & Sun Off'],
+          ['NO_OFF', 'All Days'],
+        ] as const).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => applySchedulePreset(key)}
+            style={{
+              padding: '0.3rem 0.68rem',
+              borderRadius: 99,
+              border: '1px solid var(--border)',
+              background: 'var(--bg-base)',
+              color: 'var(--text-secondary)',
+              fontSize: '0.74rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            {label}
+          </button>
+        ))}
+        <button
+          type="button"
+          onClick={() => applySchedulePreset('SUN_OFF')}
+          style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: '0.25rem', background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '0.72rem', fontWeight: 600, cursor: 'pointer' }}
+        >
+          <RotateCcw size={12} /> Reset
+        </button>
+      </div>
+
+      {/* Calendar */}
+      <div style={{ background: 'var(--bg-raised)', border: '1px solid var(--border)', borderRadius: 14, padding: '0.75rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.55rem', flexWrap: 'wrap', gap: '0.35rem', fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+          <span>Tap a day to cycle <strong>Work → Off → Holiday</strong>, or tap a weekday header.</span>
+          <div style={{ display: 'flex', gap: '0.6rem' }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              <i style={{ width: 8, height: 8, borderRadius: 2, background: 'var(--success)' }} /> Work
+            </span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              <i style={{ width: 8, height: 8, borderRadius: 2, background: 'var(--warning)' }} /> Off
+            </span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              <i style={{ width: 8, height: 8, borderRadius: 2, background: 'var(--info)' }} /> Holiday
+            </span>
+          </div>
         </div>
 
-        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-          {[
-            { days: 26, label: '26 Days (Mon–Sat Standard)' },
-            { days: 24, label: '24 Days (Alt Sat + Sun Off)' },
-            { days: 22, label: '22 Days (Mon–Fri Corporate)' },
-            { days: 28, label: '28 Days (Continuous Shift)' },
-          ].map(({ days, label }) => {
-            const isCurrent = config.targetWorkingDays === days;
+        {/* Clickable weekday headers to toggle weekly off days */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '4px', marginBottom: '4px' }}>
+          {DAY_NAMES.map((d, idx) => {
+            const isOff = config.weeklyOffDays.includes(idx);
             return (
               <button
-                key={days}
+                key={d}
                 type="button"
-                onClick={() => applyPreset(days, label)}
+                onClick={() => toggleWeeklyOffDay(idx)}
+                title={`Toggle ${d} as weekly off`}
                 style={{
-                  padding: '0.35rem 0.75rem',
-                  borderRadius: 7,
-                  border: `1.5px solid ${isCurrent ? 'var(--accent)' : 'var(--border)'}`,
-                  background: isCurrent ? 'var(--accent-subtle)' : 'var(--bg-overlay)',
-                  color: isCurrent ? 'var(--accent)' : 'var(--text-secondary)',
-                  fontSize: '0.78rem',
-                  fontWeight: isCurrent ? 800 : 600,
+                  border: 'none',
+                  borderRadius: 6,
+                  padding: '0.3rem 0',
+                  fontSize: '0.68rem',
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
                   cursor: 'pointer',
-                  transition: 'all 0.15s ease',
+                  background: isOff ? 'var(--warning-bg)' : 'transparent',
+                  color: isOff ? 'var(--warning)' : 'var(--text-muted)',
                 }}
               >
-                {label}
+                {d}
               </button>
             );
           })}
         </div>
-      </div>
 
-      {/* ── Interactive Monthly Calendar Matrix ─────────── */}
-      <div
-        style={{
-          background: '#FFFFFF',
-          border: '1px solid var(--border)',
-          borderRadius: 14,
-          padding: '1.25rem',
-          boxShadow: 'var(--shadow-xs)',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-          <div>
-            <h3 style={{ fontSize: '0.95rem', fontWeight: 800, margin: 0, color: 'var(--text-primary)' }}>
-              Calendar Day-by-Day Schedule
-            </h3>
-            <p style={{ margin: '0.15rem 0 0', fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-              💡 Click on any day to toggle between 🟢 Working Day, 🟡 Weekly Off, or 🔵 Festival Holiday.
-            </p>
-          </div>
-
-          {/* Legend */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', fontSize: '0.72rem' }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-              <span style={{ width: 10, height: 10, borderRadius: 3, background: 'var(--success-bg)', border: '1px solid var(--success)' }} />
-              Working
-            </span>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-              <span style={{ width: 10, height: 10, borderRadius: 3, background: 'var(--warning-bg)', border: '1px solid var(--warning)' }} />
-              Weekly Off
-            </span>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-              <span style={{ width: 10, height: 10, borderRadius: 3, background: 'var(--info-bg)', border: '1px solid var(--info)' }} />
-              Festival Holiday
-            </span>
-          </div>
-        </div>
-
-        {/* Day Names Header */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '6px', textAlign: 'center', marginBottom: '6px' }}>
-          {DAY_NAMES.map((d, idx) => (
-            <div
-              key={d}
-              style={{
-                fontSize: '0.72rem',
-                fontWeight: 700,
-                color: idx === 0 ? 'var(--error)' : 'var(--text-muted)',
-                padding: '0.35rem 0',
-                textTransform: 'uppercase',
-                letterSpacing: '0.05em',
-              }}
-            >
-              {d}
-            </div>
-          ))}
-        </div>
-
-        {/* Calendar Grid Cells */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '6px' }}>
-          {/* Empty cells before month starts */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '4px' }}>
           {Array.from({ length: firstDayOfWeek }).map((_, i) => (
-            <div key={`empty-${i}`} style={{ height: 68, opacity: 0.15, background: 'rgba(0,0,0,0.02)', borderRadius: 8 }} />
+            <div key={`b-${i}`} style={{ minHeight: 46 }} />
           ))}
 
-          {/* Days of the month */}
           {Array.from({ length: daysInMonth }).map((_, i) => {
             const dayNum = i + 1;
-            const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
+            const dateStr = formatDateKey(year, month, dayNum);
             const status = getDayStatus(dateStr, config);
 
-            let bg = 'var(--success-bg)';
-            let borderColor = 'var(--success-border)';
-            let textColor = 'var(--success)';
-
-            if (status.type === 'WEEKLY_OFF') {
-              bg = 'var(--warning-bg)';
-              borderColor = 'var(--warning-border)';
-              textColor = 'var(--warning)';
-            } else if (status.type === 'HOLIDAY') {
-              bg = 'var(--info-bg)';
-              borderColor = 'var(--info-border)';
-              textColor = 'var(--info)';
-            } else if (status.type === 'CUSTOM_WORKING') {
-              bg = 'var(--accent-subtle)';
-              borderColor = 'var(--accent)';
-              textColor = 'var(--accent-dark)';
-            }
+            const palette =
+              status.type === 'WEEKLY_OFF'
+                ? { bg: 'var(--warning-bg)', border: 'var(--warning-border)', color: 'var(--warning)', short: 'Off' }
+                : status.type === 'HOLIDAY'
+                  ? { bg: 'var(--info-bg)', border: 'var(--info-border)', color: 'var(--info)', short: 'Hol' }
+                  : status.type === 'CUSTOM_WORKING'
+                    ? { bg: 'var(--accent-subtle)', border: 'var(--accent)', color: 'var(--accent-dark)', short: 'Work*' }
+                    : { bg: 'var(--success-bg)', border: 'var(--success-border)', color: 'var(--success)', short: 'Work' };
 
             return (
-              <motion.div
+              <motion.button
                 key={dateStr}
-                whileHover={{ scale: 1.03 }}
-                whileTap={{ scale: 0.97 }}
+                type="button"
+                whileTap={{ scale: 0.94 }}
                 onClick={() => handleToggleDay(dateStr)}
                 style={{
-                  height: 68,
-                  padding: '0.45rem',
+                  minHeight: 46,
+                  padding: '0.25rem 0.15rem',
                   borderRadius: 8,
-                  background: bg,
-                  border: `1px solid ${borderColor}`,
-                  cursor: 'pointer',
+                  background: palette.bg,
+                  border: `1px solid ${palette.border}`,
+                  color: palette.color,
                   display: 'flex',
                   flexDirection: 'column',
-                  justifyContent: 'space-between',
-                  transition: 'background 0.2s',
-                  userSelect: 'none',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 2,
+                  cursor: 'pointer',
+                  font: 'inherit',
                 }}
+                title={`${dateStr}: ${status.label}`}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontWeight: 800, fontSize: '0.85rem', color: textColor }}>
-                    {dayNum}
-                  </span>
-                  <span style={{ fontSize: '0.62rem', fontWeight: 700, color: textColor, textTransform: 'uppercase' }}>
-                    {status.type === 'WORKING' || status.type === 'CUSTOM_WORKING' ? 'Work' : status.type === 'WEEKLY_OFF' ? 'Off' : 'Holiday'}
-                  </span>
-                </div>
-
-                <div
-                  style={{
-                    fontSize: '0.62rem',
-                    color: textColor,
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                    fontWeight: 600,
-                  }}
-                  title={status.label}
-                >
-                  {status.label}
-                </div>
-              </motion.div>
+                <span style={{ fontWeight: 800, fontSize: '0.84rem', lineHeight: 1 }}>{dayNum}</span>
+                <span style={{ fontSize: '0.58rem', fontWeight: 700, textTransform: 'uppercase', lineHeight: 1 }}>
+                  {palette.short}
+                </span>
+              </motion.button>
             );
           })}
         </div>
       </div>
 
-      {/* ── Financial & Attendance Impact Card ──────────── */}
-      <div
-        style={{
-          padding: '1rem 1.25rem',
-          borderRadius: 12,
-          background: 'var(--info-bg)',
-          border: '1px solid var(--info-border)',
-          display: 'flex',
-          alignItems: 'flex-start',
-          gap: '0.75rem',
-        }}
-      >
-        <Info size={18} style={{ color: 'var(--info)', flexShrink: 0, marginTop: '2px' }} />
-        <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-          <strong>Automated Payroll Calculation:</strong> Staff daily wage deductions and monthly salary pro-rating for{' '}
-          <strong>{MONTH_NAMES[month - 1]} {year}</strong> are automatically calculated based on{' '}
-          <strong style={{ color: 'var(--info)' }}>{config.targetWorkingDays} working days</strong>.
-          Sundays and official festival holidays will not be counted as absent days.
-        </div>
+      {/* Info strip */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.65rem 0.85rem', borderRadius: 10, background: 'var(--info-bg)', border: '1px solid var(--info-border)', fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
+        <Info size={15} style={{ color: 'var(--info)', flexShrink: 0 }} />
+        <span>
+          <strong>{MONTH_NAMES[month - 1]} {year}:</strong> Payroll calculates daily deductions using <strong>{config.targetWorkingDays} working days</strong>.
+        </span>
       </div>
 
-      {/* ── Save / Apply Button ─────────────────────────── */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '0.5rem', flexWrap: 'wrap' }}>
-        {saveError && (
-          <div style={{ color: 'var(--error)', fontWeight: 600, fontSize: '0.82rem' }}>
-            {saveError}
-          </div>
-        )}
+      {/* Footer Actions */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.6rem', flexWrap: 'wrap' }}>
+        {saveError && <span style={{ color: 'var(--error)', fontSize: '0.78rem', fontWeight: 600 }}>{saveError}</span>}
         {savedSuccess && (
-          <motion.div
-            initial={{ opacity: 0, x: 10 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0 }}
-            style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: '#16a34a', fontWeight: 700, fontSize: '0.85rem' }}
-          >
-            <CheckCircle2 size={16} /> Saved to Cloud &amp; Applied!
-          </motion.div>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', color: 'var(--success)', fontSize: '0.8rem', fontWeight: 700 }}>
+            <CheckCircle2 size={15} /> Saved!
+          </span>
         )}
-
         {isModal && onClose && (
-          <button onClick={onClose} className="btn btn-ghost btn-sm" disabled={saving}>
+          <button type="button" className="btn btn-ghost btn-sm" disabled={saving} onClick={onClose}>
             Close
           </button>
         )}
-
-        <button
-          onClick={handleSave}
-          disabled={saving}
-          className="btn btn-primary-owner"
-          style={{ gap: '0.5rem', padding: '0.625rem 1.5rem', fontWeight: 700, fontSize: '0.875rem' }}
-        >
-          <Sparkles size={16} /> {saving ? 'Saving...' : 'Save & Apply Working Days'}
+        <button type="button" className="btn btn-primary-owner btn-sm" disabled={saving} onClick={handleSave} style={{ minHeight: 38, padding: '0 1.15rem', gap: '0.4rem', fontWeight: 700 }}>
+          {saving ? <><Loader2 size={14} className="animate-spin" /> Saving...</> : 'Save Working Days'}
         </button>
       </div>
     </div>
@@ -608,49 +474,38 @@ export const WorkingDaysPortal: React.FC<WorkingDaysPortalProps> = ({
 
   if (isModal) {
     return (
-      <div
-        style={{
-          position: 'fixed',
-          inset: 0,
-          zIndex: 500,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '1rem',
-        }}
-      >
+      <div style={{ position: 'fixed', inset: 0, zIndex: 500, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0.75rem' }}>
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={onClose}
-          style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)' }}
+          style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', backdropFilter: 'blur(4px)' }}
         />
         <motion.div
           initial={{ opacity: 0, scale: 0.96, y: 12 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.96, y: 12 }}
-          transition={{ type: 'spring', damping: 26, stiffness: 320 }}
           onClick={(e) => e.stopPropagation()}
           style={{
             position: 'relative',
             zIndex: 1,
             width: '100%',
-            maxWidth: 820,
+            maxWidth: 640,
             maxHeight: '90vh',
             overflowY: 'auto',
             background: '#FFFFFF',
-            borderRadius: 16,
-            boxShadow: '0 24px 48px rgba(0,0,0,0.25)',
+            borderRadius: 18,
+            boxShadow: '0 24px 48px rgba(0,0,0,0.22)',
             border: '1px solid var(--border)',
-            padding: '1.75rem',
+            padding: '1.15rem',
           }}
         >
-          {content}
+          {body}
         </motion.div>
       </div>
     );
   }
 
-  return content;
+  return body;
 };

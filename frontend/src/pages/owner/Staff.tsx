@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Plus, Search, Phone, ChevronRight, Truck, Wallet,
+  Plus, Search, Phone, ChevronRight, Truck, Wallet, Hotel, ShoppingBag,
 } from 'lucide-react';
 import { usersApi } from '@/lib';
 import { StaffDrawer, AddStaffModal } from '@/features/staff';
@@ -158,6 +158,25 @@ export default function StaffPage() {
                       )}
                     </div>
                   )}
+
+                  {/* Assigned Modules Pills */}
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem', marginBottom: '0.5rem' }}>
+                    {Array.isArray(u.permissions) && u.permissions.includes('hotels') && (
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.2rem', padding: '0.12rem 0.48rem', borderRadius: 99, background: 'var(--accent-subtle)', color: 'var(--accent)', fontSize: '0.66rem', fontWeight: 700 }}>
+                        <Hotel size={10} /> Hotels
+                      </span>
+                    )}
+                    {Array.isArray(u.permissions) && u.permissions.includes('shops') && (
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.2rem', padding: '0.12rem 0.48rem', borderRadius: 99, background: 'var(--gold-subtle)', color: 'var(--gold-dark)', fontSize: '0.66rem', fontWeight: 700 }}>
+                        <ShoppingBag size={10} /> Shops
+                      </span>
+                    )}
+                    {(!Array.isArray(u.permissions) || (!u.permissions.includes('hotels') && !u.permissions.includes('shops'))) && (
+                      <span style={{ padding: '0.12rem 0.48rem', borderRadius: 99, background: 'var(--bg-overlay)', color: 'var(--text-muted)', fontSize: '0.65rem', fontWeight: 600 }}>
+                        No module
+                      </span>
+                    )}
+                  </div>
 
                   {/* Salary Summary Pill */}
                   <div style={{

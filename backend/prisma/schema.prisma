@@ -373,6 +373,8 @@ model LedgerEntry {
   receiptUrl  String?
   date        DateTime        @default(now())
   tdsAmount   Float           @default(0)
+  addedById   String?
+  addedByName String?
   createdAt   DateTime        @default(now())
 
   branch   Branch?   @relation(fields: [branchId], references: [id])

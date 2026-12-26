@@ -8,6 +8,7 @@ export interface NewCustomerModalProps {
   isOpen: boolean;
   onClose: () => void;
   defaultCategory?: LedgerCategory;
+  allowedCategories?: LedgerCategory[];
   routeSuggestions?: string[];
   onSuccess?: (customerName: string) => void;
 }
@@ -16,6 +17,7 @@ export const NewCustomerModal: React.FC<NewCustomerModalProps> = ({
   isOpen,
   onClose,
   defaultCategory = 'HOTELS',
+  allowedCategories = ['HOTELS', 'SHOP'],
   routeSuggestions = [],
   onSuccess,
 }) => {
@@ -204,47 +206,51 @@ export const NewCustomerModal: React.FC<NewCustomerModalProps> = ({
 
           <div className="form-group">
             <label className="input-label">Business Category</label>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
-              <button
-                type="button"
-                onClick={() => setCategory('HOTELS')}
-                style={{
-                  padding: '0.625rem',
-                  borderRadius: 8,
-                  border: `1.5px solid ${category === 'HOTELS' ? 'var(--accent)' : 'var(--border)'}`,
-                  background: category === 'HOTELS' ? 'var(--accent-subtle)' : 'transparent',
-                  color: category === 'HOTELS' ? 'var(--accent)' : 'var(--text-secondary)',
-                  fontWeight: 700,
-                  fontSize: '0.85rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '0.4rem',
-                  cursor: 'pointer',
-                }}
-              >
-                <Hotel size={16} /> Hotel
-              </button>
-              <button
-                type="button"
-                onClick={() => setCategory('SHOP')}
-                style={{
-                  padding: '0.625rem',
-                  borderRadius: 8,
-                  border: `1.5px solid ${category === 'SHOP' ? 'var(--gold-dark)' : 'var(--border)'}`,
-                  background: category === 'SHOP' ? 'var(--gold-subtle)' : 'transparent',
-                  color: category === 'SHOP' ? 'var(--gold-dark)' : 'var(--text-secondary)',
-                  fontWeight: 700,
-                  fontSize: '0.85rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '0.4rem',
-                  cursor: 'pointer',
-                }}
-              >
-                <ShoppingBag size={16} /> Shop
-              </button>
+            <div style={{ display: 'grid', gridTemplateColumns: allowedCategories.length > 1 ? '1fr 1fr' : '1fr', gap: '0.5rem' }}>
+              {allowedCategories.includes('HOTELS') && (
+                <button
+                  type="button"
+                  onClick={() => setCategory('HOTELS')}
+                  style={{
+                    padding: '0.625rem',
+                    borderRadius: 8,
+                    border: `1.5px solid ${category === 'HOTELS' ? 'var(--accent)' : 'var(--border)'}`,
+                    background: category === 'HOTELS' ? 'var(--accent-subtle)' : 'transparent',
+                    color: category === 'HOTELS' ? 'var(--accent)' : 'var(--text-secondary)',
+                    fontWeight: 700,
+                    fontSize: '0.85rem',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '0.4rem',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Hotel size={16} /> Hotel
+                </button>
+              )}
+              {allowedCategories.includes('SHOP') && (
+                <button
+                  type="button"
+                  onClick={() => setCategory('SHOP')}
+                  style={{
+                    padding: '0.625rem',
+                    borderRadius: 8,
+                    border: `1.5px solid ${category === 'SHOP' ? 'var(--gold-dark)' : 'var(--border)'}`,
+                    background: category === 'SHOP' ? 'var(--gold-subtle)' : 'transparent',
+                    color: category === 'SHOP' ? 'var(--gold-dark)' : 'var(--text-secondary)',
+                    fontWeight: 700,
+                    fontSize: '0.85rem',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '0.4rem',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <ShoppingBag size={16} /> Shop
+                </button>
+              )}
             </div>
           </div>
 

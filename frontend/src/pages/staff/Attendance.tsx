@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { Calendar as CalendarIcon, CalendarDays, LayoutList } from 'lucide-react';
 import { type DateRange } from 'react-day-picker';
 import { Calendar as CalendarUI } from '@/components/ui/calendar';
-import 'react-calendar-heatmap/dist/styles.css';
 import MonthView from './MonthView';
 import {
   attendanceApi, toLocalDateStr,
@@ -38,12 +37,6 @@ export default function StaffAttendance() {
       to: `${year}-${String(month).padStart(2, '0')}-${new Date(year, month, 0).getDate()}`,
       limit: 100,
     }).then((r) => r.data),
-    enabled: !!user?.id,
-  });
-
-  const { data: heatmap } = useQuery({
-    queryKey: ['attendance', 'heatmap', user?.id],
-    queryFn: () => attendanceApi.heatmap(user!.id).then((r) => r.data),
     enabled: !!user?.id,
   });
 
@@ -123,7 +116,7 @@ export default function StaffAttendance() {
           )}
         </div>
         {viewMode === 'MONTHLY' && (
-          <MonthView records={records?.data || []} summary={summary} heatmap={heatmap} month={month} year={year}
+          <MonthView records={records?.data || []} summary={summary} month={month} year={year}
             filter={statusFilter} setFilter={setStatusFilter} loading={isLoading} />
         )}
 

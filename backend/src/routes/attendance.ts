@@ -151,38 +151,6 @@ router.get('/', async (req: AuthRequest, res: Response) => {
   return res.json(result);
 });
 
-// ─── GET /attendance/heatmap/:staffId ────────────────────────
-router.get('/heatmap/:staffId', async (req: AuthRequest, res: Response) => {
-  const { staffId } = req.params;
-  if (req.user!.role !== 'OWNER' && req.user!.userId !== staffId) {
-    return res.status(403).json({ error: 'Access denied' });
-  }
-
-  const cacheKey = `attendance:heatmap:${staffId}`;
-  const cached = await cacheGet(cacheKey);
-  if (cached) return res.json(cached);
-
-  const from = new Date();
-  from.setUTCFullYear(from.getUTCFullYear() - 1);
-  from.setUTCHours(0, 0, 0, 0);
-
-  const records = await prisma.attendance.findMany({
-    where: { staffId, staff: { businessId: req.user!.businessId }, date: { gte: from } },
-    select: { date: true, status: true, method: true },
-    orderBy: { date: 'asc' },
-  });
-
-  const heatmap = records.map((r) => ({
-    date: r.date.toISOString().slice(0, 10),
-    status: r.status,
-    method: r.method,
-    value: r.status === 'PRESENT' ? 4 : r.status === 'HALF_DAY' ? 2 : r.status === 'LATE' ? 1 : 0,
-  }));
-
-  await cacheSet(cacheKey, heatmap, 300).catch(() => {});
-  return res.json(heatmap);
-});
-
 // ─── POST /attendance/mark (Owner manual mark) ───────────────
 router.post('/mark', requireOwner, async (req: AuthRequest, res: Response) => {
   const result = markSchema.safeParse(req.body);

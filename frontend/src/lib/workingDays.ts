@@ -1,53 +1,64 @@
 export type DayScheduleType = 'WORKING' | 'WEEKLY_OFF' | 'HOLIDAY' | 'CUSTOM_WORKING' | 'MAINTENANCE';
 
-export interface DayOverride {
-  dateStr: string; // 'YYYY-MM-DD'
-  type: DayScheduleType;
-  label: string; // e.g. "Dussehra Holiday", "Emergency Overtime"
-}
-
 export interface MonthWorkingDaysConfig {
   year: number;
   month: number; // 1 - 12
-  targetWorkingDays: number; // e.g. 26
+  targetWorkingDays: number;
   weeklyOffDays: number[]; // 0 = Sunday, 6 = Saturday (default [0])
   overrides: Record<string, { type: DayScheduleType; label: string }>;
-  policyName: string; // e.g. "Standard 6-Day Retail/Hotel Policy"
+  policyName: string;
   updatedAt: string;
 }
 
-// In-memory cache for working day configurations (cloud-first, no localStorage)
+// In-memory cache for working day configurations (PostgreSQL is the source of truth)
 const inMemoryConfigs: Record<string, MonthWorkingDaysConfig> = {};
 
-function getDefaultWorkingDaysConfig(year: number, month: number): MonthWorkingDaysConfig {
+export function formatDateKey(year: number, month: number, day: number): string {
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+export function getDayOfWeekLocal(dateStr: string): number {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  return new Date(y, m - 1, d).getDay();
+}
+
+export function countScheduledWorkingDays(
+  year: number,
+  month: number,
+  weeklyOffDays: number[],
+  overrides: Record<string, { type: DayScheduleType; label: string }>,
+): number {
   const daysInMonth = new Date(year, month, 0).getDate();
-  let defaultSundays = 0;
+  let count = 0;
   for (let day = 1; day <= daysInMonth; day++) {
-    const d = new Date(year, month - 1, day);
-    if (d.getDay() === 0) defaultSundays++;
+    const key = formatDateKey(year, month, day);
+    const ov = overrides[key];
+    if (ov) {
+      if (ov.type === 'WORKING' || ov.type === 'CUSTOM_WORKING') count++;
+    } else if (!weeklyOffDays.includes(new Date(year, month - 1, day).getDay())) {
+      count++;
+    }
   }
+  return Math.max(1, count);
+}
 
-  // Default target working days = total days - sundays
-  const defaultTarget = daysInMonth - defaultSundays;
-
+function getDefaultWorkingDaysConfig(year: number, month: number): MonthWorkingDaysConfig {
+  const weeklyOffDays = [0];
   const overrides: Record<string, { type: DayScheduleType; label: string }> = {};
-
   return {
     year,
     month,
-    targetWorkingDays: Math.max(1, defaultTarget - Object.keys(overrides).length),
-    weeklyOffDays: [0], // Sundays off
+    targetWorkingDays: countScheduledWorkingDays(year, month, weeklyOffDays, overrides),
+    weeklyOffDays,
     overrides,
-    policyName: 'Standard 6-Day Business Schedule',
+    policyName: 'Mon–Sat Schedule',
     updatedAt: new Date().toISOString(),
   };
 }
 
 export function getWorkingDaysConfig(year: number, month: number): MonthWorkingDaysConfig {
   const key = `${year}-${String(month).padStart(2, '0')}`;
-  if (inMemoryConfigs[key]) {
-    return inMemoryConfigs[key];
-  }
+  if (inMemoryConfigs[key]) return inMemoryConfigs[key];
   const def = getDefaultWorkingDaysConfig(year, month);
   inMemoryConfigs[key] = def;
   return def;
@@ -55,25 +66,19 @@ export function getWorkingDaysConfig(year: number, month: number): MonthWorkingD
 
 export function saveWorkingDaysConfig(config: MonthWorkingDaysConfig): void {
   const key = `${config.year}-${String(config.month).padStart(2, '0')}`;
-  inMemoryConfigs[key] = {
-    ...config,
-    updatedAt: new Date().toISOString(),
-  };
+  inMemoryConfigs[key] = { ...config, updatedAt: new Date().toISOString() };
   if (typeof window !== 'undefined') {
-    window.dispatchEvent(
-      new CustomEvent('greengodavari-working-days-updated', { detail: config })
-    );
+    window.dispatchEvent(new CustomEvent('greengodavari-working-days-updated', { detail: config }));
   }
 }
 
 export function getDayStatus(
   dateStr: string,
-  config?: MonthWorkingDaysConfig
+  config?: MonthWorkingDaysConfig,
 ): { type: DayScheduleType; label: string; isWorking: boolean } {
   const [y, m, d] = dateStr.split('-').map(Number);
   const cfg = config || getWorkingDaysConfig(y, m);
 
-  // Check explicit overrides first
   if (cfg.overrides[dateStr]) {
     const ov = cfg.overrides[dateStr];
     return {
@@ -83,9 +88,7 @@ export function getDayStatus(
     };
   }
 
-  // Check weekly off day
-  const dateObj = new Date(y, m - 1, d);
-  const dayOfWeek = dateObj.getDay();
+  const dayOfWeek = new Date(y, m - 1, d).getDay();
   if (cfg.weeklyOffDays.includes(dayOfWeek)) {
     return {
       type: 'WEEKLY_OFF',
@@ -96,12 +99,16 @@ export function getDayStatus(
 
   return {
     type: 'WORKING',
-    label: 'Official Working Day',
+    label: 'Working',
     isWorking: true,
   };
 }
 
-export function calculateWorkingDaysInMonth(year: number, month: number, config?: MonthWorkingDaysConfig): {
+export function calculateWorkingDaysInMonth(
+  year: number,
+  month: number,
+  config?: MonthWorkingDaysConfig,
+): {
   totalCalendarDays: number;
   workingDays: number;
   weeklyOffs: number;
@@ -117,17 +124,12 @@ export function calculateWorkingDaysInMonth(year: number, month: number, config?
   let maintenanceDays = 0;
 
   for (let day = 1; day <= daysInMonth; day++) {
-    const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    const dateStr = formatDateKey(year, month, day);
     const status = getDayStatus(dateStr, cfg);
-    if (status.isWorking) {
-      workingDays++;
-    } else if (status.type === 'WEEKLY_OFF') {
-      weeklyOffs++;
-    } else if (status.type === 'HOLIDAY') {
-      holidays++;
-    } else {
-      maintenanceDays++;
-    }
+    if (status.isWorking) workingDays++;
+    else if (status.type === 'WEEKLY_OFF') weeklyOffs++;
+    else if (status.type === 'HOLIDAY') holidays++;
+    else maintenanceDays++;
   }
 
   return {

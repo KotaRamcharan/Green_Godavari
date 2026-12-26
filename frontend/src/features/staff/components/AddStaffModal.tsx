@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
-import { X, Loader2, UserPlus, Wallet, Truck, CheckCircle2 } from 'lucide-react';
+import { X, Loader2, UserPlus, Wallet, Truck, CheckCircle2, Hotel, ShoppingBag } from 'lucide-react';
 import { usersApi } from '@/lib';
 
 export interface AddStaffModalProps {
@@ -19,6 +19,11 @@ export function AddStaffModal({
 }: AddStaffModalProps) {
   const qc = useQueryClient();
   const [salaryType, setSalaryType] = useState<'DAILY' | 'MONTHLY'>('DAILY');
+  const [assignedModules, setAssignedModules] = useState<string[]>([]);
+  const toggleModule = (mod: 'hotels' | 'shops') =>
+    setAssignedModules((prev) =>
+      prev.includes(mod) ? prev.filter((m) => m !== mod) : [...prev, mod],
+    );
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [createdInfo, setCreatedInfo] = useState<{ name: string; loginId: string; password: string; staff: any } | null>(null);
@@ -58,6 +63,7 @@ export function AddStaffModal({
         dailyWage,
         baseSalary,
         assignedVehicle: form.assignedVehicle.trim() || undefined,
+        permissions: assignedModules,
         role: 'STAFF',
       });
       return res.data;
@@ -321,6 +327,48 @@ export function AddStaffModal({
                 {salaryType === 'DAILY'
                   ? `≈ ₹${(parsedWage * 26).toLocaleString('en-IN')} / month (calculated @ 26 working days)`
                   : `≈ ₹${Math.round(parsedWage / 26).toLocaleString('en-IN')} / day (standard 26-day basis)`}
+              </div>
+            )}
+          </div>
+
+          <div className="form-group">
+            <label className="input-label" style={{ fontSize: '0.75rem' }}>
+              Assign Modules <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>(Hotels &amp; Shops)</span>
+            </label>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+              {[
+                { key: 'hotels' as const, label: 'Hotels', icon: Hotel, activeColor: 'var(--accent)', activeBg: 'var(--accent-subtle)' },
+                { key: 'shops' as const, label: 'Shops', icon: ShoppingBag, activeColor: 'var(--gold-dark)', activeBg: 'var(--gold-subtle)' },
+              ].map(({ key, label, icon: Icon, activeColor, activeBg }) => {
+                const selected = assignedModules.includes(key);
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => toggleModule(key)}
+                    style={{
+                      height: 38,
+                      borderRadius: 8,
+                      border: `1.5px solid ${selected ? activeColor : 'var(--border)'}`,
+                      background: selected ? activeBg : 'transparent',
+                      color: selected ? activeColor : 'var(--text-secondary)',
+                      fontWeight: 700,
+                      fontSize: '0.82rem',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '0.4rem',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <Icon size={15} /> {label}
+                  </button>
+                );
+              })}
+            </div>
+            {assignedModules.length === 0 && (
+              <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
+                No module assigned yet — staff won’t see Hotels or Shops until assigned.
               </div>
             )}
           </div>

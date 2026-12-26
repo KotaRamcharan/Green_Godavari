@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import CalendarHeatmap from 'react-calendar-heatmap';
 
 const KINDS = [['PRESENT', 'Present', '#49751D'], ['HALF_DAY', 'Half day', '#A66F00'], ['LEAVE', 'Leave', '#7C5CBF'], ['ABSENT', 'Absent', '#C0392B']];
 const time = (v?: string) => (v ? new Date(v).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'not recorded');
 
-export default function MonthView({ records, summary, heatmap, month, year, filter, setFilter, loading }: any) {
+export default function MonthView({ records, summary, month, year, filter, setFilter, loading }: any) {
   const [day, setDay] = useState<number | null>(null);
   useEffect(() => setDay(null), [month, year]);
   const byDay = new Map<number, any>(records.map((r: any) => [Number(String(r.date).slice(8, 10)), r]));
@@ -49,13 +48,6 @@ export default function MonthView({ records, summary, heatmap, month, year, filt
         </motion.div>
       )}
       {summary?.salaryDeduction > 0 && <p style={{ color: '#C0392B' }}>Estimated salary deduction: ₹{summary.salaryDeduction.toLocaleString('en-IN')}</p>}
-      {heatmap && (
-        <div className="stat-card">
-          <p>Past year</p>
-          <CalendarHeatmap startDate={new Date(new Date().setFullYear(new Date().getFullYear() - 1))} endDate={new Date()} values={heatmap}
-            classForValue={(v: any) => `color-scale-${v ? Math.min(v.value, 4) : 0}`} />
-        </div>
-      )}
     </>
   );
 }

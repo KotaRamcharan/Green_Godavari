@@ -37,6 +37,9 @@ router.put('/bulk', async (req: AuthRequest, res: Response) => {
   });
 
   cacheDelPattern('user:*').catch(() => {});
+  cacheDelPattern('users:*').catch(() => {});
+  cacheDelPattern('customers:*').catch(() => {});
+  cacheDelPattern('ledger:*').catch(() => {});
 
   return res.json({ success: true, message: `Updated permissions for ${userIds.length} users` });
 });
@@ -72,6 +75,9 @@ router.put('/:userId', async (req: AuthRequest, res: Response) => {
   });
 
   cacheDelPattern(`user:${user.id}`).catch(() => {});
+  cacheDelPattern('users:*').catch(() => {});
+  cacheDelPattern('customers:*').catch(() => {});
+  cacheDelPattern('ledger:*').catch(() => {});
 
   return res.json({ success: true, data: permMap });
 });

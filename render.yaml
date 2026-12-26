@@ -33,8 +33,6 @@ services:
         value: "60000"
       - key: RATE_LIMIT_MAX
         value: "200"
-      - key: ENABLE_QUEUES
-        value: "false" # Keeps Upstash free-tier Redis quota safe from idle Bull polling
       - key: CORS_ORIGINS
         sync: false # Set exact Vercel / custom frontend URL(s), comma-separated
       - key: UPI_VPA

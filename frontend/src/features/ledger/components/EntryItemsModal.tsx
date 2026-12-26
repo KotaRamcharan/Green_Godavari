@@ -64,10 +64,11 @@ export function parseEntryItems(entry: any): ParsedEntryItem[] {
 export interface EntryItemsModalProps {
   entry: any | null;
   customerName?: string;
+  isOwner?: boolean;
   onClose: () => void;
 }
 
-export const EntryItemsModal: React.FC<EntryItemsModalProps> = ({ entry, customerName, onClose }) => {
+export const EntryItemsModal: React.FC<EntryItemsModalProps> = ({ entry, customerName, isOwner = false, onClose }) => {
   const items = parseEntryItems(entry);
   const totalPieces = items.reduce((sum, it) => sum + it.pieces, 0);
   const hasAnyRate = items.some((it) => it.rate !== undefined && it.rate > 0);
@@ -151,6 +152,11 @@ export const EntryItemsModal: React.FC<EntryItemsModalProps> = ({ entry, custome
                     {isPayment ? 'Payment' : 'Items Taken'}
                   </span>
                 </div>
+                {isOwner && entry.addedByName && (
+                  <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginTop: 3, fontWeight: 600 }}>
+                    Added by {entry.addedByName}
+                  </div>
+                )}
               </div>
 
               <button type="button" className="gg-icon-btn" onClick={onClose} aria-label="Close">

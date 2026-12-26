@@ -58,52 +58,6 @@ export function initSocket(server: HttpServer) {
     // Broadcast online presence
     io.to(`business:${user.businessId}`).emit('user:online', { userId: user.userId });
 
-    // ─── 1-to-1 Message ─────────────────────────────────────
-    socket.on('message:send', async (data: { receiverId: string; content: string; type?: string }) => {
-      try {
-        const message = await prisma.message.create({
-          data: {
-            businessId: user.businessId,
-            senderId: user.userId,
-            receiverId: data.receiverId,
-            content: data.content,
-            type: (data.type as any) || 'TEXT',
-          },
-          include: { sender: { select: { firstName: true, lastName: true, avatarUrl: true } } },
-        });
-        io.to(`user:${data.receiverId}`).emit('message:new', message);
-        socket.emit('message:sent', message);
-      } catch (err) {
-        socket.emit('error', { message: 'Failed to send message' });
-      }
-    });
-
-    // ─── Mark Message Read ───────────────────────────────────
-    socket.on('message:read', async (data: { messageId: string }) => {
-      await prisma.message.update({
-        where: { id: data.messageId },
-        data: { isRead: true, readAt: new Date() },
-      });
-      socket.broadcast.emit('message:read', { messageId: data.messageId });
-    });
-
-    // ─── Broadcast Announcement ──────────────────────────────
-    socket.on('announcement:broadcast', async (data: { title: string; content: string }) => {
-      if (user.role !== 'OWNER' && user.role !== 'ADMIN') return;
-      const ann = await prisma.announcement.create({
-        data: { businessId: user.businessId, title: data.title, content: data.content, postedById: user.userId },
-      });
-      io.to(`business:${user.businessId}`).emit('announcement:new', ann);
-    });
-
-    // ─── Typing Indicator ────────────────────────────────────
-    socket.on('typing:start', (data: { receiverId: string }) => {
-      io.to(`user:${data.receiverId}`).emit('typing:start', { senderId: user.userId });
-    });
-    socket.on('typing:stop', (data: { receiverId: string }) => {
-      io.to(`user:${data.receiverId}`).emit('typing:stop', { senderId: user.userId });
-    });
-
     // ─── Disconnect ──────────────────────────────────────────
     socket.on('disconnect', () => {
       const sockets = onlineUsers.get(user.userId);
@@ -119,19 +73,6 @@ export function initSocket(server: HttpServer) {
 
   logger.info('⚡ Socket.io initialized');
   return io;
-}
-
-export function getOnlineUsers(_businessId: string): string[] {
-  // Returns array of online userIds (simplified — in prod use Redis pub/sub)
-  return Array.from(onlineUsers.keys());
-}
-
-export function emitToUser(userId: string, event: string, data: unknown) {
-  io?.to(`user:${userId}`).emit(event, data);
-}
-
-export function emitToBusiness(businessId: string, event: string, data: unknown) {
-  io?.to(`business:${businessId}`).emit(event, data);
 }
 
 /** Immediately notify and disconnect all active sockets for a removed/deactivated user. */

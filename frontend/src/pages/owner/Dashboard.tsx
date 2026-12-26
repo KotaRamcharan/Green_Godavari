@@ -28,11 +28,11 @@ export default function OwnerDashboard() {
   const inc = data?.finance?.monthRevenue ?? 0;
   const exp = data?.finance?.monthExpenses ?? 0;
   const rows: [string, string | number, string?][] = [
+    ['Entries done today', data?.entries?.today ?? 0, '/owner/ledger'],
+    ['Credit today', fmt(data?.entries?.todayCredit ?? 0), '/owner/ledger'],
+    ['Due added today', fmt(data?.entries?.todayDueAdded ?? 0), '/owner/ledger'],
     ['Staff present today', `${data?.staff?.presentToday ?? 0} of ${data?.staff?.total ?? 0}`, '/owner/attendance'],
     ['Items low on stock', data?.inventory?.lowStockItems ?? 0, '/owner/inventory'],
-    ['Invoices awaiting payment', data?.finance?.openInvoices ?? 0, '/owner/ledger'],
-    ['Pending leave requests', data?.leaves?.pending ?? 0, '/owner/attendance'],
-    ['Unread messages', data?.messages?.unread ?? 0],
   ];
   return (
     <div style={{ width: '100%', maxWidth: '100%', minWidth: 0, overflowX: 'hidden' }}>

@@ -2,7 +2,6 @@ import { Router, Response } from 'express';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { authenticate, requireOwner, AuthRequest } from '../middleware/auth';
-import { invoicePdfQueue } from '../queues';
 import { cacheGet, cacheSet, cacheDelPattern } from '../lib/redis';
 
 const router = Router();
@@ -114,9 +113,6 @@ router.post('/', requireOwner, async (req: AuthRequest, res: Response) => {
       customer: { select: { id: true, name: true, phone: true, email: true, address: true } },
     },
   });
-
-  // Queue PDF generation (non-blocking)
-  invoicePdfQueue.add({ invoiceId: invoice.id }).catch(() => null);
 
   cacheDelPattern('invoices:*').catch(() => {});
   return res.status(201).json(invoice);

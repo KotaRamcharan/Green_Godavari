@@ -6,6 +6,7 @@ import AnimatedLogo from '@/components/ui/AnimatedLogo';
 import { Outlet, NavLink, Link, useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuthStore } from '@/stores';
+import { authApi } from '@/lib';
 import {
   ClipboardCheck, BookOpen,
   LogOut, Menu, ChevronDown, KeyRound,
@@ -26,16 +27,26 @@ const NAV_ITEMS = [
 ];
 
 export default function StaffLayout() {
-  const { user, logout } = useAuthStore();
+  const { user, logout, updateUser } = useAuthStore();
   const navigate = useNavigate();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [ledgerOpen, setLedgerOpen] = useState(true);
+  const [confirmLogout, setConfirmLogout] = useState(false);
 
   useEffect(() => {
     document.body.dataset.portal = 'staff';
     return () => { delete document.body.dataset.portal; };
   }, []);
+
+  // Keep assigned modules (Hotels / Shops) synced with latest owner settings
+  useEffect(() => {
+    authApi.me().then((r) => {
+      if (Array.isArray(r.data?.permissions)) {
+        updateUser({ permissions: r.data.permissions });
+      }
+    }).catch(() => {});
+  }, [updateUser]);
 
   const Sidebar = ({ isMobile }: { isMobile?: boolean }) => (
     <aside className={`sidebar ${isMobile ? 'mobile-sidebar' : ''}`} style={{ borderRight: '1px solid var(--border)' }}>
@@ -180,7 +191,7 @@ export default function StaffLayout() {
           );
         })}
 
-        <div style={{ marginTop: 'auto', paddingTop: '1rem', borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+        <div style={{ marginTop: 'auto', paddingTop: '1rem', borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column' }}>
           <NavLink
             to="/change-password"
             onClick={() => setSidebarOpen(false)}
@@ -189,11 +200,16 @@ export default function StaffLayout() {
             <KeyRound size={16} />
             Change Password
           </NavLink>
-          <button className="nav-item" onClick={() => { logout(); navigate('/login'); }}
-            style={{ color: 'var(--error)' }}>
-            <LogOut size={16} />
-            Logout
-          </button>
+          <div style={{ marginTop: '1rem', paddingTop: '0.75rem', borderTop: '1px solid var(--border)' }}>
+            <button
+              className="nav-item"
+              onClick={() => { setSidebarOpen(false); setConfirmLogout(true); }}
+              style={{ width: '100%', color: 'var(--error)' }}
+            >
+              <LogOut size={16} />
+              Logout
+            </button>
+          </div>
         </div>
       </aside>
   );
@@ -295,6 +311,41 @@ export default function StaffLayout() {
 
       {/* Mobile Bottom Navigation with Hover */}
       <MobileBottomNav items={mobileNavItems} portal="staff" />
+
+      {/* Logout Confirmation Modal */}
+      <AnimatePresence>
+        {confirmLogout && (
+          <div style={{ position: 'fixed', inset: 0, zIndex: 600, display: 'grid', placeItems: 'center', padding: '1rem' }}>
+            <motion.div
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              onClick={() => setConfirmLogout(false)}
+              style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', backdropFilter: 'blur(3px)' }}
+            />
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }}
+              style={{
+                position: 'relative', zIndex: 1, width: '100%', maxWidth: 340,
+                background: 'var(--bg-raised, #fff)', border: '1px solid var(--border)',
+                borderRadius: 16, padding: '1.25rem', boxShadow: '0 20px 45px rgba(0,0,0,0.2)',
+                textAlign: 'center',
+              }}
+            >
+              <h3 style={{ margin: '0 0 0.4rem', fontSize: '1.05rem', fontWeight: 700 }}>Log out?</h3>
+              <p style={{ margin: '0 0 1.1rem', fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+                You will need to sign in again to access the Staff portal.
+              </p>
+              <div style={{ display: 'flex', gap: '0.5rem' }}>
+                <button type="button" className="btn btn-outline btn-sm" style={{ flex: 1 }} onClick={() => setConfirmLogout(false)}>
+                  Cancel
+                </button>
+                <button type="button" className="btn btn-sm" style={{ flex: 1, background: '#dc2626', color: '#fff', border: 'none', fontWeight: 700 }} onClick={() => { setConfirmLogout(false); logout(); navigate('/login'); }}>
+                  Log out
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
