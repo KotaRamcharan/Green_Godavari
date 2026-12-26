@@ -244,7 +244,18 @@ router.patch('/:id', async (req: AuthRequest, res: Response) => {
   for (const field of allowedFields) {
     if (req.body[field] !== undefined) data[field] = req.body[field];
   }
-  if (data.joiningDate) data.joiningDate = new Date(data.joiningDate as string);
+  if (data.joiningDate) {
+    const parsedDate = new Date(data.joiningDate as string);
+    if (isNaN(parsedDate.getTime())) return res.status(400).json({ error: 'Invalid joiningDate' });
+    data.joiningDate = parsedDate;
+  }
+  if (data.branchId) {
+    const branch = await prisma.branch.findFirst({
+      where: { id: String(data.branchId), businessId: req.user!.businessId },
+      select: { id: true },
+    });
+    if (!branch) return res.status(400).json({ error: 'Branch not found in your business' });
+  }
 
   const user = await prisma.user.update({ where: { id: targetUser.id }, data });
   if (isOwner && data.isActive === false) {

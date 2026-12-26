@@ -6,6 +6,8 @@ import { prisma } from '../lib/prisma';
 import { revokeAllUserTokens } from '../lib/jwt';
 import { authenticate, AuthRequest } from '../middleware/auth';
 import { cacheDel, cacheDelPattern, cacheSet } from '../lib/redis';
+import { recomputeCustomerBalances } from '../lib/ledger';
+import { logger } from '../lib/logger';
 import { disconnectUser } from '../socket';
 
 const router = Router();
@@ -75,7 +77,6 @@ const bulkInventorySchema = z.object({
         quantity: z.coerce.number().min(0),
         unit: z.string().trim().max(20).optional(),
         category: z.string().trim().max(60).optional(),
-        costPrice: z.coerce.number().min(0).optional(),
         lowStockThreshold: z.coerce.number().min(0).optional(),
         reason: z.string().trim().max(200).optional(),
       }),
@@ -223,7 +224,7 @@ const functionDeclarations = [
   },
   {
     name: 'get_inventory',
-    description: 'List inventory items with current quantity, unit, cost price, and low stock status.',
+    description: 'List inventory items with current quantity, unit, and low stock status.',
     parameters: {
       type: 'OBJECT',
       properties: { lowStockOnly: { type: 'BOOLEAN' } },
@@ -245,7 +246,6 @@ const functionDeclarations = [
               quantity: { type: 'NUMBER' },
               unit: { type: 'STRING' },
               category: { type: 'STRING' },
-              costPrice: { type: 'NUMBER' },
               lowStockThreshold: { type: 'NUMBER' },
               reason: { type: 'STRING' },
             },
@@ -343,7 +343,7 @@ const functionDeclarations = [
   },
   {
     name: 'update_inventory_item',
-    description: 'Owner only: MODIFY inventory item metadata (rename, category, unit, costPrice, lowStockThreshold). Use update_bulk_inventory to change stock quantity.',
+    description: 'Owner only: MODIFY inventory item metadata (rename, category, unit, lowStockThreshold). Use update_bulk_inventory to change stock quantity.',
     parameters: {
       type: 'OBJECT',
       properties: {
@@ -351,7 +351,6 @@ const functionDeclarations = [
         newName: { type: 'STRING' },
         category: { type: 'STRING' },
         unit: { type: 'STRING' },
-        costPrice: { type: 'NUMBER' },
         lowStockThreshold: { type: 'NUMBER' },
       },
       required: ['currentName'],
@@ -424,27 +423,6 @@ const functionDeclarations = [
     },
   },
 ];
-
-async function recomputeCustomerBalances(tx: any, customerId: string) {
-  const entries = await tx.ledgerEntry.findMany({
-    where: { customerId },
-    orderBy: [{ date: 'asc' }, { createdAt: 'asc' }],
-    select: { id: true, type: true, amount: true },
-  });
-  let running = 0;
-  for (const e of entries) {
-    running = Math.round((running + (e.type === 'CREDIT' ? e.amount : -e.amount)) * 100) / 100;
-    await tx.ledgerEntry.update({
-      where: { id: e.id },
-      data: { balance: running },
-    });
-  }
-  await tx.customer.update({
-    where: { id: customerId },
-    data: { balance: running },
-  });
-  return running;
-}
 
 type SavedAction = { kind: string; status: 'saved' | 'skipped' | 'error'; summary: string };
 
@@ -522,7 +500,7 @@ router.post('/', async (req: AuthRequest, res: Response) => {
     }),
     prisma.inventoryItem.findMany({
       where: { businessId, isActive: true },
-      select: { id: true, name: true, unit: true, quantity: true, lowStockThreshold: true, costPrice: true, category: true },
+      select: { id: true, name: true, unit: true, quantity: true, lowStockThreshold: true, category: true },
       take: 500,
     }),
     prisma.user.findUnique({ where: { id: userId }, select: { permissions: true, firstName: true, lastName: true } }),
@@ -866,7 +844,6 @@ router.post('/', async (req: AuthRequest, res: Response) => {
         unit: i.unit,
         lowStock: i.quantity <= i.lowStockThreshold,
         category: i.category,
-        costPrice: i.costPrice,
       }));
     }
 
@@ -886,10 +863,20 @@ router.post('/', async (req: AuthRequest, res: Response) => {
               unit: op.unit || 'pcs',
               category: op.category || 'General',
               quantity: op.quantity,
-              costPrice: op.costPrice ?? 0,
               lowStockThreshold: op.lowStockThreshold ?? 10,
             },
           });
+          if (op.quantity > 0) {
+            await prisma.stockMovement.create({
+              data: {
+                itemId: created.id,
+                type: 'IN',
+                quantity: op.quantity,
+                reason: op.reason || 'OPENING STOCK',
+                createdById: userId,
+              },
+            });
+          }
           inventoryItems.push(created);
           const msg = `Added item ${created.name}: ${created.quantity} ${created.unit}`;
           results.push({ kind: 'inventory', status: 'saved', summary: msg });
@@ -1120,20 +1107,17 @@ router.post('/', async (req: AuthRequest, res: Response) => {
       if (typeof input.newName === 'string' && input.newName.trim()) data.name = input.newName.trim();
       if (typeof input.category === 'string' && input.category.trim()) data.category = input.category.trim();
       if (typeof input.unit === 'string' && input.unit.trim()) data.unit = input.unit.trim();
-      if (input.costPrice !== undefined && Number.isFinite(Number(input.costPrice)) && Number(input.costPrice) >= 0) {
-        data.costPrice = Number(input.costPrice);
-      }
       if (input.lowStockThreshold !== undefined && Number.isFinite(Number(input.lowStockThreshold)) && Number(input.lowStockThreshold) >= 0) {
         data.lowStockThreshold = Number(input.lowStockThreshold);
       }
       if (!Object.keys(data).length) return { error: 'No changes provided.' };
 
       const updated = await prisma.inventoryItem.update({ where: { id: inv.id }, data });
-      Object.assign(inv, { name: updated.name, category: updated.category, unit: updated.unit, costPrice: updated.costPrice, lowStockThreshold: updated.lowStockThreshold });
+      Object.assign(inv, { name: updated.name, category: updated.category, unit: updated.unit, lowStockThreshold: updated.lowStockThreshold });
       flushCaches(['inventory', 'dashboard']);
       const msg = `Updated item ${updated.name}`;
       actions.push({ kind: 'inventory', status: 'saved', summary: msg });
-      return { status: 'saved', item: { name: updated.name, unit: updated.unit, costPrice: updated.costPrice, category: updated.category, lowStockThreshold: updated.lowStockThreshold } };
+      return { status: 'saved', item: { name: updated.name, unit: updated.unit, category: updated.category, lowStockThreshold: updated.lowStockThreshold } };
     }
 
     if (tool === 'delete_inventory_item') {
@@ -1342,7 +1326,7 @@ CRITICAL BEHAVIOR — DIRECT BULK EXECUTION:
     });
 
     if (!trResult.ok) {
-      console.error('Transcription error', trResult.status, trResult.text);
+      logger.error('Voice transcription error', { status: trResult.status, detail: String(trResult.text || '').slice(0, 300) });
       return res.status(502).json({ error: 'Could not process audio clearly. Please try again.' });
     }
 
@@ -1384,7 +1368,7 @@ CRITICAL BEHAVIOR — DIRECT BULK EXECUTION:
     });
 
     if (!apiResult.ok) {
-      console.error('Assistant API error', apiResult.status, apiResult.text);
+      logger.error('Voice assistant API error', { status: apiResult.status, detail: String(apiResult.text || '').slice(0, 300) });
       return res.status(502).json({ error: 'Assistant is temporarily unavailable. Please try again.' });
     }
 

@@ -14,9 +14,9 @@ export default function StaffPage() {
   const [selectedStaff, setSelected]    = useState<any>(null);
   const [showAdd, setShowAdd]           = useState(false);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['users', 'list'],
-    queryFn: () => usersApi.list({ limit: 200 }).then((r) => r.data).catch(() => ({ data: [] })),
+    queryFn: () => usersApi.list({ limit: 200 }).then((r) => r.data),
   });
 
   // NEVER include OWNER in the staff directory
@@ -36,7 +36,30 @@ export default function StaffPage() {
   return (
     <div style={{ width: '100%', maxWidth: '100%', minWidth: 0, overflowX: 'hidden' }}>
       <div className="page-body" style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem', width: '100%', maxWidth: '100%', minWidth: 0 }}>
-        
+
+        {isError && (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '0.75rem',
+              padding: '0.75rem 1rem',
+              borderRadius: 12,
+              background: 'var(--error-bg)',
+              border: '1px solid var(--error-border)',
+              color: 'var(--error)',
+              fontSize: '0.82rem',
+              fontWeight: 600,
+            }}
+          >
+            <span>Couldn’t load staff members from the server.</span>
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => refetch()}>
+              Retry
+            </button>
+          </div>
+        )}
+
         {/* Controls Bar: Search & Add button */}
         <div style={{ display: 'flex', gap: '0.625rem', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
           <div style={{ position: 'relative', flex: 1, minWidth: 200, maxWidth: 360 }}>

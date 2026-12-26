@@ -9,6 +9,7 @@ export interface AddItemModalProps {
   onClose: () => void;
   onSubmit: (data: any) => void;
   loading?: boolean;
+  error?: string;
 }
 
 export const AddItemModal: React.FC<AddItemModalProps> = ({
@@ -16,8 +17,15 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({
   onClose,
   onSubmit,
   loading = false,
+  error = '',
 }) => {
   const { register, handleSubmit, reset } = useForm<any>();
+
+  React.useEffect(() => {
+    if (isOpen) {
+      reset({ name: '', category: '', unit: 'pcs', quantity: 0, lowStockThreshold: 10 });
+    }
+  }, [isOpen, reset]);
 
   const handleClose = () => {
     reset();
@@ -29,13 +37,22 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({
       isOpen={isOpen}
       onClose={handleClose}
       title="Add Inventory Item"
-      description="Enter item name, category, stock, and cost details"
+      description="Enter item name, category, and stock details"
       maxWidth="580px"
     >
       <form
         onSubmit={handleSubmit((d) => onSubmit(d))}
         style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}
       >
+        {error && (
+          <div style={{
+            padding: '0.625rem 0.75rem', borderRadius: 8,
+            background: 'var(--error-bg)', border: '1px solid var(--error-border)',
+            color: 'var(--error)', fontSize: '0.82rem',
+          }}>
+            {error}
+          </div>
+        )}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
           <div className="form-group" style={{ gridColumn: 'span 2' }}>
             <label className="input-label" style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
@@ -81,21 +98,6 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({
 
           <div className="form-group">
             <label className="input-label" style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-              Cost Price (₹)
-            </label>
-            <input
-              {...register('costPrice')}
-              className="input"
-              type="number"
-              step="0.01"
-              min="0"
-              defaultValue={0}
-              style={{ width: '100%', marginTop: '0.25rem' }}
-            />
-          </div>
-
-          <div className="form-group">
-            <label className="input-label" style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
               Opening Stock
             </label>
             <input
@@ -108,7 +110,7 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({
             />
           </div>
 
-          <div className="form-group" style={{ gridColumn: 'span 2' }}>
+          <div className="form-group">
             <label className="input-label" style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
               Low Stock Alert Threshold
             </label>

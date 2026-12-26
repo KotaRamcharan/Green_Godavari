@@ -13,10 +13,14 @@ export function initSocket(token: string): Socket {
     reconnectionDelay: 2000,
   });
 
-  socket.on('connect', () => console.log('⚡ Socket connected:', socket?.id));
-  socket.on('disconnect', (reason) => console.log('Socket disconnected:', reason));
+  socket.on('connect', () => {
+    if (import.meta.env.DEV) console.log('⚡ Socket connected:', socket?.id);
+  });
+  socket.on('disconnect', (reason) => {
+    if (import.meta.env.DEV) console.log('Socket disconnected:', reason);
+  });
   socket.on('connect_error', (err) => {
-    console.error('Socket error:', err.message);
+    if (import.meta.env.DEV) console.error('Socket error:', err.message);
     if (/removed|deactivated/i.test(err.message)) {
       useAuthStore.getState().logout();
       disconnectSocket();

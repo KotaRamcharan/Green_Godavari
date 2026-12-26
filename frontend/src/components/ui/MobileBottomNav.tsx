@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
@@ -26,9 +26,14 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   className,
 }) => {
   const location = useLocation();
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
-
-  const activeColor = portal === 'staff' ? 'var(--staff-accent-raw)' : 'var(--accent)';
+  const isStaff = portal === 'staff';
+  const activeColor = isStaff ? 'var(--staff-accent-raw)' : 'var(--accent)';
+  const capsuleBg = isStaff
+    ? 'linear-gradient(135deg, rgba(30, 107, 82, 0.14) 0%, rgba(30, 107, 82, 0.06) 100%)'
+    : 'linear-gradient(135deg, rgba(73, 117, 29, 0.14) 0%, rgba(73, 117, 29, 0.06) 100%)';
+  const capsuleBorder = isStaff
+    ? '1px solid rgba(30, 107, 82, 0.24)'
+    : '1px solid rgba(73, 117, 29, 0.24)';
 
   return (
     <nav
@@ -36,10 +41,9 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
       aria-label="Mobile Navigation Bar"
       className={cn('mobile-bottom-nav', className)}
     >
-      <div className="mobile-bottom-nav-inner">
+      <div className={cn('mobile-bottom-nav-inner', isStaff && 'staff')}>
         {items.map((item) => {
           const Icon = item.icon;
-          const isHovered = hoveredId === item.id;
           const currentUrl = location.pathname + location.search;
           const isActive = item.to
             ? item.to.includes('?')
@@ -50,65 +54,31 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
             : false;
 
           const buttonContent = (
-            <motion.div
-              className="mobile-nav-item-content"
-              whileTap={{ scale: 0.84 }}
-              onMouseEnter={() => setHoveredId(item.id)}
-              onMouseLeave={() => setHoveredId(null)}
-              onTouchStart={() => setHoveredId(item.id)}
-              onTouchEnd={() => setTimeout(() => setHoveredId(null), 800)}
-            >
-              {/* Animated Floating Active Capsule */}
+            <motion.div className="mobile-nav-item-content" whileTap={{ scale: 0.88 }}>
               {isActive && (
                 <motion.div
                   layoutId={`mobile-nav-capsule-${portal}`}
                   className="mobile-nav-capsule"
                   style={{
-                    background: portal === 'staff'
-                      ? 'linear-gradient(135deg, rgba(30, 107, 82, 0.14) 0%, rgba(30, 107, 82, 0.05) 100%)'
-                      : 'linear-gradient(135deg, rgba(73, 117, 29, 0.14) 0%, rgba(73, 117, 29, 0.05) 100%)',
-                    border: portal === 'staff'
-                      ? '1px solid rgba(30, 107, 82, 0.22)'
-                      : '1px solid rgba(73, 117, 29, 0.22)',
-                    boxShadow: '0 2px 8px rgba(0, 0, 0, 0.04)',
+                    background: capsuleBg,
+                    border: capsuleBorder,
                   }}
-                  transition={{ type: 'spring', stiffness: 480, damping: 32 }}
+                  transition={{ type: 'spring', stiffness: 460, damping: 34 }}
                 />
               )}
 
-              {/* Active Bottom Glow Pill */}
-              {isActive && (
-                <motion.div
-                  layoutId={`mobile-nav-dot-${portal}`}
-                  className="mobile-nav-dot"
-                  style={{
-                    backgroundColor: activeColor,
-                    boxShadow: portal === 'staff'
-                      ? '0 1px 6px rgba(30, 107, 82, 0.45)'
-                      : '0 1px 6px rgba(73, 117, 29, 0.45)',
-                  }}
-                  transition={{ type: 'spring', stiffness: 500, damping: 32 }}
-                />
-              )}
-
-              {/* Icon Container with Spring Animation */}
               <motion.div
                 className="mobile-nav-icon-wrap"
                 animate={{
-                  scale: isActive ? [0.92, 1.15, 1.05] : isHovered ? 1.08 : 1,
-                  y: isActive ? -1 : 0,
+                  scale: isActive ? 1.06 : 1,
+                  y: isActive ? -0.5 : 0,
                 }}
-                transition={{ type: 'spring', stiffness: 450, damping: 24 }}
+                transition={{ type: 'spring', stiffness: 440, damping: 24 }}
                 style={{
                   color: isActive ? activeColor : 'var(--text-muted, #6B7280)',
-                  filter: isActive
-                    ? (portal === 'staff'
-                        ? 'drop-shadow(0 2px 6px rgba(30, 107, 82, 0.30))'
-                        : 'drop-shadow(0 2px 6px rgba(73, 117, 29, 0.30))')
-                    : 'none',
                 }}
               >
-                <Icon size={21} strokeWidth={isActive ? 2.35 : 1.85} />
+                <Icon size={20} strokeWidth={isActive ? 2.35 : 1.8} />
                 {item.badge !== undefined && (
                   <motion.span
                     initial={{ scale: 0 }}
@@ -120,11 +90,10 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
                 )}
               </motion.div>
 
-              {/* Micro-Label with State Transition */}
               <span
                 className="mobile-nav-label"
                 style={{
-                  color: isActive ? activeColor : 'var(--text-muted, #717D6E)',
+                  color: isActive ? activeColor : 'var(--text-muted, #6B7280)',
                   fontWeight: isActive ? 700 : 500,
                 }}
               >

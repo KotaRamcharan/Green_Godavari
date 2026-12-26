@@ -5,18 +5,19 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   TrendingUp, TrendingDown, Plus, X,
   Hotel, ShoppingBag, Calendar as CalendarIcon, Search, UserPlus,
-  BookOpen, LayoutGrid, List, MapPin,
+  BookOpen, LayoutGrid, List, MapPin, Phone, Trash2,
 } from 'lucide-react';
 import { type DateRange } from 'react-day-picker';
 import { Calendar as CalendarUI } from '@/components/ui/calendar';
 import {
-  ledgerApi, formatCurrency,
+  ledgerApi, formatCurrency, toTelHref,
   getRouteLabel, matchesCustomerSearch, groupByRoute, UNASSIGNED_ROUTE,
 } from '@/lib';
 import { EntryModal } from './EntryModal';
 import { CustomerDrawer } from './CustomerDrawer';
 import { NewCustomerModal } from './NewCustomerModal';
 import { EntryItemsModal } from './EntryItemsModal';
+import { DeleteEntryModal, useLongPressReveal } from './EntryDeleteUI';
 import { useAuthStore } from '@/stores';
 
 type Category = 'ALL' | 'HOTELS' | 'SHOP';
@@ -102,16 +103,20 @@ export function LedgerWorkspace({ portal }: LedgerWorkspaceProps) {
   const [entryForCustomer, setEntryForCustomer] = useState<string | undefined>(undefined);
   const [selectedCustomer, setSelectedCustomer] = useState<string | null>(null);
   const [selectedEntry, setSelectedEntry] = useState<any | null>(null);
+  const [entryToDelete, setEntryToDelete] = useState<any | null>(null);
+  const [isDeletingEntry, setIsDeletingEntry] = useState(false);
+  const [deleteEntryError, setDeleteEntryError] = useState('');
+  const longPress = useLongPressReveal(isOwner);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError: ledgerError, refetch: refetchLedger } = useQuery({
     queryKey: ['ledger', isOwner ? 'owner-all-entries' : 'staff-entries'],
     queryFn: () =>
-      ledgerApi.list({ limit: isOwner ? 1000 : 500 }).then((r) => r.data).catch(() => ({ data: [] })),
+      ledgerApi.list({ limit: isOwner ? 1000 : 500 }).then((r) => r.data),
   });
 
-  const { data: customerData } = useQuery({
+  const { data: customerData, isError: customersError, refetch: refetchCustomers } = useQuery({
     queryKey: ['customers'],
-    queryFn: () => ledgerApi.getCustomers().then((r) => r.data).catch(() => ({ data: [] })),
+    queryFn: () => ledgerApi.getCustomers().then((r) => r.data),
   });
 
   const allEntries: any[] = useMemo(() => {
@@ -304,6 +309,23 @@ export function LedgerWorkspace({ portal }: LedgerWorkspaceProps) {
   const invalidateLedger = () => {
     qc.invalidateQueries({ queryKey: ['ledger'] });
     qc.invalidateQueries({ queryKey: ['customers'] });
+    qc.invalidateQueries({ queryKey: ['dashboard'] });
+  };
+
+  const handleDeleteEntry = async () => {
+    if (!isOwner || !entryToDelete?.id) return;
+    setIsDeletingEntry(true);
+    setDeleteEntryError('');
+    try {
+      await ledgerApi.deleteEntry(entryToDelete.id);
+      setEntryToDelete(null);
+      longPress.setArmedId(null);
+      invalidateLedger();
+    } catch (err: any) {
+      setDeleteEntryError(err.response?.data?.error || err.message || 'Failed to delete entry');
+    } finally {
+      setIsDeletingEntry(false);
+    }
   };
 
   const primaryBtnClass = isOwner ? 'btn btn-primary-owner' : 'btn btn-primary-staff';
@@ -311,6 +333,33 @@ export function LedgerWorkspace({ portal }: LedgerWorkspaceProps) {
   return (
     <div style={{ paddingBottom: '5.5rem', width: '100%', maxWidth: '100%', minWidth: 0, overflowX: 'hidden' }}>
       <div className="page-body" style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem', width: '100%', maxWidth: '100%', minWidth: 0 }}>
+
+        {(ledgerError || customersError) && (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '0.75rem',
+              padding: '0.75rem 1rem',
+              borderRadius: 12,
+              background: 'var(--error-bg)',
+              border: '1px solid var(--error-border)',
+              color: 'var(--error)',
+              fontSize: '0.82rem',
+              fontWeight: 600,
+            }}
+          >
+            <span>Couldn’t load latest accounts from the server.</span>
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              onClick={() => { refetchLedger(); refetchCustomers(); }}
+            >
+              Retry
+            </button>
+          </div>
+        )}
 
         {/* Top Search & Quick Action Bar */}
         <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
@@ -643,14 +692,36 @@ export function LedgerWorkspace({ portal }: LedgerWorkspaceProps) {
                             {isShop ? 'Shop' : 'Hotel'}
                           </span>
                         </div>
-                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                          {info.entries.length} recorded entries
-                        </div>
                         {info.village && (
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.72rem', color: 'var(--accent)', fontWeight: 600, marginTop: '2px' }}>
                             <MapPin size={11} style={{ flexShrink: 0 }} />
                             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{info.village}</span>
                           </div>
+                        )}
+                        {toTelHref(info.phone) && (
+                          <a
+                            href={toTelHref(info.phone)!}
+                            onClick={(e) => e.stopPropagation()}
+                            title={`Call ${info.phone}`}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '0.28rem',
+                              fontSize: '0.72rem',
+                              color: 'var(--accent-dark)',
+                              fontWeight: 700,
+                              marginTop: '4px',
+                              padding: '2px 8px',
+                              borderRadius: 99,
+                              background: 'var(--accent-subtle)',
+                              border: '1px solid var(--accent-glow)',
+                              textDecoration: 'none',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            <Phone size={10} style={{ flexShrink: 0 }} />
+                            <span>{info.phone}</span>
+                          </a>
                         )}
                       </div>
                       <div style={{ textAlign: 'right' }}>
@@ -739,14 +810,29 @@ export function LedgerWorkspace({ portal }: LedgerWorkspaceProps) {
                     </td>
                   </tr>
                 ) : (
-                  entriesWithRunningBalance.map((e: any, idx: number) => (
+                  entriesWithRunningBalance.map((e: any, idx: number) => {
+                    const isArmed = Boolean(e.id && longPress.armedId === e.id);
+                    return (
                     <motion.tr
                       key={e.id || idx}
                       initial={{ opacity: 0, x: -6 }}
                       animate={{ opacity: 1, x: 0 }}
                       transition={{ delay: idx * 0.02 }}
-                      onClick={() => setSelectedEntry(e)}
-                      style={{ cursor: 'pointer' }}
+                      {...longPress.bind(e.id)}
+                      onClick={() => {
+                        if (longPress.consumeLongPress()) return;
+                        if (isArmed || longPress.armedId) {
+                          longPress.setArmedId(null);
+                          return;
+                        }
+                        setSelectedEntry(e);
+                      }}
+                      style={{
+                        cursor: 'pointer',
+                        background: isArmed ? 'rgba(220, 38, 38, 0.07)' : undefined,
+                        userSelect: isOwner ? 'none' : undefined,
+                        WebkitTouchCallout: isOwner ? 'none' : undefined,
+                      }}
                     >
                       <td style={{ whiteSpace: 'nowrap' }}>
                         <div style={{ fontWeight: 600, fontSize: '0.85rem' }}>
@@ -805,15 +891,48 @@ export function LedgerWorkspace({ portal }: LedgerWorkspaceProps) {
                         ) : <span style={{ color: 'var(--text-disabled)' }}>—</span>}
                       </td>
                       <td style={{ textAlign: 'right' }}>
-                        <span style={{
-                          fontWeight: 800, fontFamily: 'var(--font-display)', fontSize: '0.925rem',
-                          color: (e.runningBalance ?? 0) >= 0 ? 'var(--success)' : 'var(--error)',
-                        }}>
-                          {(e.runningBalance ?? 0) < 0 ? '−' : ''}{fmt(e.runningBalance ?? 0)}
-                        </span>
+                        {isArmed ? (
+                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }} onClick={(ev) => ev.stopPropagation()}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setDeleteEntryError('');
+                                setEntryToDelete(e);
+                              }}
+                              style={{
+                                display: 'inline-flex', alignItems: 'center', gap: '0.3rem',
+                                height: 32, padding: '0 0.72rem', borderRadius: 99, border: 'none',
+                                background: 'linear-gradient(135deg, #EF4444 0%, #B91C1C 100%)',
+                                color: '#FFFFFF', fontSize: '0.73rem', fontWeight: 800, cursor: 'pointer',
+                              }}
+                            >
+                              <Trash2 size={12} /> Delete
+                            </button>
+                            <button
+                              type="button"
+                              aria-label="Cancel"
+                              onClick={() => longPress.setArmedId(null)}
+                              style={{
+                                width: 28, height: 28, borderRadius: '50%',
+                                border: '1px solid var(--border)', background: 'var(--bg-raised)',
+                                color: 'var(--text-secondary)', display: 'grid', placeItems: 'center', cursor: 'pointer',
+                              }}
+                            >
+                              <X size={12} />
+                            </button>
+                          </div>
+                        ) : (
+                          <span style={{
+                            fontWeight: 800, fontFamily: 'var(--font-display)', fontSize: '0.925rem',
+                            color: (e.runningBalance ?? 0) >= 0 ? 'var(--success)' : 'var(--error)',
+                          }}>
+                            {(e.runningBalance ?? 0) < 0 ? '−' : ''}{fmt(e.runningBalance ?? 0)}
+                          </span>
+                        )}
                       </td>
                     </motion.tr>
-                  ))
+                    );
+                  })
                 )}
               </tbody>
             </table>
@@ -965,15 +1084,28 @@ export function LedgerWorkspace({ portal }: LedgerWorkspaceProps) {
                     </div>
                   ) : (
                     <div style={{ display: 'flex', flexDirection: 'column' }}>
-                      {rangeEntries.map((e, idx) => (
+                      {rangeEntries.map((e, idx) => {
+                        const isArmed = Boolean(e.id && longPress.armedId === e.id);
+                        return (
                         <div
                           key={e.id || idx}
-                          onClick={() => setSelectedEntry(e)}
+                          {...longPress.bind(e.id)}
+                          onClick={() => {
+                            if (longPress.consumeLongPress()) return;
+                            if (isArmed || longPress.armedId) {
+                              longPress.setArmedId(null);
+                              return;
+                            }
+                            setSelectedEntry(e);
+                          }}
                           style={{
                             padding: '0.875rem 1.25rem',
                             borderBottom: '1px solid var(--border)',
+                            background: isArmed ? 'rgba(220, 38, 38, 0.06)' : undefined,
                             display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                             gap: '0.75rem', cursor: 'pointer',
+                            userSelect: isOwner ? 'none' : undefined,
+                            WebkitTouchCallout: isOwner ? 'none' : undefined,
                           }}
                         >
                           <div style={{ display: 'flex', alignItems: 'center', minWidth: 0, flex: 1 }}>
@@ -1013,35 +1145,69 @@ export function LedgerWorkspace({ portal }: LedgerWorkspaceProps) {
                             </div>
                           </div>
 
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexShrink: 0 }}>
-                            <div style={{ textAlign: 'right' }}>
-                              <div style={{
-                                fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '1rem',
-                                color: e.type === 'CREDIT' ? 'var(--success)' : 'var(--error)',
-                              }}>
-                                {e.type === 'CREDIT' ? '+' : '−'}{fmt(e.amount)}
-                              </div>
-                              <div style={{ fontSize: '0.65rem', fontWeight: 700, textTransform: 'uppercase', color: e.type === 'CREDIT' ? 'var(--success)' : 'var(--error)' }}>
-                                {e.type}
-                              </div>
+                          {isArmed ? (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }} onClick={(ev) => ev.stopPropagation()}>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setDeleteEntryError('');
+                                  setEntryToDelete(e);
+                                }}
+                                style={{
+                                  display: 'inline-flex', alignItems: 'center', gap: '0.3rem',
+                                  height: 34, padding: '0 0.78rem', borderRadius: 99, border: 'none',
+                                  background: 'linear-gradient(135deg, #EF4444 0%, #B91C1C 100%)',
+                                  boxShadow: '0 4px 14px rgba(220, 38, 38, 0.35)',
+                                  color: '#FFFFFF', fontSize: '0.75rem', fontWeight: 800, cursor: 'pointer',
+                                }}
+                              >
+                                <Trash2 size={13} /> Delete
+                              </button>
+                              <button
+                                type="button"
+                                aria-label="Cancel"
+                                onClick={() => longPress.setArmedId(null)}
+                                style={{
+                                  width: 30, height: 30, borderRadius: '50%',
+                                  border: '1px solid var(--border)', background: 'var(--bg-raised)',
+                                  color: 'var(--text-secondary)', display: 'grid', placeItems: 'center', cursor: 'pointer',
+                                }}
+                              >
+                                <X size={13} />
+                              </button>
                             </div>
+                          ) : (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexShrink: 0 }}>
+                              <div style={{ textAlign: 'right' }}>
+                                <div style={{
+                                  fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '1rem',
+                                  color: e.type === 'CREDIT' ? 'var(--success)' : 'var(--error)',
+                                }}>
+                                  {e.type === 'CREDIT' ? '+' : '−'}{fmt(e.amount)}
+                                </div>
+                                <div style={{ fontSize: '0.65rem', fontWeight: 700, textTransform: 'uppercase', color: e.type === 'CREDIT' ? 'var(--success)' : 'var(--error)' }}>
+                                  {e.type}
+                                </div>
+                              </div>
 
-                            <button
-                              type="button"
-                              onClick={(ev) => {
-                                ev.stopPropagation();
-                                setEntryForCustomer(e.customerName);
-                                setShowEntryModal(true);
-                              }}
-                              className="btn btn-ghost btn-sm"
-                              style={{ padding: '0.25rem 0.5rem', fontSize: '0.72rem' }}
-                              title="Add entry for this customer"
-                            >
-                              <Plus size={13} />
-                            </button>
-                          </div>
+                              <button
+                                type="button"
+                                onClick={(ev) => {
+                                  ev.stopPropagation();
+                                  setEntryForCustomer(e.customerName);
+                                  setShowEntryModal(true);
+                                }}
+                                className="btn btn-ghost btn-sm"
+                                style={{ padding: '0.25rem 0.5rem', fontSize: '0.72rem' }}
+                                title="Add entry for this customer"
+                              >
+                                <Plus size={13} />
+                              </button>
+                            </div>
+                          )}
                         </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -1075,6 +1241,7 @@ export function LedgerWorkspace({ portal }: LedgerWorkspaceProps) {
               setSelectedCustomer(newName);
               invalidateLedger();
             }}
+            onEntryDeleted={invalidateLedger}
           />
         )}
       </AnimatePresence>
@@ -1121,6 +1288,18 @@ export function LedgerWorkspace({ portal }: LedgerWorkspaceProps) {
       </AnimatePresence>
 
       <EntryItemsModal entry={selectedEntry} isOwner={isOwner} onClose={() => setSelectedEntry(null)} />
+      <DeleteEntryModal
+        entry={entryToDelete}
+        isDeleting={isDeletingEntry}
+        error={deleteEntryError}
+        onCancel={() => {
+          if (!isDeletingEntry) {
+            setEntryToDelete(null);
+            setDeleteEntryError('');
+          }
+        }}
+        onConfirm={handleDeleteEntry}
+      />
     </div>
   );
 }

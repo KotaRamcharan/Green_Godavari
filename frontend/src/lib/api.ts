@@ -73,8 +73,6 @@ export const authApi = {
   login: (email: string, password: string) =>
     api.post('/auth/login', { email, password }),
   register: (data: object) => api.post('/auth/register', data),
-  refresh: (refreshToken: string) => api.post('/auth/refresh', { refreshToken }),
-  logout: (refreshToken: string) => api.post('/auth/logout', { refreshToken }),
   me: () => api.get('/auth/me'),
   changePassword: (currentPassword: string, newPassword: string) =>
     api.post('/auth/change-password', { currentPassword, newPassword }),
@@ -90,7 +88,6 @@ export const dashboardApi = {
 
 export const attendanceApi = {
   list: (params?: object) => api.get('/attendance', { params }),
-  mark: (data: object) => api.post('/attendance/mark', data),
   summary: (staffId: string, month: number, year: number) =>
     api.get(`/attendance/summary/${staffId}`, { params: { month, year } }),
   updateStatus: (id: string, data: { status: string; notes?: string; checkIn?: string; checkOut?: string }) =>
@@ -105,12 +102,11 @@ export const attendanceApi = {
 export const ledgerApi = {
   list: (params?: object) => api.get('/ledger', { params }),
   create: (data: object) => api.post('/ledger', data),
+  deleteEntry: (id: string) => api.delete(`/ledger/${encodeURIComponent(id)}`),
   getCustomers: () => api.get('/ledger/customers'),
   createCustomer: (data: { name: string; phone?: string; address?: string; village?: string; city?: string; creditLimit?: number; category?: string }) =>
     api.post('/ledger/customers', data),
-  balance: (entityId: string) => api.get(`/ledger/balance/${entityId}`),
   statement: (entityId: string, params?: object) => api.get(`/ledger/statement/${entityId}`, { params }),
-  sendReminder: (entityId: string) => api.post(`/ledger/send-reminder/${entityId}`),
   deleteCustomer: (customerName: string) =>
     api.delete(`/ledger/customer/${encodeURIComponent(customerName)}`),
   updateCustomer: (customerName: string, data: object) =>
@@ -120,20 +116,15 @@ export const ledgerApi = {
 export const inventoryApi = {
   list: (params?: object) => api.get('/inventory', { params }),
   lowStock: () => api.get('/inventory/low-stock'),
+  history: (params?: { itemId?: string; type?: string; limit?: number }) =>
+    api.get('/inventory/history', { params }),
   create: (data: object) => api.post('/inventory', data),
   updateStock: (id: string, data: object) => api.put(`/inventory/${id}/stock`, data),
 };
 
-
-
-
 export const usersApi = {
   list: (params?: object) => api.get('/users', { params }),
   create: (data: object) => api.post('/users', data),
-  get: (id: string) => api.get(`/users/${id}`),
-  update: (id: string, data: object) => api.patch(`/users/${id}`, data),
-  resetPassword: (id: string) => api.post(`/users/${id}/reset-password`),
-  deactivate: (id: string) => api.post(`/users/${id}/deactivate`),
   delete: (id: string) => api.delete(`/users/${id}`),
 };
 
@@ -145,23 +136,12 @@ export const payrollApi = {
   recordPayment: (data: { staffId: string; amount: number; paidAt?: string; method: 'CASH' | 'UPI' | 'BANK'; note?: string }) =>
     api.post('/payroll/payments', data),
   deletePayment: (id: string) => api.delete(`/payroll/payments/${id}`),
-  myPayments: (month: number, year: number) =>
-    api.get('/payroll/my-payments', { params: { month, year } }),
-  list: (params?: object) => api.get('/payroll', { params }),
-  myLatest: () => api.get('/payroll/my-latest'),
-  calculate: (staffId: string, month: number, year: number) =>
-    api.post(`/payroll/calculate/${staffId}`, { month, year }),
-  bulkCalculate: (month: number, year: number) => api.post('/payroll/bulk-calculate', { month, year }),
 };
-
-
 
 // ─── Business / Settings ────────────────────────────────────
 export const businessApi = {
   get: () => api.get('/business/settings'),
   update: (data: object) => api.patch('/business/settings', data),
-  branches: () => api.get('/business/branches'),
-  createBranch: (data: object) => api.post('/business/branches', data),
   getWorkingDays: (year: number, month: number) =>
     api.get('/business/working-days', { params: { year, month } }),
   saveWorkingDays: (config: {
@@ -178,6 +158,5 @@ export const businessApi = {
 export const permissionsApi = {
   getStaffPermissions: (userId: string) => api.get(`/permissions/${userId}`),
   setStaffPermissions: (userId: string, data: object) => api.put(`/permissions/${userId}`, data),
-  bulkSet: (data: object) => api.put('/permissions/bulk', data),
 };
 

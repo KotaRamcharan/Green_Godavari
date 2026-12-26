@@ -17,6 +17,7 @@ import { swaggerSpec } from './lib/swagger';
 import { prisma } from './lib/prisma';
 import { validateEnv } from './lib/env';
 import { isOriginAllowed } from './lib/cors';
+import { purgeExpiredRefreshTokens } from './lib/jwt';
 
 // ─── Active Business Routes ──────────────────────────────────
 import authRouter from './routes/auth';
@@ -181,6 +182,16 @@ async function bootstrap() {
   await connectRedis();
   initSocket(server);
 
+  // Keep refresh_tokens table small forever without blocking startup
+  const runTokenCleanup = () => {
+    purgeExpiredRefreshTokens()
+      .then((count) => { if (count > 0) logger.info(`Purged ${count} expired refresh token(s)`); })
+      .catch(() => {});
+  };
+  runTokenCleanup();
+  const cleanupTimer = setInterval(runTokenCleanup, 24 * 60 * 60 * 1000);
+  cleanupTimer.unref();
+
   const PORT = process.env.PORT || 4000;
   server.listen(PORT, () => {
     logger.info(`🚀 Green Godavari API running on http://localhost:${PORT}`);
@@ -190,6 +201,7 @@ async function bootstrap() {
 
   const shutdown = async (signal: string) => {
     logger.info(`${signal} signal received: closing HTTP server gracefully`);
+    clearInterval(cleanupTimer);
     server.close(async () => {
       await prisma.$disconnect().catch(() => {});
       logger.info('Database disconnected and server closed.');

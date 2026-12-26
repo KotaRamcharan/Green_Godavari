@@ -4,6 +4,7 @@ import { prisma } from '../lib/prisma';
 import { authenticate, requireOwner, AuthRequest } from '../middleware/auth';
 import { cacheGet, cacheSet, cacheDelPattern } from '../lib/redis';
 import { categoryLabel, getModuleAccess, isCategoryAllowed } from '../lib/access';
+import { recomputeCustomerBalances } from '../lib/ledger';
 
 const router = Router();
 router.use(authenticate);
@@ -423,7 +424,7 @@ router.patch('/customer/:name', async (req: AuthRequest, res: Response) => {
   const { newName, category, phone, address, village, city } = req.body;
   const customer = await prisma.customer.findFirst({
     where: { name: customerName, businessId: req.user!.businessId },
-    select: { id: true, notes: true },
+    select: { id: true, name: true, notes: true },
   });
   if (customer) {
     const access = await getModuleAccess(req);
@@ -433,6 +434,16 @@ router.patch('/customer/:name', async (req: AuthRequest, res: Response) => {
     if (category && !isCategoryAllowed(access, category)) {
       return res.status(403).json({ error: `You do not have access to the ${categoryLabel(category)} module.` });
     }
+    const cleanNewName = typeof newName === 'string' && newName.trim() ? newName.trim() : undefined;
+    if (cleanNewName && cleanNewName.toLowerCase() !== customer.name.toLowerCase()) {
+      const collision = await prisma.customer.findFirst({
+        where: { name: cleanNewName, businessId: req.user!.businessId, NOT: { id: customer.id } },
+        select: { id: true },
+      });
+      if (collision) {
+        return res.status(409).json({ error: `A customer named "${cleanNewName}" already exists.` });
+      }
+    }
     const resolvedAddress = village !== undefined || city !== undefined
       ? ((village || city || '').trim() || null)
       : (address !== undefined ? (address?.trim() || null) : undefined);
@@ -440,7 +451,7 @@ router.patch('/customer/:name', async (req: AuthRequest, res: Response) => {
     await prisma.customer.update({
       where: { id: customer.id },
       data: {
-        ...(newName ? { name: newName.trim() } : {}),
+        ...(cleanNewName ? { name: cleanNewName } : {}),
         ...(category ? { notes: category } : {}),
         ...(phone !== undefined ? { phone: phone?.trim() || null } : {}),
         ...(resolvedAddress !== undefined ? { address: resolvedAddress } : {}),
@@ -448,7 +459,57 @@ router.patch('/customer/:name', async (req: AuthRequest, res: Response) => {
     });
   }
   cacheDelPattern('customers:*').catch(() => {});
+  cacheDelPattern('ledger:*').catch(() => {});
   return res.json({ message: 'Customer updated successfully' });
+});
+
+/**
+ * @swagger
+ * /ledger/{id}:
+ *   delete:
+ *     summary: Delete a single ledger entry and recompute balance (owner only)
+ *     tags: [Ledger]
+ */
+router.delete('/:id', requireOwner, async (req: AuthRequest, res: Response) => {
+  const entryId = req.params.id?.trim();
+  const bizId = req.user!.businessId;
+  if (!entryId) return res.status(400).json({ error: 'Entry ID is required' });
+
+  const existing = await prisma.ledgerEntry.findFirst({
+    where: {
+      id: entryId,
+      OR: [
+        { businessId: bizId },
+        { customer: { businessId: bizId } },
+        { supplier: { businessId: bizId } },
+      ],
+    },
+    select: { id: true, customerId: true, supplierId: true, type: true, amount: true },
+  });
+  if (!existing) return res.status(404).json({ error: 'Ledger entry not found' });
+
+  const reverseDelta = existing.type === 'CREDIT' ? -existing.amount : existing.amount;
+  const newBalance = await prisma.$transaction(async (tx) => {
+    await tx.ledgerEntry.delete({ where: { id: existing.id } });
+    if (existing.customerId) {
+      return recomputeCustomerBalances(tx, existing.customerId);
+    }
+    if (existing.supplierId) {
+      const updatedSupplier = await tx.supplier.update({
+        where: { id: existing.supplierId },
+        data: { balance: { increment: reverseDelta } },
+        select: { balance: true },
+      });
+      return updatedSupplier.balance;
+    }
+    return null;
+  });
+
+  cacheDelPattern('ledger:*').catch(() => {});
+  cacheDelPattern('customers:*').catch(() => {});
+  cacheDelPattern('dashboard:*').catch(() => {});
+
+  return res.json({ success: true, deletedId: existing.id, newBalance });
 });
 
 export default router;

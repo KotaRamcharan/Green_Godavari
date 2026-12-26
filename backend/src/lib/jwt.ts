@@ -1,5 +1,4 @@
 import jwt from 'jsonwebtoken';
-import { v4 as uuidv4 } from 'uuid';
 import { prisma } from './prisma';
 
 const JWT_SECRET = process.env.JWT_SECRET!;
@@ -51,6 +50,16 @@ export async function revokeAllUserTokens(userId: string): Promise<void> {
   });
 }
 
-export function generateOpaqueToken(): string {
-  return uuidv4().replace(/-/g, '');
+/** Deletes expired tokens and tokens revoked over 24h ago so refresh_tokens stays lean. */
+export async function purgeExpiredRefreshTokens(): Promise<number> {
+  const revokedCutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const res = await prisma.refreshToken.deleteMany({
+    where: {
+      OR: [
+        { expiresAt: { lt: new Date() } },
+        { revokedAt: { lt: revokedCutoff } },
+      ],
+    },
+  });
+  return res.count;
 }

@@ -97,10 +97,11 @@ export const StockModal: React.FC<StockModalProps> = ({
             Quantity *
           </label>
           <input
-            {...register('quantity', { required: true, min: 1 })}
+            {...register('quantity', { required: true, min: type === 'ADJUST' ? 0 : 0.01 })}
             className="input"
             type="number"
-            min="1"
+            step="any"
+            min={type === 'ADJUST' ? 0 : '0.01'}
             required
             style={{ width: '100%', marginTop: '0.25rem' }}
           />

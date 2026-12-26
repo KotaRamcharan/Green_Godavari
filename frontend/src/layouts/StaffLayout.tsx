@@ -9,11 +9,11 @@ import { useAuthStore } from '@/stores';
 import { authApi } from '@/lib';
 import {
   ClipboardCheck, BookOpen,
-  LogOut, Menu, ChevronDown, KeyRound,
-  Users, CalendarCheck2, LayoutGrid,
+  LogOut, ShieldAlert, Menu, ChevronDown, KeyRound,
+  Store, CalendarCheck2,
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
-import { MobileBottomNav } from '@/components/ui';
+import { MobileBottomNav, DangerConfirmModal } from '@/components/ui';
 
 const NAV_ITEMS = [
   { to: '/staff/delivery', icon: Truck, label: 'Deliver' },
@@ -219,7 +219,7 @@ export default function StaffLayout() {
     {
       id: 'customers',
       label: 'Customers',
-      icon: Users,
+      icon: Store,
       to: '/staff/customers',
     },
     {
@@ -231,7 +231,7 @@ export default function StaffLayout() {
     {
       id: 'menu',
       label: 'Menu',
-      icon: LayoutGrid,
+      icon: Menu,
       onClick: () => setSidebarOpen(true),
     },
   ];
@@ -313,39 +313,23 @@ export default function StaffLayout() {
       <MobileBottomNav items={mobileNavItems} portal="staff" />
 
       {/* Logout Confirmation Modal */}
-      <AnimatePresence>
-        {confirmLogout && (
-          <div style={{ position: 'fixed', inset: 0, zIndex: 600, display: 'grid', placeItems: 'center', padding: '1rem' }}>
-            <motion.div
-              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              onClick={() => setConfirmLogout(false)}
-              style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', backdropFilter: 'blur(3px)' }}
-            />
-            <motion.div
-              initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }}
-              style={{
-                position: 'relative', zIndex: 1, width: '100%', maxWidth: 340,
-                background: 'var(--bg-raised, #fff)', border: '1px solid var(--border)',
-                borderRadius: 16, padding: '1.25rem', boxShadow: '0 20px 45px rgba(0,0,0,0.2)',
-                textAlign: 'center',
-              }}
-            >
-              <h3 style={{ margin: '0 0 0.4rem', fontSize: '1.05rem', fontWeight: 700 }}>Log out?</h3>
-              <p style={{ margin: '0 0 1.1rem', fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
-                You will need to sign in again to access the Staff portal.
-              </p>
-              <div style={{ display: 'flex', gap: '0.5rem' }}>
-                <button type="button" className="btn btn-outline btn-sm" style={{ flex: 1 }} onClick={() => setConfirmLogout(false)}>
-                  Cancel
-                </button>
-                <button type="button" className="btn btn-sm" style={{ flex: 1, background: '#dc2626', color: '#fff', border: 'none', fontWeight: 700 }} onClick={() => { setConfirmLogout(false); logout(); navigate('/login'); }}>
-                  Log out
-                </button>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+      <DangerConfirmModal
+        isOpen={confirmLogout}
+        eyebrow="End Session"
+        title="Log out now?"
+        description={
+          <>
+            This will end your active session and lock access to the{' '}
+            <strong style={{ color: '#FFFFFF', fontWeight: 700 }}>Staff portal</strong>{' '}
+            until you sign back in.
+          </>
+        }
+        confirmLabel="Log out"
+        icon={ShieldAlert}
+        pulse
+        onCancel={() => setConfirmLogout(false)}
+        onConfirm={() => { setConfirmLogout(false); logout(); navigate('/login'); }}
+      />
     </div>
   );
 }
