@@ -30,6 +30,8 @@ jobs:
       - name: Dump and compress database
         if: steps.check.outputs.configured == 'true'
         id: dump
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
         shell: bash
         run: |
           set -euo pipefail
@@ -39,8 +41,16 @@ jobs:
             | gzip > "$BACKUP_FILE"
           test -s "$BACKUP_FILE"
           gzip -t "$BACKUP_FILE"
-          echo "file=$BACKUP_FILE" >> "$GITHUB_OUTPUT"
-          ls -lh "$BACKUP_FILE"
+          # Never upload a readable dump. Restore: openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in FILE.enc | gunzip
+          if [ -z "$BACKUP_PASSPHRASE" ]; then
+            rm -f "$BACKUP_FILE"
+            echo "::error::Add the BACKUP_PASSPHRASE secret"
+            exit 1
+          fi
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in "$BACKUP_FILE" -out "$BACKUP_FILE.enc" -pass env:BACKUP_PASSPHRASE
+          rm -f "$BACKUP_FILE"
+          echo "file=$BACKUP_FILE.enc" >> "$GITHUB_OUTPUT"
+          ls -lh "$BACKUP_FILE.enc"
 
       - name: Upload backup artifact (30 days)
         if: steps.check.outputs.configured == 'true'

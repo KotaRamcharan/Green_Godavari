@@ -3,13 +3,30 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  AlertCircle, ArrowUp, Check, CheckCircle2, Mic, Trash2, Volume2, VolumeX, X,
+  AlertCircle, ArrowUp, Check, CheckCircle2, Mic, Pencil, RotateCcw, Trash2, Volume2, VolumeX, X,
 } from 'lucide-react';
 import api from '@/lib/api';
 import { RecordedAudio, RecorderHandle, startVoiceRecording } from '@/lib/recorder';
 
 type SavedAction = { kind: string; status: 'saved' | 'skipped' | 'error'; summary: string };
-type Turn = { role: 'user' | 'assistant'; content: string; actions?: SavedAction[] };
+type PendingConfirm = { tool: string; args: Record<string, unknown> };
+type Turn = {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  actions?: SavedAction[];
+  retryAudio?: RecordedAudio;
+  editable?: boolean;
+};
+
+let turnSeq = 0;
+const nextTurnId = () => `t_${Date.now()}_${++turnSeq}`;
+
+const stripForSpeech = (s: string) =>
+  s
+    .replace(/[*_`#>]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 
 export default function VoiceAgent() {
   const qc = useQueryClient();
@@ -21,13 +38,17 @@ export default function VoiceAgent() {
   const [voiceOut, setVoiceOut] = useState(true);
   const [state, setState] = useState<'idle' | 'listening' | 'busy'>('idle');
   const [speaking, setSpeaking] = useState(false);
+  const [heardSpeech, setHeardSpeech] = useState(false);
   const [level, setLevel] = useState(0);
   const [seconds, setSeconds] = useState(0);
   const [busyStage, setBusyStage] = useState('Understanding…');
+  const [confirm, setConfirm] = useState<PendingConfirm | null>(null);
 
   const stageRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const recorderRef = useRef<RecorderHandle | null>(null);
   const speechFallbackRef = useRef<any>(null);
+  const fallbackCancelRef = useRef(false);
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -35,6 +56,7 @@ export default function VoiceAgent() {
     return () => {
       mountedRef.current = false;
       recorderRef.current?.stop(true);
+      fallbackCancelRef.current = true;
       try { speechFallbackRef.current?.stop(); } catch { /* ignore */ }
       if ('speechSynthesis' in window) speechSynthesis.cancel();
     };
@@ -46,9 +68,11 @@ export default function VoiceAgent() {
 
   const speak = (content: string, replyLang?: string) => {
     if (!voiceOut || !('speechSynthesis' in window)) return;
+    const clean = stripForSpeech(content);
+    if (!clean) return;
     speechSynthesis.cancel();
-    const detectedLang = replyLang || (/[\u0C00-\u0C7F]/.test(content) ? 'te-IN' : 'en-IN');
-    const u = new SpeechSynthesisUtterance(content);
+    const detectedLang = replyLang || (/[\u0C00-\u0C7F]/.test(clean) ? 'te-IN' : 'en-IN');
+    const u = new SpeechSynthesisUtterance(clean);
     u.lang = detectedLang;
     const voices = speechSynthesis.getVoices();
     const match =
@@ -59,42 +83,60 @@ export default function VoiceAgent() {
     speechSynthesis.speak(u);
   };
 
-  const pushAssistant = (reply: string, replyLang?: string, actions?: SavedAction[]) => {
+  const pushAssistant = (
+    reply: string,
+    replyLang?: string,
+    actions?: SavedAction[],
+    retryAudio?: RecordedAudio,
+  ) => {
     if (!mountedRef.current) return;
-    setTurns((t) => [...t, { role: 'assistant', content: reply, actions }]);
+    setTurns((t) => [...t, { id: nextTurnId(), role: 'assistant', content: reply, actions, retryAudio }]);
     speak(reply, replyLang);
   };
 
   const sendToAgent = async (
-    payload: { text?: string; audio?: { data: string; mimeType: string } },
+    payload: { text?: string; audio?: RecordedAudio; confirm?: PendingConfirm },
     pendingLabel?: string,
   ) => {
     setText('');
+    setConfirm(null);
     setState('busy');
     setBusyStage(payload.audio ? 'Listening carefully…' : 'Working on it…');
 
     const history = turns.slice(-8).map((t) => ({ role: t.role, content: t.content.slice(0, 1500) }));
-    const placeholderIndex = pendingLabel ? turns.length : -1;
-    if (pendingLabel) {
-      setTurns((t) => [...t, { role: 'user', content: pendingLabel }]);
+    const placeholderId = pendingLabel ? nextTurnId() : null;
+    if (placeholderId && pendingLabel) {
+      setTurns((t) => [...t, { id: placeholderId, role: 'user', content: pendingLabel, editable: !payload.audio && !payload.confirm }]);
     }
 
     try {
-      const { data } = await api.post(
-        '/agent',
-        { ...payload, lang: 'auto', history },
-        { timeout: 60_000 },
-      );
+      const reqBody = payload.audio
+        ? {
+            audio: {
+              data: payload.audio.data,
+              mimeType: payload.audio.mimeType,
+              durationMs: payload.audio.durationMs,
+            },
+            lang: 'auto',
+            history,
+          }
+        : { text: payload.text, ...(payload.confirm ? { confirm: payload.confirm } : {}), lang: 'auto', history };
 
-      // Replace temporary label with the exact words the agent heard
-      if (data.heard && placeholderIndex >= 0) {
+      const { data } = await api.post('/agent', reqBody, {
+        timeout: payload.audio ? 90_000 : 45_000,
+      });
+
+      // Replace placeholder with the exact words the agent heard (and allow 1-tap editing)
+      if (data.heard && placeholderId) {
         setTurns((prev) =>
-          prev.map((turn, idx) =>
-            idx === placeholderIndex ? { ...turn, content: data.heard } : turn,
+          prev.map((turn) =>
+            turn.id === placeholderId ? { ...turn, content: data.heard, editable: true } : turn,
           ),
         );
-      } else if (data.heard && placeholderIndex < 0) {
-        setTurns((prev) => [...prev, { role: 'user', content: data.heard }]);
+      } else if (data.heard) {
+        setTurns((prev) => [...prev, { id: nextTurnId(), role: 'user', content: data.heard, editable: true }]);
+      } else if (payload.audio && placeholderId) {
+        setTurns((prev) => prev.filter((turn) => turn.id !== placeholderId));
       }
 
       pushAssistant(
@@ -103,6 +145,7 @@ export default function VoiceAgent() {
         Array.isArray(data.actions) ? data.actions : undefined,
       );
 
+      setConfirm(data.confirm ?? null);
       if (Array.isArray(data.mutatedQueries)) {
         data.mutatedQueries.forEach((key: string) => {
           qc.invalidateQueries({ queryKey: [key] });
@@ -110,12 +153,14 @@ export default function VoiceAgent() {
       }
       if (data.navigateTo) navigate(data.navigateTo);
     } catch (e: any) {
-      if (placeholderIndex >= 0 && payload.audio) {
-        setTurns((prev) => prev.filter((_, idx) => idx !== placeholderIndex));
+      if (placeholderId && payload.audio) {
+        setTurns((prev) => prev.filter((turn) => turn.id !== placeholderId));
       }
       pushAssistant(
-        e?.response?.data?.error ?? 'Connection issue. Please try again.',
+        e?.response?.data?.error ?? 'Connection issue. Tap Retry to send your recording again.',
         'en-IN',
+        undefined,
+        payload.audio,
       );
     } finally {
       if (mountedRef.current) setState('idle');
@@ -130,29 +175,45 @@ export default function VoiceAgent() {
     }
 
     let finalStr = '';
+    let latestInterim = '';
+    fallbackCancelRef.current = false;
     const rec = new SR();
     rec.lang = navigator.language?.startsWith('te') ? 'te-IN' : 'en-IN';
-    rec.continuous = false;
+    rec.continuous = true;
     rec.interimResults = true;
     speechFallbackRef.current = rec;
     setState('listening');
     setSpeaking(false);
+    setHeardSpeech(false);
 
     rec.onresult = (e: any) => {
-      let out = '';
-      for (let i = 0; i < e.results.length; i++) out += `${e.results[i][0].transcript} `;
-      finalStr = out.trim();
-      setSpeaking(Boolean(finalStr));
+      let finals = '';
+      let interim = '';
+      for (let i = 0; i < e.results.length; i++) {
+        const piece = e.results[i][0]?.transcript ?? '';
+        if (e.results[i].isFinal) finals += `${piece} `;
+        else interim += `${piece} `;
+      }
+      finalStr = finals.trim();
+      latestInterim = interim.trim();
+      const hasAny = Boolean(finalStr || latestInterim);
+      setSpeaking(hasAny);
+      if (hasAny) setHeardSpeech(true);
     };
     rec.onerror = () => {
       setState('idle');
       setSpeaking(false);
+      setHeardSpeech(false);
     };
     rec.onend = () => {
       speechFallbackRef.current = null;
       setSpeaking(false);
+      setHeardSpeech(false);
       setState('idle');
-      if (finalStr) void sendToAgent({ text: finalStr.slice(0, 4000) }, finalStr);
+      const combined = `${finalStr} ${latestInterim}`.trim();
+      if (!fallbackCancelRef.current && combined) {
+        void sendToAgent({ text: combined.slice(0, 4000) }, combined);
+      }
     };
     try { rec.start(); } catch { setState('idle'); }
   };
@@ -166,15 +227,17 @@ export default function VoiceAgent() {
 
     setState('listening');
     setSpeaking(false);
+    setHeardSpeech(false);
     setLevel(0);
     setSeconds(0);
 
     try {
       recorderRef.current = await startVoiceRecording({
-        onLevel: (lvl, isSpeaking) => {
+        onLevel: (lvl, isSpeaking, didHearSpeech) => {
           if (!mountedRef.current) return;
           setLevel(lvl);
           setSpeaking(isSpeaking);
+          if (didHearSpeech !== undefined) setHeardSpeech(didHearSpeech);
         },
         onElapsed: (sec) => {
           if (mountedRef.current) setSeconds(sec);
@@ -183,6 +246,7 @@ export default function VoiceAgent() {
           recorderRef.current = null;
           if (!mountedRef.current) return;
           setSpeaking(false);
+          setHeardSpeech(false);
           setLevel(0);
           setSeconds(0);
 
@@ -199,7 +263,7 @@ export default function VoiceAgent() {
             }
             return;
           }
-          void sendToAgent({ audio: { data: audio.data, mimeType: audio.mimeType } }, '…');
+          void sendToAgent({ audio }, '…');
         },
       });
     } catch {
@@ -215,10 +279,12 @@ export default function VoiceAgent() {
       return;
     }
     if (speechFallbackRef.current) {
+      fallbackCancelRef.current = discard;
       try { speechFallbackRef.current.stop(); } catch { /* ignore */ }
       speechFallbackRef.current = null;
       setState('idle');
       setSpeaking(false);
+      setHeardSpeech(false);
     }
   };
 
@@ -239,6 +305,7 @@ export default function VoiceAgent() {
   const handleClose = () => {
     if (state === 'listening') stopListening(true);
     if ('speechSynthesis' in window) speechSynthesis.cancel();
+    setConfirm(null);
     setOpen(false);
   };
 
@@ -249,10 +316,25 @@ export default function VoiceAgent() {
     void sendToAgent({ text: q.slice(0, 4000) }, q);
   };
 
+  const handleEditTurn = (content: string) => {
+    if (state === 'busy') return;
+    if (state === 'listening') stopListening(true);
+    setText(content);
+    window.setTimeout(() => inputRef.current?.focus(), 0);
+  };
+
+  const handleRetryAudio = (turnId: string, audio: RecordedAudio) => {
+    if (state === 'busy') return;
+    setTurns((prev) => prev.filter((t) => t.id !== turnId));
+    void sendToAgent({ audio }, '…');
+  };
+
   const statusLabel =
     state === 'listening'
       ? speaking
         ? 'Hearing you…'
+        : heardSpeech
+        ? 'Pause — keep speaking or tap Done'
         : 'Listening…'
       : state === 'busy'
       ? busyStage
@@ -328,7 +410,7 @@ export default function VoiceAgent() {
                 type="button"
                 className="gg-icon-btn"
                 aria-label="Clear chat"
-                onClick={() => setTurns([])}
+                onClick={() => { setTurns([]); setConfirm(null); }}
               >
                 <Trash2 size={15} />
               </button>
@@ -343,15 +425,37 @@ export default function VoiceAgent() {
         <div className="gg-va-stage" ref={stageRef} aria-live="polite">
           {!turns.length && state !== 'busy' && (
             <div className="gg-va-empty">
-              <p>Speak naturally in any mix of Telugu or English — I show what I heard and save entries right away.</p>
+              <p>Speak naturally in Telugu or English — I filter noise, show what I heard, and let you edit or retry.</p>
             </div>
           )}
 
-          {turns.map((t, i) => (
-            <div key={i} className="gg-turn-wrap" data-me={t.role === 'user'}>
-              <p className="gg-va-bubble" data-me={t.role === 'user'}>
-                {t.content}
-              </p>
+          {turns.map((t) => (
+            <div key={t.id} className="gg-turn-wrap" data-me={t.role === 'user'}>
+              <div className="gg-turn-row" data-me={t.role === 'user'}>
+                {t.role === 'user' && t.editable && t.content !== '…' && state !== 'busy' && (
+                  <button
+                    type="button"
+                    className="gg-mini-btn"
+                    title="Edit and resend"
+                    aria-label="Edit message"
+                    onClick={() => handleEditTurn(t.content)}
+                  >
+                    <Pencil size={12} />
+                  </button>
+                )}
+                <p className="gg-va-bubble" data-me={t.role === 'user'}>
+                  {t.content}
+                </p>
+              </div>
+              {t.retryAudio && state !== 'busy' && (
+                <button
+                  type="button"
+                  className="gg-retry-btn"
+                  onClick={() => handleRetryAudio(t.id, t.retryAudio!)}
+                >
+                  <RotateCcw size={12} /> Retry recording
+                </button>
+              )}
               {t.actions && t.actions.length > 0 && (
                 <div className="gg-actions-list">
                   {t.actions.map((a, idx) => (
@@ -426,6 +530,7 @@ export default function VoiceAgent() {
         {/* Slim Pill Text Input */}
         <div className="gg-composer">
           <input
+            ref={inputRef}
             className="input"
             placeholder="Or type a message…"
             value={text}
@@ -443,6 +548,27 @@ export default function VoiceAgent() {
             <ArrowUp size={18} strokeWidth={2.4} />
           </button>
         </div>
+        {confirm && (
+          <div className="gg-confirm" role="alertdialog" aria-label="Confirm delete">
+            <b>
+              {confirm.tool.replace(/_/g, ' ')}
+              {Object.values(confirm.args).some((v) => v != null && v !== '')
+                ? `: ${Object.values(confirm.args).filter((v) => v != null && v !== '').map(String).join(' · ')}`
+                : ''}
+              ?
+            </b>
+            <small>This cannot be undone.</small>
+            <button type="button" onClick={() => setConfirm(null)}>Cancel</button>
+            <button
+              type="button"
+              className="gg-danger"
+              disabled={state !== 'idle'}
+              onClick={() => void sendToAgent({ text: 'Confirm delete', confirm }, 'Confirm delete')}
+            >
+              Delete
+            </button>
+          </div>
+        )}
       </motion.section>
     </AnimatePresence>
   );

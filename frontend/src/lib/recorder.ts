@@ -1,6 +1,6 @@
 // Adaptive voice recorder optimized for Telugu, English & mixed speech.
-// Captures clean mono audio, adapts to room noise floor, auto-stops after silence,
-// and resamples to 16 kHz 16-bit PCM WAV (with safe raw-blob fallback).
+// Applies voice-band filtering, noise-robust VAD, soft-limited RMS normalization,
+// gentle dead-air trimming, and 16 kHz mono 16-bit PCM WAV output (with safe fallback).
 
 export interface RecordedAudio {
   data: string; // base64 (no data URL prefix)
@@ -9,7 +9,7 @@ export interface RecordedAudio {
 }
 
 export interface RecorderCallbacks {
-  onLevel: (level: number, speaking: boolean) => void;
+  onLevel: (level: number, speaking: boolean, heardSpeech?: boolean) => void;
   onElapsed: (seconds: number) => void;
   onFinish: (audio: RecordedAudio | null, reason: 'speech' | 'silence' | 'cancel' | 'error') => void;
 }
@@ -19,9 +19,10 @@ export interface RecorderHandle {
 }
 
 const TARGET_SAMPLE_RATE = 16000;
-const SILENCE_AFTER_SPEECH_MS = 2200;
-const NO_SPEECH_TIMEOUT_MS = 10000;
-const MAX_RECORDING_MS = 60000;
+const SILENCE_AFTER_SPEECH_MS = 2800; // Gives breathing room for multi-item Telugu/English lists
+const NO_SPEECH_TIMEOUT_MS = 12000;
+const MAX_RECORDING_MS = 90000;
+const MIN_SPEECH_FRAMES = 3; // ~50ms sustained energy rejects coughs/desk taps
 
 function pickMimeType(): string {
   if (typeof MediaRecorder === 'undefined') return '';
@@ -47,7 +48,51 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-function encodeWav16k(pcm: Float32Array): string {
+/** Trim excessive leading/trailing silence while keeping a 400ms consonant pad. */
+function trimDeadAir(pcm: Float32Array): Float32Array {
+  const pad = Math.round(TARGET_SAMPLE_RATE * 0.4);
+  const frameLen = Math.round(TARGET_SAMPLE_RATE * 0.02);
+  let activePeak = 0;
+  for (let i = 0; i < pcm.length; i += 4) {
+    const a = Math.abs(pcm[i]);
+    if (a > activePeak) activePeak = a;
+  }
+  const thresh = Math.max(0.008, Math.min(0.03, activePeak * 0.06));
+
+  let start = 0;
+  for (let i = 0; i < pcm.length; i += frameLen) {
+    let max = 0;
+    const end = Math.min(pcm.length, i + frameLen);
+    for (let j = i; j < end; j++) {
+      const a = Math.abs(pcm[j]);
+      if (a > max) max = a;
+    }
+    if (max >= thresh) {
+      start = Math.max(0, i - pad);
+      break;
+    }
+  }
+
+  let end = pcm.length;
+  for (let i = pcm.length - frameLen; i >= start; i -= frameLen) {
+    let max = 0;
+    const stop = Math.min(pcm.length, i + frameLen);
+    for (let j = Math.max(0, i); j < stop; j++) {
+      const a = Math.abs(pcm[j]);
+      if (a > max) max = a;
+    }
+    if (max >= thresh) {
+      end = Math.min(pcm.length, stop + pad);
+      break;
+    }
+  }
+
+  if (end - start < TARGET_SAMPLE_RATE * 0.25) return pcm;
+  return pcm.subarray(start, end);
+}
+
+function encodeWav16k(rawPcm: Float32Array): string {
+  const pcm = trimDeadAir(rawPcm);
   const buffer = new ArrayBuffer(44 + pcm.length * 2);
   const view = new DataView(buffer);
   const writeStr = (offset: number, s: string) => {
@@ -68,16 +113,34 @@ function encodeWav16k(pcm: Float32Array): string {
   writeStr(36, 'data');
   view.setUint32(40, pcm.length * 2, true);
 
-  // Soft peak normalization so quiet speakers come through crystal-clear
-  let peak = 0;
+  // Active-speech RMS normalization so quiet speakers are crystal clear
+  // even when there is a single loud tap/pop in the clip.
+  let activeSq = 0;
+  let activeCount = 0;
+  let allSq = 0;
   for (let i = 0; i < pcm.length; i++) {
-    const abs = Math.abs(pcm[i]);
-    if (abs > peak) peak = abs;
+    const s = pcm[i];
+    const sq = s * s;
+    allSq += sq;
+    if (Math.abs(s) > 0.015) {
+      activeSq += sq;
+      activeCount++;
+    }
   }
-  const gain = peak > 0.005 && peak < 0.7 ? Math.min(3.5, 0.85 / peak) : 1;
+  const refRms = activeCount > 200
+    ? Math.sqrt(activeSq / activeCount)
+    : Math.sqrt(allSq / Math.max(1, pcm.length));
+  const targetRms = 0.14;
+  const gain = refRms > 0.004 ? Math.min(5.0, Math.max(1.0, targetRms / refRms)) : 1.0;
 
   for (let i = 0; i < pcm.length; i++) {
-    const sample = Math.max(-1, Math.min(1, pcm[i] * gain));
+    let sample = pcm[i] * gain;
+    // Soft limiter above 0.85 prevents harsh clipping on loud syllables/pops
+    const abs = Math.abs(sample);
+    if (abs > 0.85) {
+      sample = Math.sign(sample) * (0.85 + 0.13 * Math.tanh((abs - 0.85) / 0.25));
+    }
+    sample = Math.max(-1, Math.min(1, sample));
     view.setInt16(44 + i * 2, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
   }
 
@@ -107,10 +170,26 @@ async function convertBlobToWav(blob: Blob): Promise<string> {
     const decoded = await decodeCtx.decodeAudioData(arrayBuf.slice(0));
     const frameCount = Math.max(1, Math.ceil(decoded.duration * TARGET_SAMPLE_RATE));
     const offline = new OfflineAudioContext(1, frameCount, TARGET_SAMPLE_RATE);
+
     const source = offline.createBufferSource();
     source.buffer = decoded;
-    source.connect(offline.destination);
+
+    // Voice-band filter: removes fan/engine rumble (<85 Hz) and high hiss (>7.8 kHz)
+    const highpass = offline.createBiquadFilter();
+    highpass.type = 'highpass';
+    highpass.frequency.value = 85;
+    highpass.Q.value = 0.707;
+
+    const lowpass = offline.createBiquadFilter();
+    lowpass.type = 'lowpass';
+    lowpass.frequency.value = 7800;
+    lowpass.Q.value = 0.707;
+
+    source.connect(highpass);
+    highpass.connect(lowpass);
+    lowpass.connect(offline.destination);
     source.start(0);
+
     const rendered = await offline.startRendering();
     return encodeWav16k(rendered.getChannelData(0));
   } finally {
@@ -141,9 +220,14 @@ export async function startVoiceRecording(callbacks: RecorderCallbacks): Promise
   let analyser: AnalyserNode | null = null;
   let sampleBuf: Float32Array<ArrayBuffer> | null = null;
   if (ctx) {
+    // Filter the VAD analyser path so low rumble doesn't inflate the noise floor
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 95;
     analyser = ctx.createAnalyser();
     analyser.fftSize = 1024;
-    ctx.createMediaStreamSource(stream).connect(analyser);
+    ctx.createMediaStreamSource(stream).connect(hp);
+    hp.connect(analyser);
     sampleBuf = new Float32Array(new ArrayBuffer(analyser.fftSize * 4));
   }
 
@@ -151,8 +235,9 @@ export async function startVoiceRecording(callbacks: RecorderCallbacks): Promise
   let stopped = false;
   let discarded = false;
   let spoke = false;
+  let consecutiveSpeech = 0;
   let lastSpeechAt = 0;
-  let noiseFloor = 0.008;
+  let noiseFloor = 0.006;
   let finished = false;
   let rafId = 0;
 
@@ -165,18 +250,21 @@ export async function startVoiceRecording(callbacks: RecorderCallbacks): Promise
     window.clearInterval(elapsedTimer);
     stream.getTracks().forEach((t) => t.stop());
     if (ctx) ctx.close().catch(() => {});
-    callbacks.onLevel(0, false);
+    callbacks.onLevel(0, false, false);
   };
 
   const stop = (cancel = false) => {
     if (stopped) return;
     stopped = true;
     discarded = cancel;
-    // If user manually stopped after talking >350ms, always attempt transcription
-    if (!cancel && performance.now() - startedAt > 350) {
+    // If user manually stopped after talking >300ms, always attempt transcription
+    if (!cancel && performance.now() - startedAt > 300) {
       spoke = true;
     }
-    if (recorder.state !== 'inactive') {
+    if (recorder.state === 'recording') {
+      try { recorder.requestData(); } catch { /* ignore */ }
+      recorder.stop();
+    } else if (recorder.state !== 'inactive') {
       recorder.stop();
     } else if (!finished) {
       finished = true;
@@ -194,21 +282,26 @@ export async function startVoiceRecording(callbacks: RecorderCallbacks): Promise
     const now = performance.now();
     const elapsed = now - startedAt;
 
-    // Adaptive ambient noise floor: calibrate smoothly during quiet moments
-    if (!spoke || rms < noiseFloor * 1.8) {
-      noiseFloor = Math.max(0.002, noiseFloor * 0.92 + rms * 0.08);
+    // Clamped adaptive noise floor — works in quiet rooms and noisy shops/kitchens
+    if (!spoke || rms < Math.max(0.02, noiseFloor * 1.9)) {
+      noiseFloor = Math.min(0.035, Math.max(0.0015, noiseFloor * 0.93 + rms * 0.07));
     }
 
-    const speechThreshold = Math.max(0.0085, noiseFloor * 2.8);
+    const speechThreshold = Math.max(0.0055, Math.min(0.075, noiseFloor * 2.5 + 0.003));
     const currentlySpeaking = rms > speechThreshold;
 
     if (currentlySpeaking) {
-      spoke = true;
-      lastSpeechAt = now;
+      consecutiveSpeech++;
+      if (consecutiveSpeech >= MIN_SPEECH_FRAMES) {
+        spoke = true;
+      }
+      if (spoke) lastSpeechAt = now;
+    } else {
+      consecutiveSpeech = 0;
     }
 
-    const normalized = Math.min(1, Math.max(0, (rms - noiseFloor * 0.8) / Math.max(0.05, speechThreshold * 4.5)));
-    callbacks.onLevel(normalized, spoke);
+    const normalized = Math.min(1, Math.max(0, (rms - noiseFloor * 0.6) / Math.max(0.04, speechThreshold * 4.2)));
+    callbacks.onLevel(normalized, currentlySpeaking, spoke);
 
     if (spoke && lastSpeechAt > 0 && now - lastSpeechAt > SILENCE_AFTER_SPEECH_MS) {
       stop(false);
@@ -242,13 +335,13 @@ export async function startVoiceRecording(callbacks: RecorderCallbacks): Promise
       callbacks.onFinish(null, 'cancel');
       return;
     }
-    if (!spoke || rawBlob.size < 800) {
+    if (!spoke || rawBlob.size < 600) {
       callbacks.onFinish(null, 'silence');
       return;
     }
 
     try {
-      // Preferred: crisp 16 kHz mono normalized PCM WAV
+      // Preferred: voice-band filtered, trimmed, RMS-normalized 16 kHz mono WAV
       const wavBase64 = await convertBlobToWav(rawBlob);
       callbacks.onFinish({ data: wavBase64, mimeType: 'audio/wav', durationMs }, 'speech');
     } catch {
@@ -262,7 +355,7 @@ export async function startVoiceRecording(callbacks: RecorderCallbacks): Promise
     }
   };
 
-  recorder.start(200);
+  recorder.start(150);
   if (analyser) rafId = requestAnimationFrame(monitor);
 
   return { stop };

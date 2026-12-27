@@ -1319,6 +1319,11 @@ hr { border: none; border-top: 1px solid var(--border); }
 .gg-va-empty p{margin:0}
 .gg-turn-wrap{display:grid;gap:0.3rem;justify-items:start}
 .gg-turn-wrap[data-me=true]{justify-items:end}
+.gg-turn-row{display:flex;align-items:center;gap:0.35rem;max-width:100%}
+.gg-turn-row[data-me=true]{justify-content:flex-end}
+.gg-mini-btn{width:26px;height:26px;padding:0;border-radius:50%;border:1px solid var(--border);background:var(--bg-base);color:var(--text-muted);display:grid;place-items:center;cursor:pointer;flex-shrink:0;transition:color .15s,border-color .15s}
+.gg-mini-btn:hover{color:var(--text-primary);border-color:var(--border-strong)}
+.gg-retry-btn{display:inline-flex;align-items:center;gap:0.3rem;padding:0.3rem 0.65rem;border-radius:99px;border:1px solid var(--error-border);background:var(--error-bg);color:var(--error);font:inherit;font-size:0.74rem;font-weight:600;cursor:pointer}
 .gg-va-bubble{margin:0;padding:0.65rem 0.95rem;border-radius:18px 18px 18px 6px;background:var(--bg-overlay);color:var(--text-primary);font-size:0.88rem;line-height:1.48;max-width:92%;word-break:break-word}
 .gg-va-bubble[data-me=true]{border-radius:18px 18px 6px 18px;background:var(--accent);color:#fff;font-weight:500}
 .gg-actions-list{display:grid;gap:0.25rem;width:100%}
@@ -1349,3 +1354,12 @@ hr { border: none; border-top: 1px solid var(--border); }
 .gg-composer .input{flex:1;min-height:38px;border:0!important;box-shadow:none!important;background:transparent!important;padding:0!important;font-size:0.86rem}
 .gg-send-btn{width:38px;height:38px;padding:0;border-radius:50%;border:0;background:var(--accent);color:#fff;display:grid;place-items:center;flex-shrink:0;cursor:pointer;transition:opacity .15s,transform .15s}
 .gg-send-btn:disabled{opacity:.38;cursor:not-allowed}
+
+.gg-confirm{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;justify-content:flex-end;padding:.75rem;border:1px solid #C0392B;border-radius:14px;background:var(--error-bg)}
+.gg-confirm b,.gg-confirm small{width:100%}.gg-confirm button{min-height:40px;padding:0 1.2rem;border-radius:99px;border:1px solid var(--border);background:#fff;color:#14261C;cursor:pointer}
+.gg-confirm .gg-danger{background:#B02A1F;border-color:#B02A1F;color:#fff}
+/* Keep Save above the bottom bar and beside the mic on phones */
+@media(max-width:768px){
+  .gg-deliver-save{position:fixed!important;left:12px;width:calc(100% - 100px)!important;bottom:calc(92px + env(safe-area-inset-bottom,0px))!important;z-index:250}
+  .page-body:has(.gg-deliver-save){padding-bottom:180px}
+}

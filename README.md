@@ -1,282 +1,362 @@
-# Green Godavari — Enterprise Business Management System
+<p align="center"><img src="docs/images/banner.svg" alt="Green Godavari: deliveries, accounts and staff, in one place" width="100%"></p>
 
-A production-grade, multi-tenant business operations platform designed for Indian retail enterprises, manufacturing units, hotels, and agricultural supply chains. Green Godavari streamlines daily operations with customer ledger accounting, owner-exclusive attendance tracking, automated payroll, inventory management, and UPI-integrated invoicing.
+<p align="center">
+  <code>React&nbsp;18</code> &nbsp;
+  <code>TypeScript&nbsp;5</code> &nbsp;
+  <code>Node.js&nbsp;22</code> &nbsp;
+  <code>PostgreSQL&nbsp;/&nbsp;Prisma&nbsp;5</code> &nbsp;
+  <code>Android&nbsp;/&nbsp;Capacitor&nbsp;8</code> &nbsp;
+  <code>Google&nbsp;Gemini</code> &nbsp;
+  <code>MIT&nbsp;License</code>
+</p>
+
+<p align="center">
+  <b>Run a food delivery business from one app.</b><br>
+  Staff record each delivery in a few taps or by speaking. The owner sees money, people and stock in one place.
+</p>
+
+<p align="center">
+  <a href="#a-look-inside">Screens</a> &nbsp;·&nbsp;
+  <a href="#voice-assistant">Voice</a> &nbsp;·&nbsp;
+  <a href="#architecture">Architecture</a> &nbsp;·&nbsp;
+  <a href="#quick-start">Quick start</a> &nbsp;·&nbsp;
+  <a href="#deployment">Deployment</a> &nbsp;·&nbsp;
+  <a href="#operations">Operations</a>
+</p>
 
 ---
 
-## 🗂 Project Structure
+## Highlights
 
+<table>
+<tr>
+<td width="33%" valign="top"><h3>🚚 One-screen delivery</h3>Pick the hotel or shop, reuse the last quantities and prices, enter the money collected, save.</td>
+<td width="33%" valign="top"><h3>📒 Living accounts</h3>Every bill and payment updates the customer's balance, with cards, table and calendar views.</td>
+<td width="33%" valign="top"><h3>🎙️ Telugu and English voice</h3>Ask for a balance or record a whole round of deliveries just by speaking.</td>
+</tr>
+<tr>
+<td valign="top"><h3>📄 PDF statements</h3>A branded account statement for any hotel or shop, ready to send.</td>
+<td valign="top"><h3>👥 Staff and payroll</h3>Accounts, attendance, working days, and full, partial or advance salary payments.</td>
+<td valign="top"><h3>🔐 Owner in control</h3>Only the owner decides whether staff see hotels, shops or stock.</td>
+</tr>
+</table>
+
+## A look inside
+
+<p align="center"><img src="docs/images/mobile.png" alt="Staff delivery entry, customer list and PDF statement" width="100%"></p>
+<p align="center"><sub>Staff delivery entry · Customer accounts · PDF statement</sub></p>
+
+<p align="center"><img src="docs/images/dashboard.png" alt="Owner dashboard" width="100%"></p>
+<p align="center"><sub>Owner dashboard</sub></p>
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/accounts.png" alt="Customer accounts"></td>
+<td width="50%"><img src="docs/images/login.png" alt="Sign-in page"></td>
+</tr>
+<tr>
+<td align="center"><sub>Customer accounts</sub></td>
+<td align="center"><sub>Sign in</sub></td>
+</tr>
+</table>
+
+<p align="center"><sub>All screenshots use made-up sample data.</sub></p>
+
+## A day with Green Godavari
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor S as Staff
+    participant App as Phone app
+    participant API as API
+    participant DB as PostgreSQL
+    actor O as Owner
+    S->>App: Choose the hotel or shop
+    App-->>S: Last items and prices
+    S->>App: Pieces and money collected
+    App->>API: Bill (DEBIT) and payment (CREDIT)
+    API->>DB: Save entry and update balance
+    API-->>App: Saved
+    O->>API: Open dashboard
+    API-->>O: Today's entries, collections and dues
 ```
-greengodavari/
-├── backend/                  # Node.js 20 + Express + TypeScript + Prisma ORM
-│   ├── src/
-│   │   ├── lib/              # Prisma, Redis, JWT, email OTP, CORS, env validation, logger, Swagger
-│   │   ├── middleware/       # JWT auth & role guards
-│   │   ├── routes/           # REST endpoints (/api/v1/*)
-│   │   ├── socket.ts         # Socket.io presence & account revocation
-│   │   └── index.ts          # Express server entry point
-│   ├── prisma/
-│   │   └── schema.prisma     # PostgreSQL schema & indexes
-│   └── package.json          # greengodavari-backend
-├── frontend/                 # React 18 + Vite + TypeScript + Tailwind CSS
-│   ├── src/
-│   │   ├── components/       # VoiceAgent & shared UI primitives (Modal, Calendar, Loader, Choice, MobileBottomNav, InstallAppPrompt)
-│   │   ├── features/         # Domain modules: ledger (incl. PDF statement), staff, inventory, attendance
-│   │   ├── layouts/          # AuthLayout, OwnerLayout, StaffLayout
-│   │   ├── lib/              # API client, socket client, voice recorder, PDF report, workingDays, utils
-│   │   ├── pages/            # Thin route pages: auth, owner, staff
-│   │   ├── routes/           # AppRoutes & ProtectedRoute
-│   │   ├── stores/           # Zustand authStore
-│   │   └── types/            # Shared TypeScript interfaces
-│   ├── android/              # Capacitor 8 native Android wrapper (com.greengodavari.app)
-│   └── package.json          # greengodavari-frontend
-├── docker-compose.yml        # Multi-container orchestration (PostgreSQL, Redis, API, Web)
-├── render.yaml               # Cloud deployment blueprint
-├── package.json              # Root scripts runner
-└── README.md
+
+> **Balance convention:** a `DEBIT` is a bill and a `CREDIT` is money received. A negative customer balance means the customer owes money.
+
+## Voice assistant
+
+Tap the microphone in either portal and talk naturally, in Telugu, English or a mix.
+
+| Say something like | What happens |
+|---|---|
+| “How much does Sample Grand Hotel owe?” | Replies with the amount due |
+| “How much was collected today?” | Replies with today's collections |
+| “100 puri at ₹5 each for Sample Tiffin Centre, ₹300 paid” | Records the bill and the payment |
+| “Who owes the most?” | Lists the largest dues |
+| “Open the customers page” | Opens that screen |
+
+```mermaid
+flowchart LR
+    V([Speak]) --> R[Record audio]
+    R --> A[API: /agent]
+    A --> G[Gemini: transcribe and decide]
+    G <--> T[Business tools, checked against the user's role]
+    T <--> DB[(Database)]
+    G --> P([Reply on screen and aloud])
 ```
 
----
+> [!WARNING]
+> The assistant **saves immediately, without a confirmation step**. For the owner this includes permanent deletion of customers (with their ledger), staff (with attendance and salary records) and other records. Check what it reports after every command.
 
-## ✨ Features
+It needs `GEMINI_API_KEY` on the server. Recordings, transcripts and the business data needed to answer are sent to Google Gemini, and the browser's own speech recognition may also be used. Without a key, the rest of the app still works.
 
-### 👥 Dual-Portal System
-| Feature | Owner Portal | Staff Portal |
-|---|---|---|
-| Color Palette | Leaf Green `#3E781D` | Forest Green `#2E7D32` |
-| Comprehensive Ledger Access | ✅ Full Read/Write | ❌ Restricted |
-| Manage Staff Accounts | ✅ Full Control | ❌ View Only |
-| Manual Attendance Marking | ✅ Owner Only | ❌ View Only |
-| Personal Profile & Payslips | ✅ | ✅ |
-| Module-Level Permissions | Dynamic Granular Grant | Role-Restricted |
+## Roles and permissions
 
-### 📍 Attendance & Staff Operations
-- **Owner Manual Desk**: Dedicated attendance entry desk with date pickers, hours, and custom shift notes (marked exclusively by the business owner).
-- **1-Click Staff Roster**: Fast status toggles (`Present`, `Half-Day`, `Leave`, `Absent`) and bulk mark all active staff as present.
-- **Monthly Working Days Portal**: Configurable standard & custom working days per calendar month.
-- **Auto Salary Deductions**: Absent, late, and half-day penalties plus flexible partial/advance salary payouts.
+| Capability | Owner | Staff |
+|---|:---:|:---:|
+| Deliveries and payments | ✅ | Permitted categories |
+| PDF statements | ✅ | Permitted categories |
+| View stock | ✅ | With `inventory` |
+| Change stock | ✅ | ❌ |
+| Mark attendance | ✅ | ❌ (views own) |
+| Manage staff, payroll, permissions | ✅ | ❌ |
+| Delete records | ✅ | ❌ |
 
-### 📒 Customer Accounts & Digital Ledger
-- **Digital Running-Balance Ledger**: Instant credit/debit accounting per customer, shop, hotel, or distributor.
-- **City & Village Search**: Multi-attribute lookup allowing instant filtering by customer name, phone, village, or city.
-- **Optimized B-Tree Indexing**: Database indexes on `[businessId, date]`, `[businessId, customerId]`, and `[businessId, village, city]` for sub-millisecond query execution.
-- **WhatsApp & SMS Reminders**: Automated payment reminders with pending balances and payment links.
-- **PDF Statements**: Downloadable transaction statements and account summaries.
+Accounts are `OWNER`, `ADMIN` (treated as owner) or `STAFF`. The owner grants access under **Settings → Permission Engine**. The API enforces `hotels`, `shops` and `inventory`.
 
-### 🧾 Invoicing & Payments
-- **Tax & Non-Tax Invoicing**: Multi-line item invoices with auto-calculated discounts, GST, and totals.
-- **Integrated UPI Payments**: Dynamic UPI payment URLs and QR codes (`greengodavari@upi`) with deep links for GPay, PhonePe, and Paytm.
-- **Payment Reconciliation**: One-click settlement status tracking (Paid, Partial, Overdue).
+> [!NOTE]
+> The `invoices`, `reports` and `attendance` switches are saved but **not yet enforced**.
 
-### ⚙️ Architecture & Security
-- **Relational Integrity**: PostgreSQL with Prisma ORM and 12 strategic performance indexes.
-- **High-Speed Caching**: L1 in-memory + optional Redis L2 caching for dashboard metrics and API responses.
-- **Authentication**: JWT access & refresh token rotation with Resend email OTP forgot-password recovery.
-- **Interactive Documentation**: Swagger/OpenAPI 3.0 specification available at `/api/docs`.
+## Architecture
 
----
+```mermaid
+flowchart TB
+    subgraph Clients
+        W[Web app and PWA]
+        M[Android app]
+    end
+    subgraph Server
+        API[Express API]
+        S[Socket.io: presence and access revocation]
+    end
+    subgraph Services
+        DB[(PostgreSQL)]
+        R[(Redis, optional)]
+        G[Google Gemini]
+        E[Resend email]
+    end
+    W --> API
+    M --> API
+    W <--> S
+    M <--> S
+    API --> DB
+    API -.-> R
+    API -.-> G
+    API -.-> E
+```
 
-## 🚀 Quick Start
+| Layer | Technology |
+|---|---|
+| Web | React 18, TypeScript, Vite 5, Tailwind CSS, TanStack Query, Zustand, Framer Motion |
+| Mobile | Capacitor 8, Android 7.0 (API 24) and newer |
+| API | Node.js, Express 4, TypeScript, Zod, Socket.io, Winston |
+| Data | PostgreSQL, Prisma 5, optional Redis with an in-memory cache |
+| Security | JWT access and refresh tokens, bcrypt, Helmet, CORS allow-list, rate limiting |
 
-### Prerequisites
-- **Node.js**: v20 or higher
-- **PostgreSQL**: v15 or higher (or cloud provider like Neon.tech / Supabase)
-- **Redis**: v7 or higher (or Upstash Redis)
-- **Docker & Docker Compose** (Optional, for containerized local development)
+### Core data model
 
-### 1. Clone & Install
+```mermaid
+erDiagram
+    Business ||--o{ User : employs
+    Business ||--o{ Customer : serves
+    Business ||--o{ InventoryItem : stocks
+    Customer ||--o{ LedgerEntry : has
+    Customer ||--o{ Invoice : receives
+    Invoice ||--o{ InvoiceLineItem : contains
+    User ||--o{ Attendance : records
+    User ||--o{ SalaryPayment : "is paid"
+    InventoryItem ||--o{ StockMovement : moves
+```
+
+The full schema is in [`backend/prisma/schema.prisma`](backend/prisma/schema.prisma).
+
+### Repository layout
+
+```text
+.
+├── backend/
+│   ├── prisma/schema.prisma   # Data model
+│   └── src/
+│       ├── routes/            # REST endpoints
+│       ├── middleware/        # Authentication and role guards
+│       ├── lib/               # Access rules, JWT, cache, email, logging
+│       └── index.ts           # Server entry point
+├── frontend/
+│   ├── src/                   # pages, features, components, lib
+│   └── android/               # Capacitor Android project
+├── docs/images/               # README artwork
+├── .github/workflows/         # Preview database and nightly backup
+├── docker-compose.yml
+└── render.yaml
+```
+
+## Quick start
+
+**Prerequisites:** Node.js 22 or newer (required by the Capacitor 8 CLI), PostgreSQL, and optionally Redis.
 
 ```bash
-git clone https://github.com/your-org/greengodavari.git
-cd greengodavari
+git clone https://github.com/KotaRamcharan/Green_Godavari.git
+cd Green_Godavari
+npm install            # root tools
+npm run install:all    # frontend and backend
 
-# Copy environment variables
-cp .env.example .env
-
-# Install dependencies for both frontend and backend
-npm run install:all
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env
 ```
 
-### 2. Environment Configuration
+In `backend/.env`, set `DATABASE_URL`, `DIRECT_URL` (the same value for a local database) and two different JWT secrets of at least 32 characters. Then create the tables and start both apps:
 
-Create or modify `.env` in the root and in `backend/.env`:
+```bash
+(cd backend && npx prisma db push)
+npm run dev
+```
+
+| Service | URL |
+|---|---|
+| Web app | http://localhost:5173 |
+| API health | http://localhost:4000/health |
+| Swagger UI | http://localhost:4000/api/docs |
+
+**First sign-in:** open `/register` to create the business and its owner. Add staff from the **Staff** screen; each receives a temporary password that must be changed at first sign-in. Sign in with an email address or mobile number.
+
+### With Docker (development)
+
+Add these to a root `.env` (copy `.env.example` first):
 
 ```env
-# Database & Cache
-DATABASE_URL="postgresql://[USER]:[YOUR-PASSWORD]@localhost:5432/greengodavari_db?schema=public"
-DIRECT_URL="postgresql://[USER]:[YOUR-PASSWORD]@localhost:5432/greengodavari_db?schema=public"
-REDIS_URL="redis://localhost:6379"
-
-# Security (min 32 chars each, must be different)
-JWT_SECRET="your-jwt-secret-min-32-chars"
-JWT_REFRESH_SECRET="your-refresh-secret-min-32-chars"
-
-# Server Configuration
-PORT=4000
-NODE_ENV=development
-CORS_ORIGINS="http://localhost:5173,http://localhost:5174"
-
-# Optional Free-Tier Services
-SENTRY_DSN=""
-RESEND_API_KEY=""
-EMAIL_FROM="Green Godavari <onboarding@resend.dev>"
-GEMINI_API_KEY=""
-AGENT_MODEL="gemini-3.5-flash-lite"
+POSTGRES_PASSWORD=choose-a-password
+DIRECT_URL=postgresql://greengodavari_user:choose-a-password@postgres:5432/greengodavari_db
+VITE_API_URL=http://localhost:4000/api/v1
 ```
-
-### 3. Initialize Database
 
 ```bash
-# Generate Prisma Client
-npm run db:generate
-
-# Run Database Migrations
-npm run db:migrate
+docker compose up -d
+docker compose exec api npx prisma db push
+docker compose restart api
 ```
 
-### 4. Run Development Servers
+## Configuration
 
-```bash
-# Concurrently start both Backend API (port 4000) and Frontend (port 5173)
-npm run dev
+### API (`backend/.env`)
 
-# Or run them in separate terminals:
-npm run dev:backend
-npm run dev:frontend
+| Variable | Required | Default | Purpose |
+|---|---|---|---|
+| `DATABASE_URL` | Yes | | PostgreSQL connection (pooled in production) |
+| `DIRECT_URL` | Yes | | Direct connection used by Prisma |
+| `JWT_SECRET` | Yes | | Signs access tokens |
+| `JWT_REFRESH_SECRET` | Yes | | Signs refresh tokens; must differ |
+| `JWT_EXPIRES_IN` / `JWT_REFRESH_EXPIRES_IN` | | `15m` / `7d` | Token lifetimes |
+| `PORT` | | `4000` | API port |
+| `NODE_ENV` | | | Use `production` when deployed |
+| `CORS_ORIGINS` | In production | localhost ports | Comma-separated origins. `*.vercel.app` and `*.onrender.com` are always accepted |
+| `REDIS_URL` / `REDIS_PASSWORD` | | `redis://localhost:6379` | Shared cache; the API runs without it |
+| `RATE_LIMIT_WINDOW_MS` / `RATE_LIMIT_MAX` | | `60000` / `100` | General API rate limit |
+| `UPI_VPA` | **Set it** | `greengodavari@upi` | Account that receives UPI payment links |
+| `RESEND_API_KEY` / `EMAIL_FROM` | | | Password reset codes by email |
+| `GEMINI_API_KEY` | | | Voice assistant |
+| `AGENT_MODEL` | | `gemini-3.5-flash-lite` | Preferred model; the server has fallbacks |
+| `SENTRY_DSN` | | | Error reporting |
+
+### Web (`frontend/.env`)
+
+| Variable | Purpose |
+|---|---|
+| `VITE_API_URL` | API base URL, ending in `/api/v1` |
+| `VITE_SOCKET_URL` | API origin for Socket.io |
+| `VITE_SENTRY_DSN` | Error reporting (optional) |
+
+Everything prefixed `VITE_` is visible in the browser. Never put a secret there.
+
+## API
+
+All paths start with `/api/v1`. Send `Authorization: Bearer <token>` except on sign-up, sign-in, refresh and password reset.
+
+| Group | Main routes | Access |
+|---|---|---|
+| `/auth` | `register`, `login`, `refresh`, `logout`, `me`, `change-password`, `forgot-password`, `reset-password` | Public or signed in |
+| `/users` | List, create, update, deactivate, reset password, delete | Mostly owner |
+| `/ledger` | Entries, `customers`, `balance/:id`, `statement/:id`, `send-reminder/:id` | Signed in; deletes and reminders are owner only |
+| `/attendance` | List, `summary/:staffId`, `mark`, `bulk-mark`, `override` | Changes are owner only |
+| `/inventory` | List, `low-stock`, `history`, create, `:id/stock` | Read with permission; changes owner only |
+| `/payroll` | `summary`, `payments`, `my-payments`, `calculate/:staffId` | Owner, plus own records |
+| `/invoices` | Create, status, payments, `:id/upi-link` | Changes are owner only |
+| `/dashboard` | `overview`, `revenue-trend` | Owner |
+| `/business`, `/permissions` | Settings, branches, working days, permissions | Owner |
+| `/agent` | Voice assistant | Signed in, rate limited |
+
+Sign-in, registration and password reset are limited to 10 attempts per 15 minutes.
+
+## Deployment
+
+The included setup is **API on Render, web on Vercel, PostgreSQL on Neon or Supabase**.
+
+```mermaid
+flowchart LR
+    U([Browser or Android app]) --> V[Vercel: web app]
+    U --> R[Render: API]
+    R --> P[(Neon or Supabase)]
 ```
 
-Visit:
-- **Green Godavari Web App**: `http://localhost:5173`
-- **Interactive Swagger API Docs**: `http://localhost:4000/api/docs`
-- **System Health Endpoint**: `http://localhost:4000/health`
+1. Create the database and apply the schema from your machine, with the production URLs: `cd backend && npx prisma db push`.
+2. Deploy the API with the `render.yaml` blueprint and fill in the variables marked `sync: false`.
+3. Deploy `frontend/` to Vercel and set `VITE_API_URL` and `VITE_SOCKET_URL`.
+4. Set `CORS_ORIGINS` on the API to your web address, plus `https://localhost` if you use the Android app.
 
----
+Both Dockerfiles end with a development stage, so build production images with `--target production`.
 
-## 🐳 Docker Deployment
+## Android app
 
-Run the complete container stack (PostgreSQL, Redis, API, Web):
+Set `VITE_API_URL` and `VITE_SOCKET_URL` in `frontend/.env` to your **deployed HTTPS API** before building, and include `https://localhost` in the API's `CORS_ORIGINS`.
 
-```bash
-# Launch containers in detached mode
-npm run docker:up
-
-# Run migrations inside the API container
-docker exec -it greengodavari_api npx prisma migrate deploy
-
-# Stop all containers
-npm run docker:down
-```
-
-Container names:
-- Database: `greengodavari_postgres`
-- Cache: `greengodavari_redis`
-- API Backend: `greengodavari_api`
-- Frontend Web: `greengodavari_web`
-
----
-
-## 🔌 Core API Endpoints
-
-The API is fully documented via OpenAPI / Swagger at `http://localhost:4000/api/docs`.
-
-### Authentication & Security
-| Method | Endpoint | Description |
-|---|---|---|
-| `POST` | `/api/v1/auth/register` | Register a new business owner |
-| `POST` | `/api/v1/auth/login` | Authenticate user |
-| `POST` | `/api/v1/auth/refresh` | Refresh expired access token |
-| `POST` | `/api/v1/auth/forgot-password` | Send 6-digit email OTP via Resend |
-| `POST` | `/api/v1/auth/reset-password` | Reset password with verified OTP |
-
-### Attendance Management (Owner Only)
-| Method | Endpoint | Description |
-|---|---|---|
-| `GET` | `/api/v1/attendance` | List attendance records with date filtering |
-| `POST` | `/api/v1/attendance/mark` | Record single staff member attendance |
-| `POST` | `/api/v1/attendance/override` | Manual override of existing attendance records |
-| `POST` | `/api/v1/attendance/bulk-mark` | Bulk mark all active staff as Present |
-| `DELETE` | `/api/v1/attendance/:id` | Remove attendance record |
-
-### Customer Accounts & Ledger
-| Method | Endpoint | Description |
-|---|---|---|
-| `GET` | `/api/v1/ledger` | Search and filter ledger entries with running balance |
-| `POST` | `/api/v1/ledger` | Create new credit or debit entry |
-| `GET` | `/api/v1/ledger/statement/:id` | Generate account statement for customer |
-| `POST` | `/api/v1/ledger/send-reminder/:id` | Dispatch payment reminder via SMS & WhatsApp |
-
-### Invoices & Billing
-| Method | Endpoint | Description |
-|---|---|---|
-| `POST` | `/api/v1/invoices` | Generate invoice with tax and line items |
-| `GET` | `/api/v1/invoices/:id/upi-link` | Generate UPI intent URI and QR payload |
-| `POST` | `/api/v1/invoices/:id/payment` | Record payment settlement against invoice |
-
-### Dashboard & Analytics
-| Method | Endpoint | Description |
-|---|---|---|
-| `GET` | `/api/v1/dashboard/overview` | Real-time business revenue, receivables, and staff metrics |
-| `GET` | `/api/v1/dashboard/revenue-trend` | 6-month historical revenue vs expense analytics |
-
-### Payroll Operations
-| Method | Endpoint | Description |
-|---|---|---|
-| `GET` | `/api/v1/payroll/summary` | Monthly earnings, paid totals, and pending balance per staff |
-| `POST` | `/api/v1/payroll/payments` | Record partial or advance salary payout |
-
----
-
-## 📱 Mobile App (Capacitor / Android PWA)
-
-Green Godavari includes a native Android wrapper powered by Capacitor:
-- **Application ID**: `com.greengodavari.app`
-- **Native Project**: Located in `frontend/android/`
-- **PWA Capabilities**: Service Worker with offline caching for offline-resilient operations in remote areas.
-
-To build the native Android application:
 ```bash
 cd frontend
 npm run build
 npx cap sync android
-npx cap open android
+npx cap open android   # build the APK in Android Studio
 ```
 
----
+## Operations
 
-## 🌐 Production Reverse Proxy (Nginx)
+| Workflow | What it does |
+|---|---|
+| `db-backup.yml` | Nightly `pg_dump`, stored as a workflow artifact for 30 days. Runs when a `DATABASE_URL` or `DIRECT_URL` secret is set |
+| `neon-preview.yml` | Creates a Neon database branch per pull request (currently failing, see below) |
 
-```nginx
-server {
-    listen 80;
-    server_name greengodavari.yourdomain.com;
-    
-    # API Endpoints
-    location /api {
-        proxy_pass http://localhost:4000;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-    }
+> [!CAUTION]
+> A backup is a **complete copy of the database**. Only enable this workflow in a **private** repository, or encrypt the dump before uploading it.
 
-    # WebSocket for Real-Time Updates
-    location /socket.io {
-        proxy_pass http://localhost:4000;
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection "upgrade";
-    }
+To restore, test on an empty database first. This **drops and recreates** objects:
 
-    # Frontend Single Page App
-    location / {
-        proxy_pass http://localhost:5173;
-        proxy_set_header Host $host;
-    }
-}
+```bash
+gunzip -c greengodavari-backup-*.sql.gz | psql "$TARGET_DATABASE_URL"
 ```
 
----
+## Known limitations
 
-## 📄 License
+- No Prisma migrations are committed; schema changes use `prisma db push`.
+- No automated tests. The `lint` scripts have no ESLint configuration.
+- `neon-preview.yml` needs a root lock file for `npm ci`, and runs `prisma migrate dev`, which is not suited to CI.
+- Invoices have an API but no screens.
+- Payment reminders open a prepared WhatsApp message; they are not sent automatically.
+- Offline support is limited to recently cached reads; changes need a connection.
 
-MIT © 2025 Green Godavari. All rights reserved. Built with ❤️ for Indian businesses.
+## Contributing
+
+Work on a feature branch, open a pull request into `improvements`, test it with non-production data, then merge `improvements` into `main`. Never commit `.env` files or keys.
+
+## License
+
+MIT © 2025 Green Godavari.
+
+<p align="center"><sub>Named for the Godavari and the arch bridge in the logo.</sub></p>
