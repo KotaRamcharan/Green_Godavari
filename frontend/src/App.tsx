@@ -7,12 +7,12 @@ export default function App() {
   const { user, accessToken } = useAuthStore();
 
   useEffect(() => {
-    if (accessToken && user) {
+    if (accessToken && user?.role) {
       // Set portal theme dataset on root
       document.body.dataset.portal = user.role === 'OWNER' ? 'owner' : 'staff';
       initSocket(accessToken);
     }
-  }, [accessToken, user]);
+  }, [accessToken, user?.role]);
 
   return <AppRoutes />;
 }

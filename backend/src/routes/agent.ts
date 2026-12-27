@@ -7,6 +7,7 @@ import { revokeAllUserTokens } from '../lib/jwt';
 import { authenticate, AuthRequest } from '../middleware/auth';
 import { cacheDel, cacheDelPattern, cacheSet } from '../lib/redis';
 import { recomputeCustomerBalances } from '../lib/ledger';
+import { getTodayIstStr } from '../lib/date';
 import { logger } from '../lib/logger';
 import { disconnectUser } from '../socket';
 
@@ -119,7 +120,7 @@ function matchByName<T>(list: T[], query: string, getName: (item: T) => string):
   return { matches: contains.length ? contains : starts };
 }
 
-const getTodayIST = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+const getTodayIST = getTodayIstStr;
 
 const functionDeclarations = [
   {

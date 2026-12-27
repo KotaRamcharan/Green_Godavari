@@ -1,4 +1,3 @@
-import { jsPDF } from 'jspdf';
 import { Capacitor } from '@capacitor/core';
 import { ledgerApi } from './api';
 
@@ -140,6 +139,7 @@ export async function downloadReport(customerId: string, period: Period) {
     y += h;
   });
 
+  const { jsPDF } = await import('jspdf');
   const doc = new jsPDF({ unit: 'px', format: [W, H], compress: true });
   pages.forEach((p, i) => {
     g = p;

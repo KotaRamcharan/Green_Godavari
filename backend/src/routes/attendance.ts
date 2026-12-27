@@ -4,6 +4,7 @@ import { AttendanceStatus } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { authenticate, requireOwner, AuthRequest } from '../middleware/auth';
 import { cacheGet, cacheSet, cacheDelPattern } from '../lib/redis';
+import { getTodayIstStr } from '../lib/date';
 
 const router = Router();
 router.use(authenticate);
@@ -12,14 +13,8 @@ router.use(authenticate);
 const STATUS_ENUM = z.enum(['PRESENT', 'ABSENT', 'LATE', 'HALF_DAY', 'LEAVE']);
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** Returns today's YYYY-MM-DD in IST/local server time. */
-function todayDateStr(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
+/** Returns today's YYYY-MM-DD in Asia/Kolkata regardless of server timezone. */
+const todayDateStr = getTodayIstStr;
 
 /**
  * Parses a YYYY-MM-DD (or ISO string) deterministically into UTC midnight

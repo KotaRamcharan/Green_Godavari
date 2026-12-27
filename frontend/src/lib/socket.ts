@@ -4,7 +4,7 @@ import { useAuthStore } from '@/stores';
 let socket: Socket | null = null;
 
 export function initSocket(token: string): Socket {
-  if (socket?.connected) return socket;
+  if (socket) return socket;
 
   socket = io(import.meta.env.VITE_SOCKET_URL || '', {
     auth: { token },

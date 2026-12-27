@@ -67,9 +67,9 @@ export async function cacheGet<T>(key: string): Promise<T | null> {
     memoryCache.delete(key);
   }
 
-  // 2. L2 Redis hit
+  // 2. L2 Redis hit (only when connected — skips dead socket instantly)
   try {
-    if (!redis) return null;
+    if (!redis || redis.status !== 'ready') return null;
     const val = await redis.get(key);
     if (!val) return null;
     const parsed = JSON.parse(val) as T;
@@ -87,13 +87,13 @@ export async function cacheSet(key: string, value: unknown, ttlSeconds = 300): P
   memoryCache.set(key, { val: value, expiresAt: Date.now() + memTtl * 1000 });
 
   // Set L2 Redis (non-blocking)
-  if (!redis) return;
+  if (!redis || redis.status !== 'ready') return;
   redis.set(key, JSON.stringify(value), 'EX', ttlSeconds).catch(() => {});
 }
 
 export async function cacheDel(key: string): Promise<void> {
   memoryCache.delete(key);
-  if (!redis) return;
+  if (!redis || redis.status !== 'ready') return;
   redis.del(key).catch(() => {});
 }
 
@@ -108,7 +108,7 @@ export async function cacheDelPattern(pattern: string): Promise<void> {
   }
 
   // 2. Purge from Redis using non-blocking scan
-  if (!redis) return;
+  if (!redis || redis.status !== 'ready') return;
   try {
     const stream = redis.scanStream({ match: pattern, count: 100 });
     stream.on('data', (keys: string[]) => {

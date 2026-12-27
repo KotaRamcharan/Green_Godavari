@@ -43,7 +43,11 @@ export default function StaffLayout() {
   useEffect(() => {
     authApi.me().then((r) => {
       if (Array.isArray(r.data?.permissions)) {
-        updateUser({ permissions: r.data.permissions });
+        const next = [...r.data.permissions].sort();
+        const curr = [...(useAuthStore.getState().user?.permissions || [])].sort();
+        if (JSON.stringify(next) !== JSON.stringify(curr)) {
+          updateUser({ permissions: r.data.permissions });
+        }
       }
     }).catch(() => {});
   }, [updateUser]);

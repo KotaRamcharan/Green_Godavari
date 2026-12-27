@@ -2,6 +2,7 @@ import { Router, Response } from 'express';
 import { prisma } from '../lib/prisma';
 import { authenticate, requireOwner, AuthRequest } from '../middleware/auth';
 import { cacheGet, cacheSet } from '../lib/redis';
+import { getIstDayBoundsUtc, getIstMonthBoundsUtc } from '../lib/date';
 
 const router = Router();
 router.use(authenticate, requireOwner);
@@ -19,13 +20,8 @@ router.get('/overview', async (req: AuthRequest, res: Response) => {
   const cached = await cacheGet(cacheKey);
   if (cached) return res.json(cached);
 
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const todayIstStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
-  const todayStartUtc = new Date(`${todayIstStr}T00:00:00.000Z`);
-  const todayEndUtc = new Date(todayStartUtc.getTime() + 86_400_000);
-  const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
-  const monthEnd = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+  const { start: todayStartUtc, end: todayEndUtc } = getIstDayBoundsUtc();
+  const { start: monthStart, end: monthEnd } = getIstMonthBoundsUtc();
 
   const [
     totalStaff,
@@ -38,17 +34,17 @@ router.get('/overview', async (req: AuthRequest, res: Response) => {
     todayDebitAgg,
   ] = await Promise.all([
     prisma.user.count({ where: { businessId: bizId, isActive: true, role: 'STAFF' } }),
-    prisma.attendance.count({ where: { date: today, status: 'PRESENT', staff: { businessId: bizId } } }),
+    prisma.attendance.count({ where: { date: todayStartUtc, status: 'PRESENT', staff: { businessId: bizId } } }),
     prisma.ledgerEntry.aggregate({
       where: {
         OR: [{ businessId: bizId }, { customer: { businessId: bizId } }],
         type: 'CREDIT',
-        date: { gte: monthStart, lte: monthEnd },
+        date: { gte: monthStart, lt: monthEnd },
       },
       _sum: { amount: true },
     }),
     prisma.expense.aggregate({
-      where: { businessId: bizId, date: { gte: monthStart, lte: monthEnd } },
+      where: { businessId: bizId, date: { gte: monthStart, lt: monthEnd } },
       _sum: { amount: true },
     }),
     prisma.inventoryItem.count({

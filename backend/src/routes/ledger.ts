@@ -155,11 +155,18 @@ router.get('/', async (req: AuthRequest, res: Response) => {
     where.supplierId = supplierId;
     where.supplier = { businessId: bizId };
   }
-  if (type) where.type = type;
+  if (type === 'CREDIT' || type === 'DEBIT') where.type = type;
   if (from || to) {
-    where.date = {};
-    if (from) where.date.gte = new Date(from);
-    if (to) where.date.lte = new Date(to);
+    const dateRange: Record<string, Date> = {};
+    if (from) {
+      const d = new Date(from);
+      if (!isNaN(d.getTime())) dateRange.gte = d;
+    }
+    if (to) {
+      const d = new Date(to);
+      if (!isNaN(d.getTime())) dateRange.lte = d;
+    }
+    if (Object.keys(dateRange).length > 0) where.date = dateRange;
   }
 
   const [entries, total] = await Promise.all([

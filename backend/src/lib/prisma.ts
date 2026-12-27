@@ -10,7 +10,6 @@ export const prisma =
   global.__prisma ??
   new PrismaClient({
     log: [
-      { emit: 'event', level: 'query' },
       { emit: 'event', level: 'error' },
       { emit: 'event', level: 'warn' },
     ],

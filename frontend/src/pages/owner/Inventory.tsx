@@ -32,7 +32,7 @@ export default function InventoryPage() {
   const { data, isLoading } = useQuery({
     queryKey: ['inventory'],
     queryFn: () => inventoryApi.list().then((r) => r.data),
-    refetchInterval: 30000,
+    refetchInterval: 120_000,
   });
 
   const { data: lowStock } = useQuery({
