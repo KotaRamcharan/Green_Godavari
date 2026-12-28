@@ -2,6 +2,7 @@ import { Router, Response } from 'express';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { authenticate, requireOwner, AuthRequest } from '../middleware/auth';
+import { getTodayIstStr } from '../lib/date';
 
 const router = Router();
 router.use(authenticate);
@@ -37,8 +38,7 @@ function parsePaymentDate(raw?: string): Date {
     const parsed = new Date(raw);
     if (!Number.isNaN(parsed.getTime())) return parsed;
   }
-  const now = new Date();
-  return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0));
+  return new Date(`${getTodayIstStr()}T12:00:00.000Z`);
 }
 
 function roundMoney(n: number): number {
@@ -276,9 +276,9 @@ async function computeAndSavePayroll(staffId: string, month: number, year: numbe
 
 // ─── Owner: Live flexible salary summary (earned vs paid vs due) ─
 router.get('/summary', requireOwner, async (req: AuthRequest, res: Response) => {
-  const now = new Date();
-  const month = Math.min(12, Math.max(1, parseInt(String(req.query.month || now.getMonth() + 1), 10) || (now.getMonth() + 1)));
-  const year = Math.min(2100, Math.max(2020, parseInt(String(req.query.year || now.getFullYear()), 10) || now.getFullYear()));
+  const [istYear, istMonth] = getTodayIstStr().split('-').map(Number);
+  const month = Math.min(12, Math.max(1, parseInt(String(req.query.month || istMonth), 10) || istMonth));
+  const year = Math.min(2100, Math.max(2020, parseInt(String(req.query.year || istYear), 10) || istYear));
 
   const summary = await buildSalarySummary(req.user!.businessId, month, year);
   return res.json(summary);
@@ -321,9 +321,9 @@ router.get('/payments', async (req: AuthRequest, res: Response) => {
 
 // ─── Staff: Own monthly salary balance & payout history ──────
 router.get('/my-payments', async (req: AuthRequest, res: Response) => {
-  const now = new Date();
-  const month = Math.min(12, Math.max(1, parseInt(String(req.query.month || now.getMonth() + 1), 10) || (now.getMonth() + 1)));
-  const year = Math.min(2100, Math.max(2020, parseInt(String(req.query.year || now.getFullYear()), 10) || now.getFullYear()));
+  const [istYear, istMonth] = getTodayIstStr().split('-').map(Number);
+  const month = Math.min(12, Math.max(1, parseInt(String(req.query.month || istMonth), 10) || istMonth));
+  const year = Math.min(2100, Math.max(2020, parseInt(String(req.query.year || istYear), 10) || istYear));
 
   const summary = await buildSalarySummary(req.user!.businessId, month, year, req.user!.userId);
   return res.json({
@@ -392,10 +392,13 @@ router.get('/my-latest', async (req: AuthRequest, res: Response) => {
 
 // ─── Owner: Calculate single staff payroll ───────────────────
 router.post('/calculate/:staffId', requireOwner, async (req: AuthRequest, res: Response) => {
-  const { month, year } = req.body;
-  if (!month || !year) return res.status(400).json({ error: 'month and year required' });
+  const m = parseInt(String(req.body?.month), 10);
+  const y = parseInt(String(req.body?.year), 10);
+  if (!Number.isInteger(m) || m < 1 || m > 12 || !Number.isInteger(y) || y < 2020 || y > 2100) {
+    return res.status(400).json({ error: 'Valid month (1-12) and year (2020-2100) are required' });
+  }
 
-  const result = await computeAndSavePayroll(req.params.staffId, parseInt(month, 10), parseInt(year, 10), req.user!.businessId);
+  const result = await computeAndSavePayroll(req.params.staffId, m, y, req.user!.businessId);
   if (!result) return res.status(404).json({ error: 'Staff member not found' });
 
   return res.json(result);
@@ -403,21 +406,28 @@ router.post('/calculate/:staffId', requireOwner, async (req: AuthRequest, res: R
 
 // ─── Owner: Bulk calculate payroll for all active staff ──────
 router.post('/bulk-calculate', requireOwner, async (req: AuthRequest, res: Response) => {
-  const { month, year } = req.body;
-  if (!month || !year) return res.status(400).json({ error: 'month and year required' });
-
-  const targetMonth = parseInt(month, 10);
-  const targetYear = parseInt(year, 10);
+  const targetMonth = parseInt(String(req.body?.month), 10);
+  const targetYear = parseInt(String(req.body?.year), 10);
+  if (!Number.isInteger(targetMonth) || targetMonth < 1 || targetMonth > 12 || !Number.isInteger(targetYear) || targetYear < 2020 || targetYear > 2100) {
+    return res.status(400).json({ error: 'Valid month (1-12) and year (2020-2100) are required' });
+  }
 
   const allStaff = await prisma.user.findMany({
     where: { businessId: req.user!.businessId, isActive: true, role: 'STAFF' },
-    select: { id: true, email: true, firstName: true },
+    select: { id: true },
   });
 
   const results = [];
-  for (const staff of allStaff) {
-    const computed = await computeAndSavePayroll(staff.id, targetMonth, targetYear, req.user!.businessId);
-    if (computed) results.push(computed.record);
+  const BATCH = 5;
+  for (let i = 0; i < allStaff.length; i += BATCH) {
+    const chunk = await Promise.all(
+      allStaff.slice(i, i + BATCH).map((staff) =>
+        computeAndSavePayroll(staff.id, targetMonth, targetYear, req.user!.businessId),
+      ),
+    );
+    for (const computed of chunk) {
+      if (computed) results.push(computed.record);
+    }
   }
 
   return res.json({
@@ -437,8 +447,14 @@ router.get('/', requireOwner, async (req: AuthRequest, res: Response) => {
   const where: any = {
     staff: { businessId: req.user!.businessId, role: 'STAFF' },
   };
-  if (month) where.month = parseInt(month, 10);
-  if (year) where.year = parseInt(year, 10);
+  if (month) {
+    const m = parseInt(month, 10);
+    if (Number.isInteger(m) && m >= 1 && m <= 12) where.month = m;
+  }
+  if (year) {
+    const y = parseInt(year, 10);
+    if (Number.isInteger(y) && y >= 2020 && y <= 2100) where.year = y;
+  }
   if (staffId) where.staffId = staffId;
 
   const [records, total] = await Promise.all([

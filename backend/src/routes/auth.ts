@@ -95,7 +95,8 @@ router.post('/register', async (req: Request, res: Response) => {
     const result = registerSchema.safeParse(req.body);
     if (!result.success) return res.status(400).json({ error: 'Validation failed', details: result.error.issues });
 
-    const { businessName, firstName, lastName, email, phone, password } = result.data;
+    const { businessName, firstName, lastName, phone, password } = result.data;
+    const email = result.data.email.trim().toLowerCase();
 
     const existing = await prisma.user.findUnique({ where: { email } });
     if (existing) return res.status(409).json({ error: 'Email already registered' });
@@ -143,7 +144,8 @@ router.post('/register', async (req: Request, res: Response) => {
     });
   } catch (err: any) {
     logger.error('Registration failed:', err);
-    return res.status(500).json({ error: err.message || 'Registration failed' });
+    const msg = process.env.NODE_ENV === 'production' ? 'Registration failed' : (err.message || 'Registration failed');
+    return res.status(500).json({ error: msg });
   }
 });
 

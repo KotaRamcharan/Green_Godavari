@@ -27,8 +27,13 @@ router.get('/:userId', async (req: AuthRequest, res: Response) => {
 // ─── PUT Bulk Set Permissions (registered before :userId to avoid shadowing) ──
 router.put('/bulk', async (req: AuthRequest, res: Response) => {
   const { userIds, permissions } = req.body;
-  if (!Array.isArray(userIds) || !Array.isArray(permissions)) {
-    return res.status(400).json({ error: 'userIds and permissions arrays required' });
+  if (
+    !Array.isArray(userIds) ||
+    !Array.isArray(permissions) ||
+    !userIds.every((id) => typeof id === 'string') ||
+    !permissions.every((p) => typeof p === 'string')
+  ) {
+    return res.status(400).json({ error: 'userIds and permissions string arrays required' });
   }
 
   await prisma.user.updateMany({

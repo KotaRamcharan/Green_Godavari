@@ -98,7 +98,8 @@ router.get('/', async (req: AuthRequest, res: Response) => {
   const skip = (parsedPage - 1) * take;
   const bizId = req.user!.businessId;
 
-  const targetStaffId = req.user!.role === 'OWNER' ? (staffId || undefined) : req.user!.userId;
+  const isOwner = req.user!.role === 'OWNER' || req.user!.role === 'ADMIN';
+  const targetStaffId = isOwner ? (staffId || undefined) : req.user!.userId;
   const statusFilter = status && STATUS_ENUM.safeParse(status).success ? (status as AttendanceStatus) : undefined;
 
   const cacheKey = `attendance:list:${bizId}:${targetStaffId || ''}:${from || ''}:${to || ''}:${month || ''}:${year || ''}:${statusFilter || ''}:${parsedPage}:${take}`;
@@ -119,6 +120,9 @@ router.get('/', async (req: AuthRequest, res: Response) => {
   } else if (month && year) {
     const y = parseInt(year, 10);
     const m = parseInt(month, 10);
+    if (!Number.isInteger(y) || y < 2020 || y > 2100 || !Number.isInteger(m) || m < 1 || m > 12) {
+      return res.status(400).json({ error: 'Valid month (1-12) and year (2020-2100) are required' });
+    }
     const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
     const mm = String(m).padStart(2, '0');
     where.date = {
@@ -346,6 +350,9 @@ router.get('/summary/:staffId', async (req: AuthRequest, res: Response) => {
 
   const y = parseInt(year, 10);
   const m = parseInt(month, 10);
+  if (!Number.isInteger(y) || y < 2020 || y > 2100 || !Number.isInteger(m) || m < 1 || m > 12) {
+    return res.status(400).json({ error: 'Valid month (1-12) and year (2020-2100) are required' });
+  }
   const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const mm = String(m).padStart(2, '0');
   const start = new Date(`${y}-${mm}-01T00:00:00.000Z`);

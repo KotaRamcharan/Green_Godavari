@@ -41,8 +41,9 @@ router.get('/', async (req: AuthRequest, res: Response) => {
   const cached = await cacheGet(cacheKey);
   if (cached) return res.json(cached);
 
+  const VALID_STATUSES = ['DRAFT', 'SENT', 'PAID', 'OVERDUE', 'CANCELLED'];
   const where: any = { businessId: bizId };
-  if (status) where.status = status;
+  if (status && VALID_STATUSES.includes(status.toUpperCase())) where.status = status.toUpperCase();
   if (customerId) where.customerId = customerId;
 
   const [invoices, total] = await Promise.all([
@@ -83,13 +84,17 @@ router.post('/', requireOwner, async (req: AuthRequest, res: Response) => {
   });
   if (!customer) return res.status(404).json({ error: 'Customer not found' });
 
-  // Compute totals
+  // Compute totals safely (prevent negative discount or total)
+  const round2 = (n: number) => Math.round(n * 100) / 100;
   const computedItems = lineItems.map((item) => ({
     ...item,
-    amount: item.quantity * item.rate,
+    amount: round2(item.quantity * item.rate),
   }));
-  const subtotal = computedItems.reduce((s, i) => s + i.amount, 0);
-  const totalAmount = subtotal - discountAmount;
+  const subtotal = round2(computedItems.reduce((s, i) => s + i.amount, 0));
+  if (discountAmount < 0 || discountAmount > subtotal) {
+    return res.status(400).json({ error: 'Discount must be between 0 and the invoice subtotal' });
+  }
+  const totalAmount = round2(subtotal - discountAmount);
 
   // Generate business-scoped unique invoice number
   const count = await prisma.invoice.count({ where: { businessId: req.user!.businessId } });
@@ -176,43 +181,48 @@ router.patch('/:id/status', requireOwner, async (req: AuthRequest, res: Response
 router.post('/:id/payment', requireOwner, async (req: AuthRequest, res: Response) => {
   const { amount, method, reference, upiTxnId } = req.body;
   const numAmount = parseFloat(amount);
-  if (!numAmount || isNaN(numAmount) || numAmount <= 0 || !method) {
+  if (!Number.isFinite(numAmount) || numAmount <= 0 || typeof method !== 'string' || !method.trim()) {
     return res.status(400).json({ error: 'Valid positive amount and method required' });
   }
+  const cleanAmount = Math.round(numAmount * 100) / 100;
 
-  const invoice = await prisma.invoice.findFirst({
-    where: { id: req.params.id, businessId: req.user!.businessId },
-  });
-  if (!invoice) return res.status(404).json({ error: 'Invoice not found' });
+  const txOutcome = await prisma.$transaction(async (tx) => {
+    const invoice = await tx.invoice.findFirst({
+      where: { id: req.params.id, businessId: req.user!.businessId },
+    });
+    if (!invoice) return { statusCode: 404, error: 'Invoice not found' };
+    if (invoice.status === 'CANCELLED') return { statusCode: 400, error: 'This invoice is cancelled' };
+    const due = Math.round((invoice.totalAmount - invoice.paidAmount) * 100) / 100;
+    if (due <= 0.01) return { statusCode: 400, error: 'This invoice is already fully paid' };
+    if (cleanAmount > due + 0.01) return { statusCode: 400, error: `Amount is more than the ${due.toFixed(2)} due` };
 
-  if (invoice.status === 'CANCELLED') return res.status(400).json({ error: 'This invoice is cancelled' });
-  const due = invoice.totalAmount - invoice.paidAmount;
-  if (numAmount > due + 0.01) return res.status(400).json({ error: `Amount is more than the ${due.toFixed(2)} due` });
+    const newPaid = Math.round((invoice.paidAmount + cleanAmount) * 100) / 100;
+    const newStatus = newPaid >= invoice.totalAmount - 0.01 ? 'PAID' : 'SENT';
 
-  const newPaid = invoice.paidAmount + numAmount;
-  const newStatus = newPaid >= invoice.totalAmount - 0.01 ? 'PAID' : 'SENT';
-
-  await prisma.$transaction([
-    prisma.payment.create({
+    await tx.payment.create({
       data: {
         businessId: req.user!.businessId,
         invoiceId: invoice.id,
         customerId: invoice.customerId,
-        amount: numAmount,
-        method,
-        reference: reference?.trim() || null,
-        upiTxnId: upiTxnId?.trim() || null,
+        amount: cleanAmount,
+        method: method.trim(),
+        reference: typeof reference === 'string' && reference.trim() ? reference.trim() : null,
+        upiTxnId: typeof upiTxnId === 'string' && upiTxnId.trim() ? upiTxnId.trim() : null,
       },
-    }),
-    prisma.invoice.update({
+    });
+    await tx.invoice.update({
       where: { id: invoice.id },
-      data: { paidAmount: { increment: numAmount }, status: newStatus },
-    }),
-  ]);
+      data: { paidAmount: newPaid, status: newStatus },
+    });
+    return { statusCode: 200, paidAmount: newPaid, status: newStatus };
+  });
 
+  if ('error' in txOutcome) {
+    return res.status(txOutcome.statusCode).json({ error: txOutcome.error });
+  }
   cacheDelPattern('invoices:*').catch(() => {});
   cacheDelPattern('dashboard:*').catch(() => {});
-  return res.json({ message: 'Payment recorded', paidAmount: newPaid, status: newStatus });
+  return res.json({ message: 'Payment recorded', paidAmount: txOutcome.paidAmount, status: txOutcome.status });
 });
 
 /**
