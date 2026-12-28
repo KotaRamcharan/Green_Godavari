@@ -34,7 +34,7 @@ router.get('/', requireOwner, async (req: AuthRequest, res: Response) => {
   const where: any = {
     businessId: bizId,
     // NEVER list OWNER as a staff member
-    role: role ? (role as any) : { not: 'OWNER' },
+    role: role === 'STAFF' || role === 'ADMIN' ? role : { not: 'OWNER' },
   };
 
   if (search) {
@@ -79,7 +79,7 @@ const createStaffSchema = z.object({
   assignedVehicle: z.string().optional(),
   designation: z.string().optional(),
   employeeCode: z.string().optional(),
-  dailyWage: z.coerce.number().optional(),
+  dailyWage: z.coerce.number().nonnegative().optional(),
   baseSalary: z.coerce.number().nonnegative().optional(),
   joiningDate: z.string().optional(),
   branchId: z.string().optional(),
@@ -102,7 +102,7 @@ router.post('/', requireOwner, async (req: AuthRequest, res: Response) => {
   if (!result.success) return res.status(400).json({ error: result.error.issues[0]?.message || 'Validation failed', details: result.error.issues });
 
   const rawPhone = result.data.phone?.trim() || null;
-  let email = result.data.email?.trim() || null;
+  let email = result.data.email?.trim().toLowerCase() || null;
 
   // 1. If phone is provided, verify uniqueness within this business
   if (rawPhone) {
@@ -141,6 +141,23 @@ router.post('/', requireOwner, async (req: AuthRequest, res: Response) => {
   // Calculate baseSalary from dailyWage if needed
   const baseSalary = result.data.baseSalary ?? (result.data.dailyWage ? result.data.dailyWage * 26 : 0);
 
+  // Validate optional branch ownership and joiningDate
+  let validBranchId: string | undefined;
+  if (result.data.branchId) {
+    const branch = await prisma.branch.findFirst({
+      where: { id: result.data.branchId, businessId: req.user!.businessId },
+      select: { id: true },
+    });
+    if (!branch) return res.status(400).json({ error: 'Invalid branch' });
+    validBranchId = branch.id;
+  }
+  let joiningDate = new Date();
+  if (result.data.joiningDate) {
+    const parsed = new Date(result.data.joiningDate);
+    if (isNaN(parsed.getTime())) return res.status(400).json({ error: 'Invalid joining date' });
+    joiningDate = parsed;
+  }
+
   // Staff Account Password
   const plainPassword = result.data.password?.trim() || generateTempPassword();
   const passwordHash = await bcrypt.hash(plainPassword, 12);
@@ -155,13 +172,13 @@ router.post('/', requireOwner, async (req: AuthRequest, res: Response) => {
       designation: result.data.designation?.trim() || 'Staff',
       employeeCode: result.data.employeeCode?.trim() || null,
       baseSalary,
-      branchId: result.data.branchId,
+      branchId: validBranchId,
       permissions: result.data.permissions,
       role: 'STAFF',
       businessId: req.user!.businessId,
       passwordHash,
       mustChangePassword: true,
-      joiningDate: result.data.joiningDate ? new Date(result.data.joiningDate) : new Date(),
+      joiningDate,
     },
     select: {
       id: true, email: true, firstName: true, lastName: true,

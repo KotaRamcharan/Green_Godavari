@@ -40,24 +40,53 @@ router.get('/settings', async (req: AuthRequest, res: Response) => {
   return res.json(business);
 });
 
+const settingsPatchSchema = z.object({
+  name: z.string().trim().min(1).max(160).optional(),
+  legalName: z.string().trim().max(200).nullable().optional(),
+  pan: z.string().trim().max(20).nullable().optional(),
+  address: z.string().trim().max(300).nullable().optional(),
+  city: z.string().trim().max(100).nullable().optional(),
+  state: z.string().trim().max(100).nullable().optional(),
+  pincode: z.string().trim().max(20).nullable().optional(),
+  phone: z.string().trim().max(30).nullable().optional(),
+  email: z.string().trim().email().max(160).or(z.literal('')).nullable().optional(),
+  currency: z.string().trim().min(1).max(10).optional(),
+  timezone: z.string().trim().min(1).max(60).optional(),
+  language: z.string().trim().min(1).max(20).optional(),
+});
+
+const createBranchSchema = z.object({
+  name: z.string().trim().min(1, 'Branch name is required').max(120),
+  address: z.string().trim().max(300).optional(),
+  phone: z.string().trim().max(30).optional(),
+  isHead: z.boolean().optional(),
+});
+
 // ─── PATCH Business Settings ───────────────────────────────────
 router.patch('/settings', async (req: AuthRequest, res: Response) => {
-  const { name, legalName, pan, address, city, state, pincode, phone, email, currency, timezone, language } = req.body;
+  const parsed = settingsPatchSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid business settings', details: parsed.error.issues });
+  }
   const bizId = req.user!.businessId;
-
+  const s = parsed.data;
   const data: Record<string, any> = {};
-  if (name !== undefined) data.name = name.trim();
-  if (legalName !== undefined) data.legalName = legalName?.trim() || null;
-  if (pan !== undefined) data.pan = pan?.trim() || null;
-  if (address !== undefined) data.address = address?.trim() || null;
-  if (city !== undefined) data.city = city?.trim() || null;
-  if (state !== undefined) data.state = state?.trim() || null;
-  if (pincode !== undefined) data.pincode = pincode?.trim() || null;
-  if (phone !== undefined) data.phone = phone?.trim() || null;
-  if (email !== undefined) data.email = email?.trim() || null;
-  if (currency !== undefined) data.currency = currency;
-  if (timezone !== undefined) data.timezone = timezone;
-  if (language !== undefined) data.language = language;
+  if (s.name !== undefined) data.name = s.name;
+  if (s.legalName !== undefined) data.legalName = s.legalName || null;
+  if (s.pan !== undefined) data.pan = s.pan || null;
+  if (s.address !== undefined) data.address = s.address || null;
+  if (s.city !== undefined) data.city = s.city || null;
+  if (s.state !== undefined) data.state = s.state || null;
+  if (s.pincode !== undefined) data.pincode = s.pincode || null;
+  if (s.phone !== undefined) data.phone = s.phone || null;
+  if (s.email !== undefined) data.email = s.email || null;
+  if (s.currency !== undefined) data.currency = s.currency;
+  if (s.timezone !== undefined) data.timezone = s.timezone;
+  if (s.language !== undefined) data.language = s.language;
+
+  if (!Object.keys(data).length) {
+    return res.status(400).json({ error: 'No changes provided' });
+  }
 
   const updated = await prisma.business.update({
     where: { id: bizId },
@@ -87,17 +116,19 @@ router.get('/branches', async (req: AuthRequest, res: Response) => {
 
 // ─── POST Create Branch ────────────────────────────────────────
 router.post('/branches', async (req: AuthRequest, res: Response) => {
-  const { name, address, phone, isHead } = req.body;
-  if (!name || !name.trim()) return res.status(400).json({ error: 'Branch name is required' });
+  const parsed = createBranchSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Branch name is required' });
+  }
 
   const bizId = req.user!.businessId;
   const branch = await prisma.branch.create({
     data: {
       businessId: bizId,
-      name: name.trim(),
-      address: address?.trim() || null,
-      phone: phone?.trim() || null,
-      isHead: Boolean(isHead),
+      name: parsed.data.name,
+      address: parsed.data.address || null,
+      phone: parsed.data.phone || null,
+      isHead: Boolean(parsed.data.isHead),
     },
   });
 
@@ -121,8 +152,8 @@ const workingDaysSchema = z.object({
 router.get('/working-days', async (req: AuthRequest, res: Response) => {
   const year = parseInt(String(req.query.year || new Date().getFullYear()), 10);
   const month = parseInt(String(req.query.month || new Date().getMonth() + 1), 10);
-  if (!Number.isInteger(year) || !Number.isInteger(month) || month < 1 || month > 12) {
-    return res.status(400).json({ error: 'Valid year and month are required' });
+  if (!Number.isInteger(year) || year < 2020 || year > 2100 || !Number.isInteger(month) || month < 1 || month > 12) {
+    return res.status(400).json({ error: 'Valid year (2020-2100) and month (1-12) are required' });
   }
 
   const bizId = req.user!.businessId;

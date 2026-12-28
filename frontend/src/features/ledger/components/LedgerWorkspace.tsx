@@ -108,15 +108,18 @@ export function LedgerWorkspace({ portal }: LedgerWorkspaceProps) {
   const [deleteEntryError, setDeleteEntryError] = useState('');
   const longPress = useLongPressReveal(isOwner);
 
-  const { data, isLoading, isError: ledgerError, refetch: refetchLedger } = useQuery({
+  const { data, isLoading, isError: ledgerError, error: ledgerErr, refetch: refetchLedger } = useQuery({
     queryKey: ['ledger', isOwner ? 'owner-all-entries' : 'staff-entries'],
-    queryFn: () =>
-      ledgerApi.list({ limit: isOwner ? 1000 : 500 }).then((r) => r.data),
+    queryFn: () => ledgerApi.list({ limit: 500 }).then((r) => r.data),
+    retry: 2,
+    retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 4000),
   });
 
-  const { data: customerData, isError: customersError, refetch: refetchCustomers } = useQuery({
+  const { data: customerData, isError: customersError, error: customersErr, refetch: refetchCustomers } = useQuery({
     queryKey: ['customers'],
     queryFn: () => ledgerApi.getCustomers().then((r) => r.data),
+    retry: 2,
+    retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 4000),
   });
 
   const allEntries: any[] = useMemo(() => {
@@ -139,7 +142,7 @@ export function LedgerWorkspace({ portal }: LedgerWorkspaceProps) {
   }, [allEntries, customerData]);
 
   const customerMap = useMemo(() => {
-    const map: Record<string, { credit: number; debit: number; entries: any[]; category: 'HOTELS' | 'SHOP'; village?: string; phone?: string }> = {};
+    const map: Record<string, { credit: number; debit: number; entries: any[]; category: 'HOTELS' | 'SHOP'; village?: string; phone?: string; serverBalance?: number }> = {};
 
     const serverCustomers: any[] = customerData?.data || [];
     serverCustomers.forEach((c: any) => {
@@ -147,7 +150,15 @@ export function LedgerWorkspace({ portal }: LedgerWorkspaceProps) {
       if (!name) return;
       const cat: 'HOTELS' | 'SHOP' = c.notes === 'SHOP' ? 'SHOP' : 'HOTELS';
       if (activeCategory !== 'ALL' && cat !== activeCategory) return;
-      map[name] = { credit: 0, debit: 0, entries: [], category: cat, village: c.address || '', phone: c.phone || '' };
+      map[name] = {
+        credit: 0,
+        debit: 0,
+        entries: [],
+        category: cat,
+        village: c.address || '',
+        phone: c.phone || '',
+        serverBalance: typeof c.balance === 'number' ? c.balance : undefined,
+      };
     });
 
     categoryEntries.forEach((e: any) => {
@@ -330,6 +341,16 @@ export function LedgerWorkspace({ portal }: LedgerWorkspaceProps) {
 
   const primaryBtnClass = isOwner ? 'btn btn-primary-owner' : 'btn btn-primary-staff';
 
+  const loadErr = (ledgerErr || customersErr) as any;
+  const loadErrStatus = loadErr?.response?.status as number | undefined;
+  const loadErrHint = loadErrStatus
+    ? `Server error (${loadErrStatus})`
+    : loadErr?.code === 'ECONNABORTED'
+      ? 'Request timed out'
+      : loadErr?.message === 'Network Error'
+        ? 'No connection to server'
+        : '';
+
   return (
     <div style={{ paddingBottom: '5.5rem', width: '100%', maxWidth: '100%', minWidth: 0, overflowX: 'hidden' }}>
       <div className="page-body" style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem', width: '100%', maxWidth: '100%', minWidth: 0 }}>
@@ -350,7 +371,10 @@ export function LedgerWorkspace({ portal }: LedgerWorkspaceProps) {
               fontWeight: 600,
             }}
           >
-            <span>Couldn’t load latest accounts from the server.</span>
+            <span>
+              Couldn’t load latest accounts from the server
+              {loadErrHint ? ` — ${loadErrHint}` : '.'}
+            </span>
             <button
               type="button"
               className="btn btn-outline btn-sm"
@@ -566,7 +590,7 @@ export function LedgerWorkspace({ portal }: LedgerWorkspaceProps) {
                     fontSize: '1.35rem', fontWeight: 800,
                     fontFamily: 'var(--font-display)', color, letterSpacing: '-0.02em',
                   }}>
-                    {value < 0 ? '−' : ''}{fmt(value)}
+                    {ledgerError && allEntries.length === 0 ? '—' : `${value < 0 ? '−' : ''}${fmt(value)}`}
                   </div>
                   {badge && (
                     <div className="stat-card-badge" style={{ fontSize: '0.72rem', color: 'var(--text-disabled)', marginTop: '0.25rem' }}>
@@ -647,7 +671,9 @@ export function LedgerWorkspace({ portal }: LedgerWorkspaceProps) {
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '0.875rem' }}>
                     {group.items.map(([name, info]) => {
-                const balance = info.credit - info.debit;
+                const balance = ledgerError && info.entries.length === 0 && info.serverBalance !== undefined
+                  ? info.serverBalance
+                  : info.credit - info.debit;
                 const isShop = info.category === 'SHOP';
                 return (
                   <motion.div

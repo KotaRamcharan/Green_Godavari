@@ -137,7 +137,7 @@ if (typeof Sentry.setupExpressErrorHandler === 'function') {
   Sentry.setupExpressErrorHandler(app);
 }
 app.use((err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
-  logger.error(err.message, { stack: err.stack });
+  logger.error(err.message, { code: err.code, meta: err.meta, stack: err.stack });
   const status = err.status || err.statusCode || 500;
   const message = status >= 500 && isProduction ? 'Internal server error' : (err.message || 'Internal server error');
   res.status(status).json({ error: message });

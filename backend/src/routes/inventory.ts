@@ -108,7 +108,7 @@ router.get('/history', requireInventoryRead, async (req: AuthRequest, res: Respo
 
 router.post('/', requireOwner, async (req: AuthRequest, res: Response) => {
   const { name, barcode, description, category, unit, quantity, lowStockThreshold } = req.body;
-  if (!name || !name.trim()) {
+  if (typeof name !== 'string' || !name.trim()) {
     return res.status(400).json({ error: 'Item name is required' });
   }
 
@@ -122,10 +122,10 @@ router.post('/', requireOwner, async (req: AuthRequest, res: Response) => {
       data: {
         businessId: req.user!.businessId,
         name: name.trim(),
-        barcode: barcode?.trim() || null,
-        description: description?.trim() || null,
-        category: category?.trim() || 'General',
-        unit: unit?.trim() || 'pcs',
+        barcode: typeof barcode === 'string' && barcode.trim() ? barcode.trim() : null,
+        description: typeof description === 'string' && description.trim() ? description.trim() : null,
+        category: typeof category === 'string' && category.trim() ? category.trim() : 'General',
+        unit: typeof unit === 'string' && unit.trim() ? unit.trim() : 'pcs',
         quantity: parsedQty,
         lowStockThreshold: parsedThreshold,
       },
@@ -163,24 +163,39 @@ router.put('/:id/stock', requireOwner, async (req: AuthRequest, res: Response) =
     return res.status(400).json({ error: type === 'ADJUST' ? 'Valid non-negative quantity required' : 'Valid positive quantity required' });
   }
 
-  if (type === 'OUT' && numQty > item.quantity) return res.status(400).json({ error: `Only ${item.quantity} in stock` });
-  const newQty = type === 'IN' ? item.quantity + numQty : type === 'OUT' ? item.quantity - numQty : numQty;
-  const [updated] = await prisma.$transaction([
-    prisma.inventoryItem.update({ where: { id: item.id }, data: { quantity: type === 'IN' ? { increment: numQty } : type === 'OUT' ? { decrement: numQty } : newQty } }),
-    prisma.stockMovement.create({
+  const txResult = await prisma.$transaction(async (tx) => {
+    if (type === 'OUT') {
+      const dec = await tx.inventoryItem.updateMany({
+        where: { id: item.id, businessId: req.user!.businessId, quantity: { gte: numQty } },
+        data: { quantity: { decrement: numQty } },
+      });
+      if (dec.count === 0) {
+        const fresh = await tx.inventoryItem.findUnique({ where: { id: item.id }, select: { quantity: true } });
+        return { error: `Only ${fresh?.quantity ?? 0} in stock` };
+      }
+    } else if (type === 'IN') {
+      await tx.inventoryItem.update({ where: { id: item.id }, data: { quantity: { increment: numQty } } });
+    } else {
+      await tx.inventoryItem.update({ where: { id: item.id }, data: { quantity: numQty } });
+    }
+    const updatedItem = await tx.inventoryItem.findUnique({ where: { id: item.id } });
+    await tx.stockMovement.create({
       data: {
         itemId: item.id,
         type,
         quantity: numQty,
-        reason: reason?.trim() || null,
-        reference: reference?.trim() || null,
+        reason: typeof reason === 'string' && reason.trim() ? reason.trim() : null,
+        reference: typeof reference === 'string' && reference.trim() ? reference.trim() : null,
         createdById: req.user!.userId,
       },
-    }),
-  ]);
+    });
+    return { item: updatedItem };
+  });
+
+  if ('error' in txResult) return res.status(400).json({ error: txResult.error });
   cacheDelPattern('inventory:*').catch(() => {});
   cacheDelPattern('dashboard:*').catch(() => {});
-  return res.json(updated);
+  return res.json(txResult.item);
 });
 
 export default router;
