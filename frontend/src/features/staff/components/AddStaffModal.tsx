@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import { X, Loader2, UserPlus, Wallet, Truck, CheckCircle2, Hotel, ShoppingBag } from 'lucide-react';
-import { usersApi } from '@/lib';
+import { usersApi, useScrollLock } from '@/lib';
 
 export interface AddStaffModalProps {
   onClose: () => void;
@@ -17,6 +17,7 @@ export function AddStaffModal({
   title = 'Add New Staff',
   submitLabel = 'Create Staff Account',
 }: AddStaffModalProps) {
+  useScrollLock(true);
   const qc = useQueryClient();
   const [salaryType, setSalaryType] = useState<'DAILY' | 'MONTHLY'>('DAILY');
   const [assignedModules, setAssignedModules] = useState<string[]>([]);
@@ -90,6 +91,9 @@ export function AddStaffModal({
     setError('');
     if (!form.firstName.trim()) return setError('First name is required');
     if (!form.lastName.trim()) return setError('Last name is required');
+    if (!form.phone.trim() && !form.email.trim()) {
+      return setError('Enter at least a mobile number or an email address');
+    }
     const amount = parseFloat(form.wageOrSalary);
     if (!form.wageOrSalary || isNaN(amount) || amount <= 0) {
       return setError(`Enter a valid ${salaryType === 'DAILY' ? 'daily wage' : 'monthly salary'}`);
@@ -119,7 +123,7 @@ export function AddStaffModal({
         transition={{ type: 'spring', damping: 26, stiffness: 320 }}
         onClick={(e) => e.stopPropagation()}
         style={{
-          position: 'relative', zIndex: 1, width: '100%', maxWidth: 440, maxHeight: '92vh',
+          position: 'relative', zIndex: 1, width: '100%', maxWidth: 440, maxHeight: '92dvh',
           display: 'flex', flexDirection: 'column',
           background: 'var(--bg-raised)', border: '1px solid var(--border-strong)',
           borderRadius: 'var(--radius-lg)', overflow: 'hidden', boxShadow: 'var(--shadow-xl)',
@@ -189,7 +193,7 @@ export function AddStaffModal({
             </button>
           </div>
         ) : (
-        <form onSubmit={handleSubmit} style={{ padding: '1rem 1.125rem', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+        <form onSubmit={handleSubmit} style={{ flex: 1, minHeight: 0, padding: '1rem 1.125rem', overflowY: 'auto', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
           {error && (
             <div style={{
               padding: '0.625rem 0.75rem', borderRadius: 8,
@@ -216,28 +220,32 @@ export function AddStaffModal({
             borderRadius: 8, padding: '0.75rem',
             display: 'flex', flexDirection: 'column', gap: '0.625rem',
           }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.25rem' }}>
               <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--accent)' }}>
                 Staff Sign-in Credentials
               </span>
-              <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>
-                Mobile or Email required
+              <span style={{ fontSize: '0.68rem', color: (!form.phone.trim() && !form.email.trim()) ? 'var(--text-muted)' : 'var(--success)', fontWeight: 600 }}>
+                {(!form.phone.trim() && !form.email.trim()) ? (
+                  <>At least one required <span style={{ color: 'var(--error)' }}>*</span></>
+                ) : (
+                  '✓ Ready'
+                )}
               </span>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.625rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '0.625rem' }}>
               <div className="form-group">
                 <label className="input-label" style={{ fontSize: '0.72rem' }}>
-                  Mobile Number {!form.email.trim() && <span style={{ color: 'var(--error)' }}>*</span>}
+                  Mobile Number {form.email.trim() && !form.phone.trim() && <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>(optional)</span>}
                 </label>
-                <input className="input" type="tel" value={form.phone} onChange={set('phone')} placeholder="10-digit mobile number" style={{ height: 36, fontSize: '0.85rem' }} />
+                <input className="input" type="tel" value={form.phone} onChange={set('phone')} placeholder="10-digit mobile" style={{ height: 36, fontSize: '0.85rem' }} />
               </div>
 
               <div className="form-group">
                 <label className="input-label" style={{ fontSize: '0.72rem' }}>
-                  Email Address {!form.phone.trim() && <span style={{ color: 'var(--error)' }}>*</span>}
+                  Email Address {form.phone.trim() && !form.email.trim() && <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>(optional)</span>}
                 </label>
-                <input className="input" type="email" value={form.email} onChange={set('email')} placeholder="name@company.com" style={{ height: 36, fontSize: '0.85rem' }} />
+                <input className="input" type="email" value={form.email} onChange={set('email')} placeholder="name@email.com" style={{ height: 36, fontSize: '0.85rem' }} />
               </div>
             </div>
 

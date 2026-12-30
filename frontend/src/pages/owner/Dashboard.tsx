@@ -35,7 +35,7 @@ export default function OwnerDashboard() {
     ['Items low on stock', data?.inventory?.lowStockItems ?? 0, '/owner/inventory'],
   ];
   return (
-    <div style={{ width: '100%', maxWidth: '100%', minWidth: 0, overflowX: 'hidden' }}>
+    <div style={{ width: '100%', maxWidth: '100%', minWidth: 0, overflowX: 'clip' }}>
       <div className="page-body" style={{ width: '100%', maxWidth: '100%', minWidth: 0 }}>
         <section className="river">
           Net profit this month

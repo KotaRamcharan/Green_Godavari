@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useAuthStore } from '@/stores';
-import { initSocket } from '@/lib';
+import { disconnectSocket, initSocket } from '@/lib';
 import { AppRoutes } from '@/routes';
 
 export default function App() {
@@ -9,8 +9,12 @@ export default function App() {
   useEffect(() => {
     if (accessToken && user?.role) {
       // Set portal theme dataset on root
-      document.body.dataset.portal = user.role === 'OWNER' ? 'owner' : 'staff';
+      document.body.dataset.portal =
+        user.role === 'OWNER' || user.role === 'ADMIN' ? 'owner' : 'staff';
       initSocket(accessToken);
+    } else {
+      disconnectSocket();
+      delete document.body.dataset.portal;
     }
   }, [accessToken, user?.role]);
 

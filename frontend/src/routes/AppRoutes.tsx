@@ -1,5 +1,5 @@
-import React from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import React, { useEffect } from 'react';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '@/stores';
 import { ProtectedRoute } from './ProtectedRoute';
 import Loader from '@/components/ui/Loader';
@@ -22,11 +22,20 @@ const SettingsPage = React.lazy(() => import('@/pages/owner/Settings'));
 const StaffAttendance = React.lazy(() => import('@/pages/staff/Attendance'));
 const StaffCustomers = React.lazy(() => import('@/pages/staff/Customers'));
 
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  }, [pathname]);
+  return null;
+}
+
 export const AppRoutes: React.FC = () => {
   const { user } = useAuthStore();
 
   return (
     <React.Suspense fallback={<Loader />}>
+    <ScrollToTop />
     <Routes>
       {/* ── Auth Routes ─────────────────────────────────────────── */}
       <Route element={<AuthLayout />}>
@@ -83,7 +92,7 @@ export const AppRoutes: React.FC = () => {
       <Route
         path="/"
         element={
-          user?.role === 'OWNER' ? (
+          user?.role === 'OWNER' || user?.role === 'ADMIN' ? (
             <Navigate to="/owner/dashboard" replace />
           ) : user ? (
             <Navigate to="/staff/customers" replace />

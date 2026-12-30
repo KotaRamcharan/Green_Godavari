@@ -245,31 +245,22 @@ export default function Delivery() {
           </div>
 
           {/* Search Input */}
-          <div style={{ position: 'relative', width: '100%' }}>
-            <Search size={15} style={{ position: 'absolute', left: '0.9rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none' }} />
+          <div className="gg-search full">
+            <Search size={13} className="gg-search-icon" />
             <input
-              className="input"
-              placeholder="Search customer, hotel, shop or route..."
+              className="gg-search-input"
+              placeholder="Search customer or route..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              style={{
-                width: '100%',
-                paddingLeft: '2.45rem',
-                paddingRight: search ? '2.4rem' : '0.9rem',
-                height: 44,
-                background: 'var(--bg-raised)',
-                borderRadius: 14,
-                boxSizing: 'border-box',
-              }}
             />
             {search && (
               <button
                 type="button"
+                className="gg-search-clear"
                 onClick={() => setSearch('')}
                 aria-label="Clear search"
-                style={{ position: 'absolute', right: '0.75rem', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 0, color: 'var(--text-muted)', cursor: 'pointer', display: 'grid', padding: 2 }}
               >
-                <X size={15} />
+                <X size={13} />
               </button>
             )}
           </div>

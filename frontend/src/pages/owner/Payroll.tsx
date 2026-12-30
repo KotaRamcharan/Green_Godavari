@@ -10,6 +10,7 @@ import {
   formatCurrency,
   payrollApi,
   toLocalDateStr,
+  useScrollLock,
 } from '@/lib';
 import { WorkingDaysPortal } from '@/features/attendance';
 
@@ -93,6 +94,7 @@ function PayStaffModal({
   onSaved: () => void;
 }) {
   const [staffId, setStaffId] = useState(initialStaffId || staffList[0]?.staff.id || '');
+  useScrollLock(true);
   const [amount, setAmount] = useState('');
   const [paidAt, setPaidAt] = useState(toLocalDateStr());
   const [method, setMethod] = useState<PaymentMethod>('CASH');
@@ -138,6 +140,7 @@ function PayStaffModal({
         position: 'fixed', inset: 0, zIndex: 1200,
         background: 'rgba(15, 25, 18, 0.45)',
         display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem',
+        overscrollBehavior: 'contain',
       }}
     >
       <motion.div
@@ -147,6 +150,10 @@ function PayStaffModal({
         onClick={(e) => e.stopPropagation()}
         style={{
           width: '100%', maxWidth: 440,
+          maxHeight: '90dvh',
+          overflowY: 'auto',
+          overscrollBehavior: 'contain',
+          WebkitOverflowScrolling: 'touch',
           background: 'var(--bg-raised, #fff)',
           border: '1px solid var(--border)',
           borderRadius: 16,
@@ -382,8 +389,8 @@ export default function PayrollPage() {
   };
 
   return (
-    <div style={{ width: '100%', maxWidth: '100%', minWidth: 0, overflowX: 'hidden' }}>
-      <div className="page-body" style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem', width: '100%', maxWidth: '100%', minWidth: 0 }}>
+    <div style={{ width: '100%', maxWidth: '100%', minWidth: 0, overflowX: 'clip' }}>
+      <div className="page-body" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', width: '100%', maxWidth: '100%', minWidth: 0 }}>
 
         {/* Top Bar */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
@@ -436,7 +443,7 @@ export default function PayrollPage() {
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               className="glass-owner"
-              style={{ padding: '0.75rem 0.875rem', background: 'var(--bg-raised)', borderColor: 'var(--border)' }}
+              style={{ padding: '0.55rem 0.7rem', background: 'var(--bg-raised)', borderColor: 'var(--border)' }}
             >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <div>
@@ -474,15 +481,19 @@ export default function PayrollPage() {
             </button>
           </div>
 
-          <div style={{ position: 'relative', flex: 1, minWidth: 180, maxWidth: 300 }}>
-            <Search size={13} style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+          <div className="gg-search" style={{ flex: '1 1 160px', maxWidth: 240 }}>
+            <Search size={13} className="gg-search-icon" />
             <input
-              className="input"
+              className="gg-search-input"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder={tab === 'balances' ? 'Search staff...' : 'Search staff or note...'}
-              style={{ paddingLeft: '2.1rem', height: 34, fontSize: '0.8rem' }}
+              placeholder={tab === 'balances' ? 'Search staff...' : 'Search note or staff...'}
             />
+            {search && (
+              <button type="button" className="gg-search-clear" onClick={() => setSearch('')} aria-label="Clear search">
+                <X size={13} />
+              </button>
+            )}
           </div>
         </div>
 

@@ -56,6 +56,10 @@ function getDefaultWorkingDaysConfig(year: number, month: number): MonthWorkingD
   };
 }
 
+export function clearWorkingDaysCache(): void {
+  Object.keys(inMemoryConfigs).forEach((k) => delete inMemoryConfigs[k]);
+}
+
 export function getWorkingDaysConfig(year: number, month: number): MonthWorkingDaysConfig {
   const key = `${year}-${String(month).padStart(2, '0')}`;
   if (inMemoryConfigs[key]) return inMemoryConfigs[key];

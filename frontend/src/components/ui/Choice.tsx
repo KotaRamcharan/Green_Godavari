@@ -25,7 +25,7 @@ const Choice = React.forwardRef<HTMLSelectElement, React.SelectHTMLAttributes<HT
       <div className="gg-pick">
         <select {...props} ref={el} className="gg-native" tabIndex={-1}>{children}</select>
         {opts.length > 7 && (
-          <input className="input" placeholder="Search" aria-label="Search choices" value={q}
+          <input className="gg-search-input plain" placeholder="Search..." aria-label="Search choices" value={q}
             onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()} />
         )}
         <div className="gg-choice" role="group" aria-label={props['aria-label'] ?? props.name}>

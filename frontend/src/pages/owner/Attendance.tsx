@@ -2,20 +2,24 @@ import { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  ChevronLeft, ChevronRight, Search, UserPlus, CheckCheck,
+  ChevronDown, ChevronLeft, ChevronRight, Search, UserPlus, CheckCheck,
   Edit3, Trash2, CheckCircle, X, Clock, CalendarDays,
   ClipboardCheck, History,
 } from 'lucide-react';
-import Choice from '@/components/ui/Choice';
 import {
   attendanceApi, usersApi, formatCurrency, toLocalDateStr,
-  ATTENDANCE_STATUS_COLOR, ATTENDANCE_STATUS_BG,
+  ATTENDANCE_STATUS_COLOR,
 } from '@/lib';
 import { AddStaffModal } from '@/features/staff';
-import { WorkingDaysPortal, OwnerAttendanceModal } from '@/features/attendance';
+import {
+  WorkingDaysPortal,
+  OwnerAttendanceModal,
+  ATTENDANCE_TILE_META as STATUS_META,
+  ATTENDANCE_LEGEND,
+  getAttendanceDayTileStyle as getDayTileStyle,
+} from '@/features/attendance';
 
 type Tab = 'mark' | 'history' | 'working-days';
-type HistoryView = 'summary' | 'logs';
 type FilterStatus = 'ALL' | 'PRESENT' | 'HALF_DAY' | 'LEAVE' | 'ABSENT' | 'UNMARKED';
 
 const QUICK_STATUSES = [
@@ -76,14 +80,32 @@ export default function AttendancePage() {
   const [showAddStaff, setShowAddStaff] = useState(false);
   const [editModalData, setEditModalData] = useState<any>(null);
 
-  // History tab state
-  const [historyView, setHistoryView] = useState<HistoryView>('summary');
-  const [historyFrom, setHistoryFrom] = useState<string>(() => {
-    const d = new Date();
-    return toLocalDateStr(new Date(d.getFullYear(), d.getMonth(), 1));
+  // History tab state (monthly per-staff accordion)
+  const nowDate = new Date();
+  const [historyMonth, setHistoryMonth] = useState<number>(nowDate.getMonth() + 1);
+  const [historyYear, setHistoryYear] = useState<number>(nowDate.getFullYear());
+  const [expandedStaffId, setExpandedStaffId] = useState<string | null>(null);
+  const [pickedDay, setPickedDay] = useState<string | null>(null);
+
+  const daysInHistoryMonth = new Date(historyYear, historyMonth, 0).getDate();
+  const historyFirstWeekday = new Date(historyYear, historyMonth - 1, 1).getDay();
+  const historyMonthPrefix = `${historyYear}-${String(historyMonth).padStart(2, '0')}`;
+  const historyFrom = `${historyMonthPrefix}-01`;
+  const historyTo = `${historyMonthPrefix}-${String(daysInHistoryMonth).padStart(2, '0')}`;
+  const historyMonthLabel = new Date(historyYear, historyMonth - 1, 1).toLocaleDateString('en-IN', {
+    month: 'long',
+    year: 'numeric',
   });
-  const [historyTo, setHistoryTo] = useState<string>(todayStr);
-  const [historyStatus, setHistoryStatus] = useState<string>('');
+  const isCurrentOrFutureMonth =
+    historyYear > nowDate.getFullYear() ||
+    (historyYear === nowDate.getFullYear() && historyMonth >= nowDate.getMonth() + 1);
+
+  const shiftHistoryMonth = (delta: number) => {
+    const dt = new Date(historyYear, historyMonth - 1 + delta, 1);
+    setHistoryYear(dt.getFullYear());
+    setHistoryMonth(dt.getMonth() + 1);
+    setPickedDay(null);
+  };
 
   const showToast = (msg: string) => {
     setErrorMsg(null);
@@ -125,20 +147,25 @@ export default function AttendancePage() {
   }, [dayRecords]);
 
   const { data: historyData, isLoading: historyLoading } = useQuery({
-    queryKey: ['attendance', 'history', historyFrom, historyTo, historyStatus],
+    queryKey: ['attendance', 'history-month', historyFrom, historyTo],
     queryFn: () =>
       attendanceApi
-        .list({
-          from: historyFrom,
-          to: historyTo,
-          ...(historyStatus ? { status: historyStatus } : {}),
-          limit: 1000,
-        })
+        .list({ from: historyFrom, to: historyTo, limit: 1000 })
         .then((r) => r.data),
     enabled: activeTab === 'history',
   });
 
   const historyRecords: any[] = historyData?.data || [];
+
+  const historyByStaff = useMemo(() => {
+    const map = new Map<string, Map<string, any>>();
+    historyRecords.forEach((r) => {
+      const dateKey = String(r.date).slice(0, 10);
+      if (!map.has(r.staffId)) map.set(r.staffId, new Map());
+      map.get(r.staffId)!.set(dateKey, r);
+    });
+    return map;
+  }, [historyRecords]);
 
   // ── Mutations ────────────────────────────────────────────────
   const markOneMutation = useMutation({
@@ -204,18 +231,6 @@ export default function AttendancePage() {
     },
   });
 
-  const updateLogStatusMutation = useMutation({
-    mutationFn: ({ id, status }: { id: string; status: string }) =>
-      attendanceApi.updateStatus(id, { status, notes: `Changed to ${status.replace('_', ' ')} by Owner` }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['attendance'] });
-      showToast('Attendance updated');
-    },
-    onError: (err: any) => {
-      showError(err.response?.data?.error || 'Failed to update status');
-    },
-  });
-
   const deleteMutation = useMutation({
     mutationFn: (id: string) => attendanceApi.delete(id),
     onSuccess: () => {
@@ -272,33 +287,9 @@ export default function AttendancePage() {
     });
   }, [staffList, dayRecordByStaff, search, statusFilter]);
 
-  const historySummary = useMemo(() => {
-    const present = historyRecords.filter((r) => r.status === 'PRESENT' || r.status === 'LATE').length;
-    const half = historyRecords.filter((r) => r.status === 'HALF_DAY').length;
-    const leave = historyRecords.filter((r) => r.status === 'LEAVE').length;
-    const absent = historyRecords.filter((r) => r.status === 'ABSENT').length;
-    const total = present + half + leave + absent;
-    const rate = total > 0 ? Math.round(((present + half * 0.5) / total) * 100) : 0;
-    return { present, half, leave, absent, rate };
-  }, [historyRecords]);
-
-  const applyQuickRange = (days: number | 'month') => {
-    const now = new Date();
-    setHistoryTo(toLocalDateStr(now));
-    if (days === 'month') {
-      setHistoryFrom(toLocalDateStr(new Date(now.getFullYear(), now.getMonth(), 1)));
-    } else if (days === 0) {
-      setHistoryFrom(toLocalDateStr(now));
-    } else {
-      const start = new Date();
-      start.setDate(now.getDate() - (days - 1));
-      setHistoryFrom(toLocalDateStr(start));
-    }
-  };
-
   return (
-    <div style={{ width: '100%', maxWidth: '100%', minWidth: 0, overflowX: 'hidden', paddingBottom: '5rem' }}>
-      <div className="page-body" style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem', width: '100%', maxWidth: 920, margin: '0 auto', minWidth: 0 }}>
+    <div style={{ width: '100%', maxWidth: '100%', minWidth: 0, overflowX: 'clip' }}>
+      <div className="page-body" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', width: '100%', maxWidth: 920, margin: '0 auto', minWidth: 0 }}>
 
         {/* Clean 3-Tab Switcher */}
         <div
@@ -376,7 +367,7 @@ export default function AttendancePage() {
 
         {/* ══════════════════ TAB 1: SIMPLE MARK ATTENDANCE ══════════════════ */}
         {activeTab === 'mark' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
             {/* Date Navigator Card */}
             <div
               style={{
@@ -495,16 +486,20 @@ export default function AttendancePage() {
             </div>
 
             {/* Search + Mark All + Add Staff */}
-            <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'center', flexWrap: 'wrap' }}>
-              <div style={{ position: 'relative', flex: '1 1 170px', minWidth: 0 }}>
-                <Search size={14} style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+            <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', flexWrap: 'wrap' }}>
+              <div className="gg-search full" style={{ flex: '1 1 150px' }}>
+                <Search size={13} className="gg-search-icon" />
                 <input
-                  className="input"
+                  className="gg-search-input"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search staff..."
-                  style={{ paddingLeft: '2.15rem', height: 38, borderRadius: 10, fontSize: '0.84rem', background: 'var(--bg-raised)' }}
                 />
+                {search && (
+                  <button type="button" className="gg-search-clear" onClick={() => setSearch('')} aria-label="Clear search">
+                    <X size={13} />
+                  </button>
+                )}
               </div>
 
               <button
@@ -512,9 +507,9 @@ export default function AttendancePage() {
                 className="btn btn-primary-owner btn-sm"
                 disabled={staffList.length === 0 || markAllPresentMutation.isPending}
                 onClick={() => markAllPresentMutation.mutate()}
-                style={{ height: 38, borderRadius: 10, whiteSpace: 'nowrap', gap: '0.35rem', padding: '0 0.85rem' }}
+                style={{ height: 34, minHeight: 34, borderRadius: 99, whiteSpace: 'nowrap', gap: '0.3rem', padding: '0 0.78rem', fontSize: '0.78rem' }}
               >
-                <CheckCheck size={15} />
+                <CheckCheck size={14} />
                 <span>{markAllPresentMutation.isPending ? 'Saving...' : 'All Present'}</span>
               </button>
 
@@ -523,16 +518,18 @@ export default function AttendancePage() {
                 className="btn btn-ghost btn-sm"
                 onClick={() => setShowAddStaff(true)}
                 style={{
-                  height: 38,
-                  borderRadius: 10,
+                  height: 34,
+                  minHeight: 34,
+                  borderRadius: 99,
                   border: '1px solid var(--border-strong)',
                   background: 'var(--bg-raised)',
                   whiteSpace: 'nowrap',
-                  gap: '0.3rem',
-                  padding: '0 0.7rem',
+                  gap: '0.28rem',
+                  padding: '0 0.68rem',
+                  fontSize: '0.78rem',
                 }}
               >
-                <UserPlus size={14} />
+                <UserPlus size={13} />
                 <span>Staff</span>
               </button>
             </div>
@@ -689,273 +686,364 @@ export default function AttendancePage() {
           </div>
         )}
 
-        {/* ══════════════════ TAB 2: SIMPLE HISTORY ══════════════════ */}
+        {/* ══════════════════ TAB 2: MONTHLY STAFF DROPDOWN HISTORY ══════════════════ */}
         {activeTab === 'history' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-            {/* Range Controls */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+            {/* Compact Month Navigator */}
             <div
               style={{
-                padding: '0.75rem',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '0.5rem',
+                padding: '0.45rem 0.55rem',
                 background: 'var(--bg-raised)',
                 border: '1px solid var(--border)',
-                borderRadius: 14,
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '0.6rem',
+                borderRadius: 12,
+                boxShadow: 'var(--shadow-xs)',
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
-                <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
-                  {([
-                    { label: 'Today', days: 0 as const },
-                    { label: '7 Days', days: 7 as const },
-                    { label: '14 Days', days: 14 as const },
-                    { label: 'This Month', days: 'month' as const },
-                  ]).map((p) => (
-                    <button
-                      key={p.label}
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      style={{ fontSize: '0.75rem', padding: '0.28rem 0.65rem', border: '1px solid var(--border)' }}
-                      onClick={() => applyQuickRange(p.days)}
-                    >
-                      {p.label}
-                    </button>
-                  ))}
-                </div>
+              <button
+                type="button"
+                className="gg-icon-btn"
+                style={{ width: 32, height: 32 }}
+                onClick={() => shiftHistoryMonth(-1)}
+                aria-label="Previous month"
+              >
+                <ChevronLeft size={16} />
+              </button>
 
-                <div style={{ display: 'flex', background: 'var(--bg-overlay)', borderRadius: 8, padding: 2, border: '1px solid var(--border)' }}>
-                  {(['summary', 'logs'] as HistoryView[]).map((v) => (
-                    <button
-                      key={v}
-                      type="button"
-                      onClick={() => setHistoryView(v)}
-                      style={{
-                        padding: '0.28rem 0.7rem',
-                        borderRadius: 6,
-                        border: 'none',
-                        cursor: 'pointer',
-                        fontSize: '0.76rem',
-                        fontWeight: 700,
-                        textTransform: 'capitalize',
-                        background: historyView === v ? 'var(--bg-raised)' : 'transparent',
-                        color: historyView === v ? 'var(--accent)' : 'var(--text-muted)',
-                      }}
-                    >
-                      {v}
-                    </button>
-                  ))}
+              <div style={{ textAlign: 'center', minWidth: 0 }}>
+                <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '0.96rem', color: 'var(--text-primary)', lineHeight: 1.2 }}>
+                  {historyMonthLabel}
+                </div>
+                <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                  Tap a staff member to view month
                 </div>
               </div>
 
-              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
-                <input
-                  className="input"
-                  type="date"
-                  value={historyFrom}
-                  onChange={(e) => e.target.value && setHistoryFrom(e.target.value)}
-                  style={{ flex: '1 1 130px', height: 36, fontSize: '0.82rem' }}
-                  aria-label="From date"
-                />
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>to</span>
-                <input
-                  className="input"
-                  type="date"
-                  value={historyTo}
-                  onChange={(e) => e.target.value && setHistoryTo(e.target.value)}
-                  style={{ flex: '1 1 130px', height: 36, fontSize: '0.82rem' }}
-                  aria-label="To date"
-                />
-                {historyView === 'logs' && (
-                  <Choice
-                    className="input"
-                    value={historyStatus}
-                    onChange={(e) => setHistoryStatus(e.target.value)}
-                    style={{ flex: '1 1 120px', height: 36, fontSize: '0.82rem' }}
-                  >
-                    <option value="">All Status</option>
-                    <option value="PRESENT">Present</option>
-                    <option value="HALF_DAY">Half Day</option>
-                    <option value="LEAVE">Leave</option>
-                    <option value="LATE">Late</option>
-                    <option value="ABSENT">Absent</option>
-                  </Choice>
-                )}
-              </div>
+              <button
+                type="button"
+                className="gg-icon-btn"
+                style={{ width: 32, height: 32 }}
+                onClick={() => shiftHistoryMonth(1)}
+                disabled={isCurrentOrFutureMonth}
+                aria-label="Next month"
+              >
+                <ChevronRight size={16} />
+              </button>
             </div>
 
-            {/* Compact Overview Stats */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '0.5rem' }}>
-              {[
-                { label: 'Present', val: historySummary.present, color: 'var(--success)', bg: 'var(--success-bg)' },
-                { label: 'Half', val: historySummary.half, color: 'var(--info)', bg: 'var(--info-bg)' },
-                { label: 'Leave', val: historySummary.leave, color: 'var(--plum)', bg: 'var(--plum-subtle)' },
-                { label: 'Absent', val: historySummary.absent, color: 'var(--error)', bg: 'var(--error-bg)' },
-              ].map((s) => (
-                <div
-                  key={s.label}
-                  style={{
-                    padding: '0.65rem 0.5rem',
-                    borderRadius: 12,
-                    background: s.bg,
-                    border: `1px solid ${s.color}28`,
-                    textAlign: 'center',
-                  }}
-                >
-                  <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '1.25rem', color: s.color }}>{s.val}</div>
-                  <div style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--text-secondary)' }}>{s.label}</div>
-                </div>
+            {/* Visual Pattern Legend */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: '0.5rem', fontSize: '0.68rem', color: 'var(--text-secondary)', fontWeight: 700, padding: '0.1rem 0.25rem' }}>
+              {ATTENDANCE_LEGEND.map((item) => (
+                <span key={item.label} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                  <span style={{ width: 12, height: 12, borderRadius: 3.5, display: 'inline-block', boxSizing: 'border-box', ...item.swatch }} />
+                  {item.label}
+                </span>
               ))}
             </div>
 
             {historyLoading ? (
-              <div className="skeleton" style={{ height: 220, borderRadius: 14 }} />
-            ) : historyView === 'summary' ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <div key={i} className="skeleton" style={{ height: 58, borderRadius: 12 }} />
+                ))}
+              </div>
+            ) : staffList.length === 0 ? (
+              <div style={{ padding: '2.5rem 1rem', textAlign: 'center', background: 'var(--bg-raised)', border: '1px solid var(--border)', borderRadius: 12, color: 'var(--text-muted)' }}>
+                No staff members found.
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
                 {staffList.map((s) => {
-                  const recs = historyRecords.filter((r) => r.staffId === s.id);
-                  const present = recs.filter((r) => r.status === 'PRESENT' || r.status === 'LATE').length;
+                  const isOpen = expandedStaffId === s.id;
+                  const dayMap = historyByStaff.get(s.id) || new Map<string, any>();
+                  const recs = Array.from(dayMap.values());
+                  const full = recs.filter((r) => r.status === 'PRESENT').length;
+                  const late = recs.filter((r) => r.status === 'LATE').length;
+                  const present = full + late;
                   const half = recs.filter((r) => r.status === 'HALF_DAY').length;
                   const leave = recs.filter((r) => r.status === 'LEAVE').length;
                   const absent = recs.filter((r) => r.status === 'ABSENT').length;
+                  const effectiveDays = present + half * 0.5;
                   const rate = getDailyRate(s);
-                  const earned = Math.round((present + half * 0.5) * rate);
+                  const earned = Math.round(effectiveDays * rate);
+                  const selectedRec = isOpen && pickedDay ? dayMap.get(pickedDay) : undefined;
+                  const initials = `${s.firstName?.[0] || ''}${s.lastName?.[0] || ''}`.toUpperCase();
 
                   return (
                     <div
                       key={s.id}
                       style={{
-                        padding: '0.75rem 0.9rem',
                         background: 'var(--bg-raised)',
-                        border: '1px solid var(--border)',
+                        border: `1px solid ${isOpen ? 'var(--accent-glow)' : 'var(--border)'}`,
                         borderRadius: 14,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: '0.75rem',
-                        flexWrap: 'wrap',
+                        overflow: 'hidden',
+                        boxShadow: isOpen ? 'var(--shadow-sm)' : 'var(--shadow-xs)',
+                        transition: 'border-color 0.15s ease, box-shadow 0.15s ease',
                       }}
                     >
-                      <div style={{ minWidth: 140 }}>
-                        <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text-primary)' }}>
-                          {s.firstName} {s.lastName}
+                      {/* Staff Accordion Header */}
+                      <button
+                        type="button"
+                        aria-expanded={isOpen}
+                        onClick={() => {
+                          setExpandedStaffId(isOpen ? null : s.id);
+                          setPickedDay(null);
+                        }}
+                        style={{
+                          width: '100%',
+                          padding: '0.62rem 0.78rem',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '0.5rem',
+                          background: isOpen ? 'var(--bg-overlay)' : 'transparent',
+                          border: 0,
+                          cursor: 'pointer',
+                          textAlign: 'left',
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', minWidth: 0, flex: 1 }}>
+                          <div
+                            style={{
+                              width: 34,
+                              height: 34,
+                              borderRadius: '50%',
+                              background: isOpen ? 'var(--accent)' : 'var(--accent-subtle)',
+                              color: isOpen ? '#fff' : 'var(--accent-dark)',
+                              display: 'grid',
+                              placeItems: 'center',
+                              fontSize: '0.74rem',
+                              fontWeight: 800,
+                              flexShrink: 0,
+                            }}
+                          >
+                            {initials}
+                          </div>
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              {s.firstName} {s.lastName}
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', marginTop: 2, fontSize: '0.68rem', fontWeight: 700 }}>
+                              <span style={{ color: 'var(--success)' }}>P {full}</span>
+                              {late > 0 && <span style={{ color: 'var(--warning)' }}>LT {late}</span>}
+                              <span style={{ color: 'var(--info)' }}>½ {half}</span>
+                              <span style={{ color: 'var(--plum)' }}>LV {leave}</span>
+                              <span style={{ color: 'var(--error)' }}>A {absent}</span>
+                            </div>
+                          </div>
                         </div>
-                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: 2, display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                          <span style={{ color: 'var(--success)', fontWeight: 700 }}>P {present}</span>
-                          <span style={{ color: 'var(--info)', fontWeight: 700 }}>H {half}</span>
-                          <span style={{ color: 'var(--plum)', fontWeight: 700 }}>L {leave}</span>
-                          <span style={{ color: 'var(--error)', fontWeight: 700 }}>A {absent}</span>
-                        </div>
-                      </div>
 
-                      <div style={{ textAlign: 'right', marginLeft: 'auto' }}>
-                        <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '0.98rem', color: 'var(--success)' }}>
-                          {rate > 0 ? formatCurrency(earned) : '—'}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexShrink: 0 }}>
+                          {rate > 0 && (
+                            <div style={{ textAlign: 'right' }}>
+                              <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '0.86rem', color: 'var(--success)', lineHeight: 1.15 }}>
+                                {formatCurrency(earned)}
+                              </div>
+                              <div style={{ fontSize: '0.62rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                                {effectiveDays}d
+                              </div>
+                            </div>
+                          )}
+                          <ChevronDown
+                            size={16}
+                            style={{
+                              color: 'var(--text-muted)',
+                              transform: isOpen ? 'rotate(180deg)' : 'none',
+                              transition: 'transform 0.18s ease',
+                            }}
+                          />
                         </div>
-                        <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
-                          {rate > 0 ? `${formatCurrency(rate)} / day` : 'No wage set'}
-                        </div>
-                      </div>
+                      </button>
+
+                      {/* Expanded Full-Month Calendar */}
+                      <AnimatePresence initial={false}>
+                        {isOpen && (
+                          <motion.div
+                            initial={{ height: 0, opacity: 0 }}
+                            animate={{ height: 'auto', opacity: 1 }}
+                            exit={{ height: 0, opacity: 0 }}
+                            transition={{ duration: 0.2, ease: 'easeOut' }}
+                            style={{ overflow: 'hidden', borderTop: '1px solid var(--border)' }}
+                          >
+                            <div style={{ padding: '0.65rem 0.72rem 0.72rem', display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                              {/* Day of Week Header + Grid */}
+                              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 4, textAlign: 'center' }}>
+                                {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => (
+                                  <div key={i} style={{ fontSize: '0.64rem', fontWeight: 700, color: 'var(--text-muted)', paddingBottom: 2 }}>
+                                    {d}
+                                  </div>
+                                ))}
+
+                                {Array.from({ length: historyFirstWeekday }, (_, i) => (
+                                  <div key={`pad-${i}`} />
+                                ))}
+
+                                {Array.from({ length: daysInHistoryMonth }, (_, idx) => {
+                                  const dayNum = idx + 1;
+                                  const dateKey = `${historyMonthPrefix}-${String(dayNum).padStart(2, '0')}`;
+                                  const rec = dayMap.get(dateKey);
+                                  const meta = rec ? STATUS_META[rec.status] : undefined;
+                                  const isToday = dateKey === todayStr;
+                                  const isFuture = dateKey > todayStr;
+                                  const isSelected = pickedDay === dateKey;
+
+                                  return (
+                                    <button
+                                      key={dateKey}
+                                      type="button"
+                                      onClick={() => setPickedDay(isSelected ? null : dateKey)}
+                                      aria-label={`${s.firstName} ${formatRecordDate(dateKey)} ${meta ? meta.label : 'Not marked'}`}
+                                      style={getDayTileStyle(rec?.status, isToday, isFuture, isSelected)}
+                                    >
+                                      <span
+                                        style={{
+                                          fontSize: '0.74rem',
+                                          fontWeight: meta || isToday ? 800 : 600,
+                                          lineHeight: 1,
+                                          ...(rec?.status === 'HALF_DAY' ? { marginBottom: 2 } : null),
+                                        }}
+                                      >
+                                        {dayNum}
+                                      </span>
+                                      {meta && (
+                                        <span
+                                          style={{
+                                            fontSize: rec?.status === 'HALF_DAY' ? '0.62rem' : '0.54rem',
+                                            fontWeight: 900,
+                                            letterSpacing: '0.02em',
+                                            lineHeight: 1,
+                                            ...(rec?.status === 'HALF_DAY'
+                                              ? { color: '#FFFFFF', marginTop: 2 }
+                                              : { opacity: 0.92 }),
+                                          }}
+                                        >
+                                          {meta.tag}
+                                        </span>
+                                      )}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+
+                              {/* Selected Day Details + Quick Edit/Delete */}
+                              {pickedDay ? (
+                                <div
+                                  style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
+                                    gap: '0.5rem',
+                                    padding: '0.5rem 0.65rem',
+                                    borderRadius: 10,
+                                    background: selectedRec ? (STATUS_META[selectedRec.status]?.bg || 'var(--bg-overlay)') : 'var(--bg-overlay)',
+                                    border: `1px solid ${selectedRec ? `${STATUS_META[selectedRec.status]?.color || 'var(--border)'}40` : 'var(--border)'}`,
+                                  }}
+                                >
+                                  <div style={{ minWidth: 0, flex: 1 }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                                      <span style={{ fontWeight: 700, fontSize: '0.8rem', color: 'var(--text-primary)' }}>
+                                        {formatRecordDate(pickedDay)}
+                                      </span>
+                                      <span
+                                        style={{
+                                          fontSize: '0.66rem',
+                                          fontWeight: 800,
+                                          padding: '1px 6px',
+                                          borderRadius: 99,
+                                          background: selectedRec ? STATUS_META[selectedRec.status]?.color : 'var(--border-strong)',
+                                          color: '#fff',
+                                        }}
+                                      >
+                                        {selectedRec ? (STATUS_META[selectedRec.status]?.label || selectedRec.status) : 'Not marked'}
+                                      </span>
+                                    </div>
+                                    {selectedRec && (selectedRec.checkIn || selectedRec.notes) && (
+                                      <div style={{ fontSize: '0.69rem', color: 'var(--text-secondary)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                        {selectedRec.checkIn
+                                          ? new Date(selectedRec.checkIn).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                                          : ''}
+                                        {selectedRec.checkIn && selectedRec.notes ? ' · ' : ''}
+                                        {selectedRec.notes || ''}
+                                      </div>
+                                    )}
+                                  </div>
+
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', flexShrink: 0 }}>
+                                    <button
+                                      type="button"
+                                      className="gg-icon-btn"
+                                      style={{ width: 30, height: 30 }}
+                                      title={selectedRec ? 'Edit attendance' : 'Mark attendance'}
+                                      onClick={() =>
+                                        setEditModalData({
+                                          id: selectedRec?.id,
+                                          staffId: s.id,
+                                          staffName: `${s.firstName} ${s.lastName}`,
+                                          date: pickedDay,
+                                          status: selectedRec?.status || 'PRESENT',
+                                          checkIn: selectedRec?.checkIn,
+                                          checkOut: selectedRec?.checkOut,
+                                          notes: selectedRec?.notes,
+                                        })
+                                      }
+                                    >
+                                      <Edit3 size={13} />
+                                    </button>
+                                    {selectedRec?.id && (
+                                      <button
+                                        type="button"
+                                        className="gg-icon-btn"
+                                        style={{ width: 30, height: 30, color: 'var(--error)' }}
+                                        title="Delete record"
+                                        onClick={() => {
+                                          if (window.confirm(`Delete ${s.firstName}'s record for ${formatRecordDate(pickedDay)}?`)) {
+                                            deleteMutation.mutate(selectedRec.id);
+                                            setPickedDay(null);
+                                          }
+                                        }}
+                                      >
+                                        <Trash2 size={13} />
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+                              ) : (
+                                <div style={{ fontSize: '0.69rem', color: 'var(--text-muted)', textAlign: 'center' }}>
+                                  Tap any date to view, edit, or delete
+                                </div>
+                              )}
+
+                              {/* Compact Summary Footer */}
+                              <div
+                                style={{
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'space-between',
+                                  gap: '0.5rem',
+                                  paddingTop: '0.4rem',
+                                  borderTop: '1px solid var(--border)',
+                                  fontSize: '0.7rem',
+                                  color: 'var(--text-muted)',
+                                  fontWeight: 600,
+                                }}
+                              >
+                                <span>Marked: <strong style={{ color: 'var(--text-primary)' }}>{recs.length}</strong> / {daysInHistoryMonth} days</span>
+                                <span>
+                                  {rate > 0
+                                    ? `${formatCurrency(rate)}/day · Est ${formatCurrency(earned)}`
+                                    : `${effectiveDays} effective days`}
+                                </span>
+                              </div>
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
                     </div>
                   );
                 })}
-                {staffList.length === 0 && (
-                  <div style={{ textAlign: 'center', padding: '2.5rem', color: 'var(--text-muted)' }}>No staff members found.</div>
-                )}
-              </div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-                {historyRecords.length === 0 ? (
-                  <div style={{ padding: '2.5rem', textAlign: 'center', background: 'var(--bg-raised)', border: '1px solid var(--border)', borderRadius: 14, color: 'var(--text-muted)' }}>
-                    No records found for this range.
-                  </div>
-                ) : (
-                  historyRecords.map((r) => (
-                    <div
-                      key={r.id}
-                      style={{
-                        padding: '0.68rem 0.85rem',
-                        background: 'var(--bg-raised)',
-                        border: '1px solid var(--border)',
-                        borderRadius: 12,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: '0.6rem',
-                        flexWrap: 'wrap',
-                      }}
-                    >
-                      <div style={{ minWidth: 140, flex: '1 1 140px' }}>
-                        <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-primary)' }}>
-                          {r.staff?.firstName} {r.staff?.lastName}
-                        </div>
-                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                          {formatRecordDate(String(r.date))}
-                          {r.checkIn ? ` · ${new Date(r.checkIn).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}
-                          {r.notes ? ` · ${r.notes}` : ''}
-                        </div>
-                      </div>
-
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginLeft: 'auto' }}>
-                        <Choice
-                          value={r.status}
-                          disabled={updateLogStatusMutation.isPending}
-                          onChange={(e) => updateLogStatusMutation.mutate({ id: r.id, status: e.target.value })}
-                          style={{
-                            padding: '0.28rem 0.55rem',
-                            borderRadius: 8,
-                            fontSize: '0.74rem',
-                            fontWeight: 700,
-                            background: ATTENDANCE_STATUS_BG[r.status] || 'var(--bg-overlay)',
-                            color: ATTENDANCE_STATUS_COLOR[r.status] || 'var(--text-primary)',
-                            border: `1px solid ${ATTENDANCE_STATUS_COLOR[r.status] || 'var(--border)'}55`,
-                          }}
-                        >
-                          <option value="PRESENT">Present</option>
-                          <option value="HALF_DAY">Half Day</option>
-                          <option value="LEAVE">Leave</option>
-                          <option value="LATE">Late</option>
-                          <option value="ABSENT">Absent</option>
-                        </Choice>
-
-                        <button
-                          type="button"
-                          className="gg-icon-btn"
-                          style={{ width: 32, height: 32 }}
-                          title="Edit record"
-                          onClick={() =>
-                            setEditModalData({
-                              id: r.id,
-                              staffId: r.staffId,
-                              staffName: `${r.staff?.firstName} ${r.staff?.lastName}`,
-                              date: String(r.date).slice(0, 10),
-                              status: r.status,
-                              checkIn: r.checkIn,
-                              checkOut: r.checkOut,
-                              notes: r.notes,
-                            })
-                          }
-                        >
-                          <Edit3 size={13} />
-                        </button>
-
-                        <button
-                          type="button"
-                          className="gg-icon-btn"
-                          style={{ width: 32, height: 32, color: 'var(--error)' }}
-                          title="Delete record"
-                          onClick={() => {
-                            if (window.confirm(`Delete ${r.staff?.firstName}'s record for ${formatRecordDate(String(r.date))}?`)) {
-                              deleteMutation.mutate(r.id);
-                            }
-                          }}
-                        >
-                          <Trash2 size={13} />
-                        </button>
-                      </div>
-                    </div>
-                  ))
-                )}
               </div>
             )}
           </div>

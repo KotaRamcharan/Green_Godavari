@@ -5,6 +5,8 @@ import AnimatedLogo from '@/components/ui/AnimatedLogo';
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useState, useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { performLogout, useScrollLock } from '@/lib';
 import { useAuthStore } from '@/stores';
 import {
   LayoutDashboard, Users, ClipboardCheck, BookOpen,
@@ -31,7 +33,6 @@ const NAV_SECTIONS = [
         to: '/owner/ledger',
         icon: BookOpen,
         label: 'Customers',
-        children: undefined as undefined | any[],
       },
       { to: '/owner/inventory', icon: Package,    label: 'Inventory' },
       { to: '/owner/payroll',   icon: CreditCard, label: 'Payroll' },
@@ -40,10 +41,12 @@ const NAV_SECTIONS = [
 ];
 
 export default function OwnerLayout() {
-  const { user, logout } = useAuthStore();
+  const qc = useQueryClient();
+  const { user } = useAuthStore();
   const navigate = useNavigate();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  useScrollLock(sidebarOpen);
   const [confirmLogout, setConfirmLogout] = useState(false);
 
   useEffect(() => {
@@ -55,7 +58,7 @@ export default function OwnerLayout() {
   const handleLogout = () => {
     setConfirmLogout(false);
     setSidebarOpen(false);
-    logout();
+    performLogout(qc);
     navigate('/login');
   };
 
@@ -164,7 +167,7 @@ export default function OwnerLayout() {
             <motion.div
               initial={{ x: -280 }} animate={{ x: 0 }} exit={{ x: -280 }}
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              style={{ position: 'fixed', top: 0, left: 0, height: '100vh', zIndex: 100 }}
+              style={{ position: 'fixed', top: 0, left: 0, height: '100dvh', zIndex: 100 }}
             >
               <Sidebar isMobile />
             </motion.div>

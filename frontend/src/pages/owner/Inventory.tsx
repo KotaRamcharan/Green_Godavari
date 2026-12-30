@@ -3,10 +3,11 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Plus, Search, AlertTriangle, PackagePlus, PackageMinus,
-  RotateCcw, Package, History, X,
+  RotateCcw, Package, History, X, Trash2,
 } from 'lucide-react';
 import { inventoryApi } from '@/lib';
 import { StockModal, AddItemModal } from '@/features/inventory';
+import { DangerConfirmModal } from '@/components/ui';
 
 type Tab = 'ITEMS' | 'HISTORY';
 type MoveFilter = 'ALL' | 'IN' | 'OUT' | 'ADJUST';
@@ -28,6 +29,8 @@ export default function InventoryPage() {
   const [addModal, setAddModal] = useState(false);
   const [addError, setAddError] = useState('');
   const [stockError, setStockError] = useState('');
+  const [itemToDelete, setItemToDelete] = useState<any>(null);
+  const [deleteError, setDeleteError] = useState('');
 
   const { data, isLoading } = useQuery({
     queryKey: ['inventory'],
@@ -80,6 +83,20 @@ export default function InventoryPage() {
     },
   });
 
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => inventoryApi.delete(id),
+    onSuccess: (_res, deletedId) => {
+      setDeleteError('');
+      if (historyItem?.id === deletedId) setHistoryItem(null);
+      setItemToDelete(null);
+      qc.invalidateQueries({ queryKey: ['inventory'] });
+      qc.invalidateQueries({ queryKey: ['dashboard'] });
+    },
+    onError: (err: any) => {
+      setDeleteError(err.response?.data?.error || 'Failed to delete item');
+    },
+  });
+
   const items = (data?.data || []).filter((it: any) =>
     !search ||
     it.name?.toLowerCase().includes(search.toLowerCase()) ||
@@ -108,17 +125,17 @@ export default function InventoryPage() {
   };
 
   return (
-    <div style={{ width: '100%', maxWidth: '100%', minWidth: 0, overflowX: 'hidden' }}>
+    <div style={{ width: '100%', maxWidth: '100%', minWidth: 0, overflowX: 'clip' }}>
       <div className="page-body" style={{ width: '100%', maxWidth: '100%', minWidth: 0 }}>
-        {/* Top Bar: Tabs + Add Item */}
+        {/* Top Bar: Tabs + Add Item (single compact row) */}
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '0.75rem',
-            marginBottom: '1rem',
+            flexWrap: 'nowrap',
+            gap: '0.45rem',
+            marginBottom: '0.6rem',
           }}
         >
           <div
@@ -128,11 +145,12 @@ export default function InventoryPage() {
               padding: 3,
               borderRadius: 99,
               border: '1px solid var(--border)',
+              minWidth: 0,
             }}
           >
             {[
-              { key: 'ITEMS' as Tab, label: 'Stock Items', icon: Package },
-              { key: 'HISTORY' as Tab, label: 'Stock History', icon: History },
+              { key: 'ITEMS' as Tab, label: 'Items', icon: Package },
+              { key: 'HISTORY' as Tab, label: 'History', icon: History },
             ].map(({ key, label, icon: Icon }) => {
               const active = tab === key;
               return (
@@ -143,75 +161,87 @@ export default function InventoryPage() {
                   style={{
                     display: 'inline-flex',
                     alignItems: 'center',
-                    gap: '0.38rem',
-                    padding: '0.42rem 0.9rem',
+                    gap: '0.32rem',
+                    padding: '0.34rem 0.78rem',
                     borderRadius: 99,
                     border: 'none',
                     cursor: 'pointer',
-                    fontSize: '0.82rem',
+                    fontSize: '0.78rem',
                     fontWeight: active ? 700 : 500,
                     background: active ? 'var(--bg-raised)' : 'transparent',
                     color: active ? 'var(--accent)' : 'var(--text-muted)',
                     boxShadow: active ? 'var(--shadow-xs)' : 'none',
+                    whiteSpace: 'nowrap',
                     transition: 'all 0.15s ease',
                   }}
                 >
-                  <Icon size={14} /> {label}
+                  <Icon size={13} /> {label}
                 </button>
               );
             })}
           </div>
 
-          <button className="btn btn-primary-owner" onClick={() => { setAddError(''); setAddModal(true); }}>
-            <Plus size={16} /> Add Item
+          <button
+            className="btn btn-primary-owner"
+            onClick={() => { setAddError(''); setAddModal(true); }}
+            style={{ height: 34, minHeight: 34, padding: '0 0.85rem', fontSize: '0.78rem', whiteSpace: 'nowrap', flexShrink: 0 }}
+          >
+            <Plus size={14} /> Add Item
           </button>
         </div>
 
         {/* Low stock banner */}
         {tab === 'ITEMS' && lowStock?.length > 0 && (
           <motion.div
-            initial={{ opacity: 0, y: -8 }}
+            initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
             style={{
-              padding: '0.875rem 1rem',
+              padding: '0.48rem 0.72rem',
               borderRadius: 10,
-              marginBottom: '1.25rem',
+              marginBottom: '0.6rem',
               background: 'var(--warning-bg)',
               border: '1px solid var(--warning-border)',
               display: 'flex',
               alignItems: 'center',
-              gap: '0.75rem',
+              gap: '0.5rem',
+              fontSize: '0.76rem',
+              lineHeight: 1.35,
             }}
           >
-            <AlertTriangle size={18} color="var(--warning)" style={{ flexShrink: 0 }} />
-            <div>
-              <strong style={{ color: 'var(--warning)' }}>{lowStock.length} items</strong>
-              <span style={{ color: 'var(--text-secondary)', marginLeft: '0.375rem' }}>
-                are below their low-stock threshold and need restocking:
-              </span>
-              <span style={{ marginLeft: '0.375rem', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+            <AlertTriangle size={15} color="var(--warning)" style={{ flexShrink: 0 }} />
+            <div style={{ minWidth: 0 }}>
+              <strong style={{ color: 'var(--warning)' }}>{lowStock.length} low-stock:</strong>
+              <span style={{ marginLeft: '0.3rem', color: 'var(--text-secondary)' }}>
                 {lowStock.slice(0, 3).map((i: any) => i.name).join(', ')}
-                {lowStock.length > 3 ? '...' : ''}
+                {lowStock.length > 3 ? ` +${lowStock.length - 3}` : ''}
               </span>
             </div>
           </motion.div>
         )}
 
         {/* Stats */}
-        <div className="responsive-stat-3" style={{ marginBottom: '1.25rem' }}>
+        <div className="responsive-stat-3" style={{ marginBottom: '0.6rem' }}>
           {[
-            { label: 'Total Items', value: data?.data?.length || 0, color: 'var(--accent)', bg: 'var(--accent-subtle)' },
-            { label: 'Low Stock', value: lowStock?.length || 0, color: 'var(--warning)', bg: 'var(--warning-bg)' },
-            { label: 'Out of Stock', value: data?.data?.filter((i: any) => i.quantity === 0).length || 0, color: 'var(--error)', bg: 'var(--error-bg)' },
-          ].map(({ label, value, color, bg }) => (
-            <div key={label} className="glass-owner" style={{ padding: '0.875rem 1rem', borderColor: 'var(--border)' }}>
-              <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.25rem', fontWeight: 600 }}>
+            { label: 'Total', value: data?.data?.length || 0, color: 'var(--accent)' },
+            { label: 'Low Stock', value: lowStock?.length || 0, color: 'var(--warning)' },
+            { label: 'Out of Stock', value: data?.data?.filter((i: any) => i.quantity === 0).length || 0, color: 'var(--error)' },
+          ].map(({ label, value, color }) => (
+            <div
+              key={label}
+              className="glass-owner"
+              style={{
+                padding: '0.5rem 0.65rem',
+                borderRadius: 12,
+                borderColor: 'var(--border)',
+                borderTop: `3px solid ${color}`,
+              }}
+            >
+              <div style={{ fontSize: '0.62rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 2, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {label}
               </div>
-              <div style={{ fontSize: '1.45rem', fontWeight: 800, fontFamily: 'var(--font-display)', color }}>
+              <div style={{ fontSize: '1.2rem', fontWeight: 800, fontFamily: 'var(--font-display)', lineHeight: 1.15, color }}>
                 {value}
               </div>
-              <div style={{ height: 3, width: 28, borderRadius: 99, background: bg, marginTop: '0.4rem', border: `1px solid ${color}30` }} />
             </div>
           ))}
         </div>
@@ -219,15 +249,19 @@ export default function InventoryPage() {
         {/* ── TAB 1: STOCK ITEMS ────────────────────────────── */}
         {tab === 'ITEMS' && (
           <>
-            <div style={{ position: 'relative', marginBottom: '1rem', maxWidth: 380 }}>
-              <Search size={14} style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', opacity: 0.4 }} />
+            <div className="gg-search" style={{ marginBottom: '0.55rem' }}>
+              <Search size={13} className="gg-search-icon" />
               <input
-                className="input"
+                className="gg-search-input"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search by item name or category..."
-                style={{ paddingLeft: '2.25rem' }}
+                placeholder="Search items..."
               />
+              {search && (
+                <button type="button" className="gg-search-clear" onClick={() => setSearch('')} aria-label="Clear search">
+                  <X size={13} />
+                </button>
+              )}
             </div>
 
             <div className="table-container">
@@ -262,7 +296,7 @@ export default function InventoryPage() {
                             <td><span className="badge badge-blue" style={{ fontSize: '0.65rem' }}>{item.category || '—'}</span></td>
                             <td style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>{item.unit}</td>
                             <td style={{ minWidth: 100 }}>
-                              <div style={{ height: 6, borderRadius: 99, background: 'var(--border)', overflow: 'hidden' }}>
+                              <div className="gg-stock-bar">
                                 <div
                                   style={{
                                     height: '100%',
@@ -277,21 +311,73 @@ export default function InventoryPage() {
                             <td style={{ textAlign: 'right', fontWeight: 700, color: isOut ? 'var(--error)' : isLow ? 'var(--warning)' : 'var(--success)' }}>
                               {item.quantity}
                             </td>
-                            <td>
-                              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                            <td style={{ whiteSpace: 'nowrap' }}>
+                              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
                                 <button
-                                  className="btn btn-ghost btn-sm"
+                                  type="button"
                                   onClick={() => { setStockError(''); setStockModal(item); }}
+                                  style={{
+                                    height: 32,
+                                    padding: '0 0.72rem',
+                                    borderRadius: 8,
+                                    border: '1px solid var(--accent-glow)',
+                                    background: 'var(--accent-subtle)',
+                                    color: 'var(--accent-dark)',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '0.32rem',
+                                    fontSize: '0.78rem',
+                                    fontWeight: 700,
+                                    cursor: 'pointer',
+                                    whiteSpace: 'nowrap',
+                                  }}
                                 >
                                   <PackagePlus size={13} /> Stock
                                 </button>
                                 <button
-                                  className="btn btn-ghost btn-sm"
+                                  type="button"
                                   onClick={() => openItemHistory(item)}
                                   title={`View history for ${item.name}`}
                                   aria-label={`View history for ${item.name}`}
+                                  style={{
+                                    width: 32,
+                                    height: 32,
+                                    padding: 0,
+                                    borderRadius: 8,
+                                    border: '1px solid var(--border)',
+                                    background: 'var(--bg-overlay)',
+                                    color: 'var(--text-secondary)',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    cursor: 'pointer',
+                                    flexShrink: 0,
+                                  }}
                                 >
-                                  <History size={13} />
+                                  <History size={14} />
+                                </button>
+                                <span aria-hidden="true" style={{ width: 1, height: 18, background: 'var(--border)', margin: '0 0.08rem', flexShrink: 0 }} />
+                                <button
+                                  type="button"
+                                  onClick={() => { setDeleteError(''); setItemToDelete(item); }}
+                                  title={`Delete ${item.name}`}
+                                  aria-label={`Delete ${item.name}`}
+                                  style={{
+                                    width: 32,
+                                    height: 32,
+                                    padding: 0,
+                                    borderRadius: 8,
+                                    border: '1px solid var(--error-border)',
+                                    background: 'var(--error-bg)',
+                                    color: 'var(--error)',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    cursor: 'pointer',
+                                    flexShrink: 0,
+                                  }}
+                                >
+                                  <Trash2 size={14} />
                                 </button>
                               </div>
                             </td>
@@ -306,8 +392,8 @@ export default function InventoryPage() {
 
         {/* ── TAB 2: STOCK HISTORY ──────────────────────────── */}
         {tab === 'HISTORY' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.6rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.45rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
                 {([
                   { key: 'ALL' as MoveFilter, label: 'All' },
@@ -360,15 +446,19 @@ export default function InventoryPage() {
                 )}
               </div>
 
-              <div style={{ position: 'relative', minWidth: 220, flex: '1 1 220px', maxWidth: 320 }}>
-                <Search size={14} style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', opacity: 0.4 }} />
+              <div className="gg-search" style={{ flex: '1 1 180px', maxWidth: 240 }}>
+                <Search size={13} className="gg-search-icon" />
                 <input
-                  className="input"
+                  className="gg-search-input"
                   value={historySearch}
                   onChange={(e) => setHistorySearch(e.target.value)}
-                  placeholder="Search item, reason, bill no..."
-                  style={{ paddingLeft: '2.2rem', height: 38 }}
+                  placeholder="Search history..."
                 />
+                {historySearch && (
+                  <button type="button" className="gg-search-clear" onClick={() => setHistorySearch('')} aria-label="Clear search">
+                    <X size={13} />
+                  </button>
+                )}
               </div>
             </div>
 
@@ -424,9 +514,9 @@ export default function InventoryPage() {
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
-                        gap: '0.75rem',
-                        padding: '0.85rem 1rem',
-                        borderRadius: 14,
+                        gap: '0.65rem',
+                        padding: '0.62rem 0.75rem',
+                        borderRadius: 12,
                         background: 'var(--bg-raised)',
                         border: '1px solid var(--border)',
                         boxShadow: 'var(--shadow-xs)',
@@ -528,6 +618,28 @@ export default function InventoryPage() {
         onSubmit={(d) => { setAddError(''); createMutation.mutate(d); }}
         loading={createMutation.isPending}
         error={addError}
+      />
+
+      {/* Delete stock item confirmation */}
+      <DangerConfirmModal
+        isOpen={Boolean(itemToDelete)}
+        eyebrow="Delete stock item"
+        title={itemToDelete ? `Delete "${itemToDelete.name}"?` : 'Delete stock item?'}
+        description={
+          <>
+            This permanently deletes <strong>{itemToDelete?.name}</strong> and its stock movement history.
+            {itemToDelete && itemToDelete.quantity > 0
+              ? ` Current stock (${itemToDelete.quantity} ${itemToDelete.unit}) will be removed.`
+              : ''}
+          </>
+        }
+        confirmLabel="Delete Item"
+        loadingLabel="Deleting..."
+        icon={Trash2}
+        isLoading={deleteMutation.isPending}
+        error={deleteError}
+        onCancel={() => { if (!deleteMutation.isPending) { setDeleteError(''); setItemToDelete(null); } }}
+        onConfirm={() => { if (itemToDelete?.id) deleteMutation.mutate(itemToDelete.id); }}
       />
     </div>
   );

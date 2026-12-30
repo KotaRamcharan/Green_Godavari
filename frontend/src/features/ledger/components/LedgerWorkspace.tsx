@@ -352,8 +352,8 @@ export function LedgerWorkspace({ portal }: LedgerWorkspaceProps) {
         : '';
 
   return (
-    <div style={{ paddingBottom: '5.5rem', width: '100%', maxWidth: '100%', minWidth: 0, overflowX: 'hidden' }}>
-      <div className="page-body" style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem', width: '100%', maxWidth: '100%', minWidth: 0 }}>
+    <div style={{ width: '100%', maxWidth: '100%', minWidth: 0, overflowX: 'clip' }}>
+      <div className="page-body" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', width: '100%', maxWidth: '100%', minWidth: 0 }}>
 
         {(ledgerError || customersError) && (
           <div
@@ -386,39 +386,23 @@ export function LedgerWorkspace({ portal }: LedgerWorkspaceProps) {
         )}
 
         {/* Top Search & Quick Action Bar */}
-        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-          <div style={{ position: 'relative', flex: 1 }}>
-            <Search size={15} style={{
-              position: 'absolute', left: '0.85rem', top: '50%',
-              transform: 'translateY(-50%)', color: 'var(--text-muted)',
-            }} />
+        <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'center' }}>
+          <div className="gg-search full" style={{ flex: 1 }}>
+            <Search size={13} className="gg-search-icon" />
             <input
-              className="input"
+              className="gg-search-input"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search customer, hotel, shop or route..."
-              style={{
-                paddingLeft: '2.4rem',
-                paddingRight: search ? '2.2rem' : '0.75rem',
-                height: '42px',
-                borderRadius: '12px',
-                background: '#FFFFFF',
-                fontSize: '0.875rem',
-                boxShadow: 'var(--shadow-xs)',
-              }}
+              placeholder="Search customer or route..."
             />
             {search && (
               <button
                 type="button"
+                className="gg-search-clear"
                 onClick={() => setSearch('')}
-                style={{
-                  position: 'absolute', right: '0.75rem', top: '50%',
-                  transform: 'translateY(-50%)', background: 'none', border: 'none',
-                  cursor: 'pointer', color: 'var(--text-muted)', display: 'flex',
-                }}
                 aria-label="Clear search"
               >
-                <X size={14} />
+                <X size={13} />
               </button>
             )}
           </div>
@@ -430,24 +414,25 @@ export function LedgerWorkspace({ portal }: LedgerWorkspaceProps) {
             className={primaryBtnClass}
             id="add-customer-btn"
             style={{
-              height: '42px',
-              padding: '0 1rem',
-              borderRadius: '12px',
+              height: '34px',
+              minHeight: '34px',
+              padding: '0 0.85rem',
+              borderRadius: '99px',
               flexShrink: 0,
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '0.45rem',
+              gap: '0.35rem',
               fontWeight: 700,
-              fontSize: '0.85rem',
+              fontSize: '0.78rem',
               background: 'var(--accent)',
               color: '#FFFFFF',
               border: 'none',
-              boxShadow: '0 3px 12px var(--accent-glow)',
+              boxShadow: '0 3px 10px var(--accent-glow)',
               cursor: 'pointer',
               transition: 'all 0.15s ease',
             }}
           >
-            <UserPlus size={16} strokeWidth={2.4} />
+            <UserPlus size={14} strokeWidth={2.4} />
             <span>+ Customer</span>
           </button>
         </div>
@@ -1097,7 +1082,7 @@ export function LedgerWorkspace({ portal }: LedgerWorkspaceProps) {
                   </div>
                 </div>
 
-                <div style={{ maxHeight: 600, overflowY: 'auto' }}>
+                <div className="gg-scroll-list">
                   {rangeEntries.length === 0 ? (
                     <div style={{ textAlign: 'center', padding: '3.5rem 1rem', color: 'var(--text-disabled)' }}>
                       <CalendarIcon size={36} style={{ margin: '0 auto 0.75rem', opacity: 0.3, color: 'var(--accent)' }} />

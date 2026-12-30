@@ -3,12 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Eye, EyeOff, KeyRound, Loader2, ArrowLeft, LogOut, CheckCircle2 } from 'lucide-react';
 import AnimatedLogo from '@/components/ui/AnimatedLogo';
-import { authApi } from '@/lib';
+import { useQueryClient } from '@tanstack/react-query';
+import { authApi, performLogout } from '@/lib';
 import { useAuthStore } from '@/stores';
 
 export default function ChangePasswordPage() {
+  const qc = useQueryClient();
   const navigate = useNavigate();
-  const { user, updateUser, logout } = useAuthStore();
+  const { user, updateUser } = useAuthStore();
   const isForced = Boolean(user?.mustChangePassword);
 
   const [currentPassword, setCurrentPassword] = useState('');
@@ -20,7 +22,7 @@ export default function ChangePasswordPage() {
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
 
-  const homePath = user?.role === 'OWNER' ? '/owner/dashboard' : '/staff/customers';
+  const homePath = user?.role === 'OWNER' || user?.role === 'ADMIN' ? '/owner/dashboard' : '/staff/customers';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -180,7 +182,7 @@ export default function ChangePasswordPage() {
                     type="button"
                     className="btn btn-ghost btn-sm"
                     style={{ color: 'var(--error)' }}
-                    onClick={() => { logout(); navigate('/login', { replace: true }); }}
+                    onClick={() => { performLogout(qc); navigate('/login', { replace: true }); }}
                   >
                     <LogOut size={14} /> Logout
                   </button>

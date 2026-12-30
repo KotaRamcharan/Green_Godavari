@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { X, UserPlus, Hotel, ShoppingBag, Loader2, MapPin, Phone } from 'lucide-react';
-import { ledgerApi } from '@/lib';
+import { ledgerApi, useScrollLock } from '@/lib';
 import { LedgerCategory } from '@/types';
 
 export interface NewCustomerModalProps {
@@ -30,6 +30,7 @@ export const NewCustomerModal: React.FC<NewCustomerModalProps> = ({
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  useScrollLock(isOpen);
 
   // Reset when opened
   React.useEffect(() => {

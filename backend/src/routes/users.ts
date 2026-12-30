@@ -79,8 +79,8 @@ const createStaffSchema = z.object({
   assignedVehicle: z.string().optional(),
   designation: z.string().optional(),
   employeeCode: z.string().optional(),
-  dailyWage: z.coerce.number().nonnegative().optional(),
-  baseSalary: z.coerce.number().nonnegative().optional(),
+  dailyWage: z.coerce.number().finite().nonnegative().max(1_000_000).optional(),
+  baseSalary: z.coerce.number().finite().nonnegative().max(10_000_000).optional(),
   joiningDate: z.string().optional(),
   branchId: z.string().optional(),
   permissions: z.array(z.string()).default([]),
@@ -239,9 +239,40 @@ router.get('/:id', async (req: AuthRequest, res: Response) => {
  *     summary: Update staff profile or permissions
  *     tags: [Users]
  */
+const safeAvatarUrl = z
+  .string()
+  .trim()
+  .max(500)
+  .refine((v) => !v || v.startsWith('/') || /^https?:\/\//i.test(v), 'Avatar URL must be http(s) or relative path')
+  .nullable()
+  .optional();
+
+const updateOwnerUserSchema = z.object({
+  firstName: z.string().trim().min(1).max(80).optional(),
+  lastName: z.string().trim().min(1).max(80).optional(),
+  phone: z.string().trim().max(30).nullable().optional(),
+  assignedVehicle: z.string().trim().max(80).nullable().optional(),
+  designation: z.string().trim().max(80).nullable().optional(),
+  baseSalary: z.coerce.number().finite().nonnegative().max(10_000_000).optional(),
+  permissions: z.array(z.string().trim().min(1).max(40)).max(30).optional(),
+  branchId: z.string().trim().min(1).nullable().optional(),
+  isActive: z.boolean().optional(),
+  employeeCode: z.string().trim().max(40).nullable().optional(),
+  joiningDate: z.string().trim().optional(),
+});
+
+const updateSelfSchema = z.object({
+  firstName: z.string().trim().min(1).max(80).optional(),
+  lastName: z.string().trim().min(1).max(80).optional(),
+  phone: z.string().trim().max(30).nullable().optional(),
+  darkMode: z.boolean().optional(),
+  language: z.string().trim().min(2).max(10).optional(),
+  avatarUrl: safeAvatarUrl,
+});
+
 router.patch('/:id', async (req: AuthRequest, res: Response) => {
   const targetId = req.params.id;
-  const isOwner = req.user!.role === 'OWNER';
+  const isOwner = req.user!.role === 'OWNER' || req.user!.role === 'ADMIN';
 
   // Staff can only update own non-sensitive fields
   if (!isOwner && req.user!.userId !== targetId) {
@@ -253,13 +284,14 @@ router.patch('/:id', async (req: AuthRequest, res: Response) => {
   });
   if (!targetUser) return res.status(404).json({ error: 'User not found' });
 
-  const allowedFields = isOwner
-    ? ['firstName', 'lastName', 'phone', 'assignedVehicle', 'designation', 'baseSalary', 'permissions', 'branchId', 'isActive', 'employeeCode', 'joiningDate']
-    : ['firstName', 'lastName', 'phone', 'darkMode', 'language', 'avatarUrl'];
+  const parsed = (isOwner ? updateOwnerUserSchema : updateSelfSchema).safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Validation failed', details: parsed.error.issues });
+  }
 
-  const data: Record<string, unknown> = {};
-  for (const field of allowedFields) {
-    if (req.body[field] !== undefined) data[field] = req.body[field];
+  const data: Record<string, unknown> = { ...parsed.data };
+  if (isOwner && data.isActive === false && (targetUser.role === 'OWNER' || targetUser.id === req.user!.userId)) {
+    return res.status(403).json({ error: 'Cannot deactivate the business owner or your own account' });
   }
   if (data.joiningDate) {
     const parsedDate = new Date(data.joiningDate as string);
@@ -273,6 +305,9 @@ router.patch('/:id', async (req: AuthRequest, res: Response) => {
     });
     if (!branch) return res.status(400).json({ error: 'Branch not found in your business' });
   }
+  if (!Object.keys(data).length) {
+    return res.status(400).json({ error: 'No valid changes provided' });
+  }
 
   const user = await prisma.user.update({ where: { id: targetUser.id }, data });
   if (isOwner && data.isActive === false) {
@@ -284,6 +319,7 @@ router.patch('/:id', async (req: AuthRequest, res: Response) => {
   }
   cacheDelPattern(`user:${targetId}`).catch(() => {});
   cacheDelPattern('users:*').catch(() => {});
+  cacheDelPattern('attendance:*').catch(() => {});
   const { passwordHash: _hash, twoFASecret: _secret, ...safeUser } = user;
   return res.json(safeUser);
 });

@@ -36,9 +36,13 @@ router.put('/bulk', async (req: AuthRequest, res: Response) => {
     return res.status(400).json({ error: 'userIds and permissions string arrays required' });
   }
 
+  const cleanPermissions = Array.from(
+    new Set(permissions.map((p) => p.trim()).filter((p) => p.length > 0 && p.length <= 40))
+  );
+
   await prisma.user.updateMany({
-    where: { id: { in: userIds }, businessId: req.user!.businessId },
-    data: { permissions },
+    where: { id: { in: userIds }, businessId: req.user!.businessId, role: { not: 'OWNER' } },
+    data: { permissions: cleanPermissions },
   });
 
   cacheDelPattern('user:*').catch(() => {});
@@ -57,16 +61,22 @@ router.put('/:userId', async (req: AuthRequest, res: Response) => {
   });
 
   if (!user) return res.status(404).json({ error: 'User not found' });
+  if (user.role === 'OWNER') {
+    return res.status(403).json({ error: 'Cannot restrict permissions of the business owner' });
+  }
 
   // Support both array of strings and object of boolean flags
   let newPermissions: string[] = [];
   if (Array.isArray(rawData)) {
-    newPermissions = rawData.filter((x) => typeof x === 'string');
+    newPermissions = rawData.filter((x): x is string => typeof x === 'string');
   } else if (typeof rawData === 'object' && rawData !== null) {
     newPermissions = Object.entries(rawData)
       .filter(([_, val]) => Boolean(val))
       .map(([key]) => key);
   }
+  newPermissions = Array.from(
+    new Set(newPermissions.map((p) => p.trim()).filter((p) => p.length > 0 && p.length <= 40))
+  );
 
   const updated = await prisma.user.update({
     where: { id: user.id },

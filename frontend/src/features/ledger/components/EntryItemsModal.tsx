@@ -1,7 +1,7 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Package, X, Calendar } from 'lucide-react';
-import { formatDate, formatRate } from '@/lib';
+import { formatDate, formatRate, useScrollLock } from '@/lib';
 
 export interface ParsedEntryItem {
   name: string;
@@ -69,6 +69,7 @@ export interface EntryItemsModalProps {
 }
 
 export const EntryItemsModal: React.FC<EntryItemsModalProps> = ({ entry, customerName, isOwner = false, onClose }) => {
+  useScrollLock(Boolean(entry));
   const items = parseEntryItems(entry);
   const totalPieces = items.reduce((sum, it) => sum + it.pieces, 0);
   const hasAnyRate = items.some((it) => it.rate !== undefined && it.rate > 0);
@@ -114,11 +115,14 @@ export const EntryItemsModal: React.FC<EntryItemsModalProps> = ({ entry, custome
               zIndex: 1,
               width: '100%',
               maxWidth: 380,
+              maxHeight: '90dvh',
+              overflowY: 'auto',
+              overscrollBehavior: 'contain',
+              WebkitOverflowScrolling: 'touch',
               background: 'var(--bg-raised)',
               border: '1px solid var(--border-strong)',
               borderRadius: 20,
               boxShadow: 'var(--shadow-xl)',
-              overflow: 'hidden',
             }}
           >
             {/* Header */}

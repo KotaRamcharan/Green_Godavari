@@ -114,8 +114,18 @@ router.get('/', async (req: AuthRequest, res: Response) => {
 
   if (from || to) {
     const dateRange: any = {};
-    if (from) dateRange.gte = parseDateOnly(from);
-    if (to) dateRange.lte = parseDateOnly(to);
+    if (from) {
+      if (!DATE_RE.test(from.trim()) && Number.isNaN(new Date(from).getTime())) {
+        return res.status(400).json({ error: 'Invalid from date' });
+      }
+      dateRange.gte = parseDateOnly(from);
+    }
+    if (to) {
+      if (!DATE_RE.test(to.trim()) && Number.isNaN(new Date(to).getTime())) {
+        return res.status(400).json({ error: 'Invalid to date' });
+      }
+      dateRange.lte = parseDateOnly(to);
+    }
     where.date = dateRange;
   } else if (month && year) {
     const y = parseInt(year, 10);
@@ -295,31 +305,36 @@ router.post('/bulk-mark', requireOwner, async (req: AuthRequest, res: Response) 
   });
   const existingMap = new Map(existingRecords.map((r) => [r.staffId, r]));
 
-  const results = await Promise.all(
-    validItems.map(({ staffId, status, notes, checkIn, checkOut }) => {
-      const existing = existingMap.get(staffId);
-      const defaultIn = (status === 'PRESENT' || status === 'LATE') && markNow ? new Date() : undefined;
-      return prisma.attendance.upsert({
-        where: { staffId_date: { staffId, date: targetDate } },
-        update: {
-          status,
-          method: 'MANUAL',
-          notes: notes ?? 'Owner Bulk Mark',
-          checkIn: checkIn ? new Date(checkIn) : existing?.checkIn ?? defaultIn,
-          checkOut: checkOut ? new Date(checkOut) : existing?.checkOut,
-        },
-        create: {
-          staffId,
-          date: targetDate,
-          status,
-          method: 'MANUAL',
-          notes: notes ?? 'Owner Bulk Mark',
-          checkIn: checkIn ? new Date(checkIn) : defaultIn,
-          checkOut: checkOut ? new Date(checkOut) : undefined,
-        },
-      });
-    })
-  );
+  const results = [];
+  const BATCH = 10;
+  for (let i = 0; i < validItems.length; i += BATCH) {
+    const chunk = await Promise.all(
+      validItems.slice(i, i + BATCH).map(({ staffId, status, notes, checkIn, checkOut }) => {
+        const existing = existingMap.get(staffId);
+        const defaultIn = (status === 'PRESENT' || status === 'LATE') && markNow ? new Date() : undefined;
+        return prisma.attendance.upsert({
+          where: { staffId_date: { staffId, date: targetDate } },
+          update: {
+            status,
+            method: 'MANUAL',
+            notes: notes ?? 'Owner Bulk Mark',
+            checkIn: checkIn ? new Date(checkIn) : existing?.checkIn ?? defaultIn,
+            checkOut: checkOut ? new Date(checkOut) : existing?.checkOut,
+          },
+          create: {
+            staffId,
+            date: targetDate,
+            status,
+            method: 'MANUAL',
+            notes: notes ?? 'Owner Bulk Mark',
+            checkIn: checkIn ? new Date(checkIn) : defaultIn,
+            checkOut: checkOut ? new Date(checkOut) : undefined,
+          },
+        });
+      })
+    );
+    results.push(...chunk);
+  }
 
   cacheDelPattern('attendance:*').catch(() => {});
   return res.json({ success: true, count: results.length, data: results });

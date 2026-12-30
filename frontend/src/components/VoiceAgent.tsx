@@ -6,6 +6,7 @@ import {
   AlertCircle, ArrowUp, Check, CheckCircle2, Mic, Pencil, RotateCcw, Trash2, Volume2, VolumeX, X,
 } from 'lucide-react';
 import api from '@/lib/api';
+import { useScrollLock } from '@/lib';
 import { RecordedAudio, RecorderHandle, startVoiceRecording } from '@/lib/recorder';
 
 type SavedAction = { kind: string; status: 'saved' | 'skipped' | 'error'; summary: string };
@@ -33,6 +34,7 @@ export default function VoiceAgent() {
   const navigate = useNavigate();
 
   const [open, setOpen] = useState(false);
+  useScrollLock(open);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [text, setText] = useState('');
   const [voiceOut, setVoiceOut] = useState(true);
@@ -50,6 +52,11 @@ export default function VoiceAgent() {
   const speechFallbackRef = useRef<any>(null);
   const fallbackCancelRef = useRef(false);
   const mountedRef = useRef(true);
+  const turnsRef = useRef<Turn[]>([]);
+
+  useEffect(() => {
+    turnsRef.current = turns;
+  }, [turns]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -103,7 +110,7 @@ export default function VoiceAgent() {
     setState('busy');
     setBusyStage(payload.audio ? 'Listening carefully…' : 'Working on it…');
 
-    const history = turns.slice(-8).map((t) => ({ role: t.role, content: t.content.slice(0, 1500) }));
+    const history = turnsRef.current.slice(-8).map((t) => ({ role: t.role, content: t.content.slice(0, 1500) }));
     const placeholderId = pendingLabel ? nextTurnId() : null;
     if (placeholderId && pendingLabel) {
       setTurns((t) => [...t, { id: placeholderId, role: 'user', content: pendingLabel, editable: !payload.audio && !payload.confirm }]);
@@ -343,43 +350,45 @@ export default function VoiceAgent() {
   const ringScale1 = state === 'listening' ? 1.12 + level * 0.42 : 1;
   const ringScale2 = state === 'listening' ? 1.24 + level * 0.72 : 1;
 
-  if (!open) {
-    return (
-      <motion.button
-        className="gg-mic"
-        aria-label="Open voice assistant"
-        title="Tap to speak"
-        whileHover={{ scale: 1.05 }}
-        whileTap={{ scale: 0.92 }}
-        onClick={handleOpen}
-      >
-        <Mic size={24} strokeWidth={2.2} />
-      </motion.button>
-    );
-  }
-
   return (
-    <AnimatePresence>
-      <motion.div
-        key="shade"
-        className="gg-shade"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        onClick={handleClose}
-        aria-hidden="true"
-      />
+    <>
+      {!open && (
+        <motion.button
+          className="gg-mic"
+          aria-label="Open voice assistant"
+          title="Tap to speak"
+          whileHover={{ scale: 1.05 }}
+          whileTap={{ scale: 0.92 }}
+          onClick={handleOpen}
+        >
+          <Mic size={24} strokeWidth={2.2} />
+        </motion.button>
+      )}
 
-      <motion.section
-        key="sheet"
-        className="gg-va-sheet"
-        role="dialog"
-        aria-label="Voice assistant"
-        initial={{ y: 64, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        exit={{ y: 40, opacity: 0 }}
-        transition={{ type: 'spring', damping: 28, stiffness: 320 }}
-      >
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            key="shade"
+            className="gg-shade"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={handleClose}
+            aria-hidden="true"
+          />
+        )}
+
+        {open && (
+          <motion.section
+            key="sheet"
+            className="gg-va-sheet"
+            role="dialog"
+            aria-label="Voice assistant"
+            initial={{ y: 64, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 40, opacity: 0 }}
+            transition={{ type: 'spring', damping: 28, stiffness: 320 }}
+          >
         {/* Drag Handle */}
         <div className="gg-va-grab" aria-hidden="true" />
 
@@ -570,6 +579,8 @@ export default function VoiceAgent() {
           </div>
         )}
       </motion.section>
-    </AnimatePresence>
+        )}
+      </AnimatePresence>
+    </>
   );
 }

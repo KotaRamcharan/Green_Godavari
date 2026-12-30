@@ -1,4 +1,4 @@
-import { Router, Response } from 'express';
+import { Router, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { authenticate, requireOwner, AuthRequest } from '../middleware/auth';
@@ -7,11 +7,21 @@ import { cacheGet, cacheSet, cacheDelPattern } from '../lib/redis';
 const router = Router();
 router.use(authenticate);
 
+async function requireInvoiceRead(req: AuthRequest, res: Response, next: NextFunction) {
+  if (req.user!.role === 'OWNER' || req.user!.role === 'ADMIN') return next();
+  const u = await prisma.user.findUnique({
+    where: { id: req.user!.userId },
+    select: { permissions: true },
+  });
+  if (u?.permissions?.includes('invoices')) return next();
+  return res.status(403).json({ error: 'You do not have permission to view invoices.' });
+}
+
 const lineItemSchema = z.object({
-  description: z.string(),
-  quantity: z.coerce.number().positive(),
-  unit: z.string().optional(),
-  rate: z.coerce.number().nonnegative(),
+  description: z.string().trim().min(1),
+  quantity: z.coerce.number().finite().positive().max(1_000_000),
+  unit: z.string().trim().max(20).optional(),
+  rate: z.coerce.number().finite().nonnegative().max(10_000_000),
 });
 
 const invoiceSchema = z.object({
@@ -19,7 +29,7 @@ const invoiceSchema = z.object({
   dueDate: z.string().datetime().optional(),
   notes: z.string().optional(),
   termsConditions: z.string().optional(),
-  discountAmount: z.coerce.number().default(0),
+  discountAmount: z.coerce.number().finite().nonnegative().default(0),
   lineItems: z.array(lineItemSchema).min(1),
 });
 
@@ -30,7 +40,7 @@ const invoiceSchema = z.object({
  *     summary: List invoices
  *     tags: [Invoices]
  */
-router.get('/', async (req: AuthRequest, res: Response) => {
+router.get('/', requireInvoiceRead, async (req: AuthRequest, res: Response) => {
   const { status, customerId, page = '1', limit = '20' } = req.query as Record<string, string>;
   const take = Math.max(1, Math.min(parseInt(limit) || 20, 100));
   const parsedPage = Math.max(1, parseInt(page) || 1);
@@ -96,28 +106,37 @@ router.post('/', requireOwner, async (req: AuthRequest, res: Response) => {
   }
   const totalAmount = round2(subtotal - discountAmount);
 
-  // Generate business-scoped unique invoice number
+  // Generate business-scoped unique invoice number with collision retry
   const count = await prisma.invoice.count({ where: { businessId: req.user!.businessId } });
   const baseNumber = `INV-${new Date().getFullYear()}-${String(count + 1).padStart(5, '0')}`;
-  const duplicate = await prisma.invoice.findFirst({ where: { invoiceNumber: baseNumber } });
-  const invoiceNumber = duplicate ? `${baseNumber}-${Date.now().toString().slice(-4)}` : baseNumber;
-
-  const invoice = await prisma.invoice.create({
-    data: {
-      invoiceNumber,
-      businessId: req.user!.businessId,
-      customerId,
-      dueDate: dueDate ? new Date(dueDate) : undefined,
-      notes, termsConditions, discountAmount,
-      subtotal, totalAmount, paidAmount: 0,
-      status: 'DRAFT',
-      lineItems: { create: computedItems },
-    },
-    include: {
-      lineItems: true,
-      customer: { select: { id: true, name: true, phone: true, email: true, address: true } },
-    },
-  });
+  let invoice: any;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const invoiceNumber = attempt === 0
+      ? baseNumber
+      : `${baseNumber}-${Date.now().toString().slice(-4)}${attempt}`;
+    try {
+      invoice = await prisma.invoice.create({
+        data: {
+          invoiceNumber,
+          businessId: req.user!.businessId,
+          customerId,
+          dueDate: dueDate ? new Date(dueDate) : undefined,
+          notes, termsConditions, discountAmount,
+          subtotal, totalAmount, paidAmount: 0,
+          status: 'DRAFT',
+          lineItems: { create: computedItems },
+        },
+        include: {
+          lineItems: true,
+          customer: { select: { id: true, name: true, phone: true, email: true, address: true } },
+        },
+      });
+      break;
+    } catch (err: any) {
+      if (err?.code === 'P2002' && attempt < 2) continue;
+      throw err;
+    }
+  }
 
   cacheDelPattern('invoices:*').catch(() => {});
   return res.status(201).json(invoice);
@@ -130,7 +149,7 @@ router.post('/', requireOwner, async (req: AuthRequest, res: Response) => {
  *     summary: Get invoice details
  *     tags: [Invoices]
  */
-router.get('/:id', async (req: AuthRequest, res: Response) => {
+router.get('/:id', requireInvoiceRead, async (req: AuthRequest, res: Response) => {
   const invoice = await prisma.invoice.findFirst({
     where: { id: req.params.id, businessId: req.user!.businessId },
     include: {
@@ -232,7 +251,7 @@ router.post('/:id/payment', requireOwner, async (req: AuthRequest, res: Response
  *     summary: Generate UPI payment link for invoice
  *     tags: [Invoices]
  */
-router.get('/:id/upi-link', async (req: AuthRequest, res: Response) => {
+router.get('/:id/upi-link', requireInvoiceRead, async (req: AuthRequest, res: Response) => {
   const invoice = await prisma.invoice.findFirst({
     where: { id: req.params.id, businessId: req.user!.businessId },
   });

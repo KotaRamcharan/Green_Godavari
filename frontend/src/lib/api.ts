@@ -1,8 +1,45 @@
 import axios from 'axios';
+import type { QueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '@/stores';
 import { disconnectSocket } from './socket';
+import { clearWorkingDaysCache } from './workingDays';
 
 const BASE_URL = import.meta.env.VITE_API_URL || '/api/v1';
+
+const AUTH_NO_REFRESH_PATHS = [
+  '/auth/login',
+  '/auth/register',
+  '/auth/refresh',
+  '/auth/logout',
+  '/auth/forgot-password',
+  '/auth/reset-password',
+  '/auth/change-password',
+];
+
+export function clearLocalSessionCaches(queryClient?: QueryClient): void {
+  clearWorkingDaysCache();
+  queryClient?.clear();
+  if (typeof caches !== 'undefined') {
+    caches.delete('greengodavari-api-cache').catch(() => {});
+  }
+}
+
+export function performLogout(queryClient?: QueryClient): void {
+  const { refreshToken, accessToken, logout } = useAuthStore.getState();
+  // Best-effort server-side refresh token revocation before clearing local credentials
+  if (accessToken && refreshToken) {
+    axios
+      .post(
+        `${BASE_URL}/auth/logout`,
+        { refreshToken },
+        { headers: { Authorization: `Bearer ${accessToken}` }, timeout: 5000 },
+      )
+      .catch(() => {});
+  }
+  disconnectSocket();
+  clearLocalSessionCaches(queryClient);
+  logout();
+}
 
 const api = axios.create({
   baseURL: BASE_URL,
@@ -25,21 +62,31 @@ api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
+    if (!originalRequest) return Promise.reject(error);
 
     if (error.response?.status === 401 && error.response?.data?.code === 'ACCOUNT_REVOKED') {
-      useAuthStore.getState().logout();
       disconnectSocket();
+      clearLocalSessionCaches();
+      useAuthStore.getState().logout();
       if (window.location.pathname !== '/login') {
         window.location.href = '/login?reason=removed';
       }
       return Promise.reject(error);
     }
 
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    const reqUrl = String(originalRequest.url || '');
+    const skipRefresh = AUTH_NO_REFRESH_PATHS.some((p) => reqUrl.includes(p));
+
+    if (error.response?.status === 401 && !skipRefresh && !originalRequest._retry) {
       originalRequest._retry = true;
       const { refreshToken, setAccessToken, logout } = useAuthStore.getState();
 
-      if (!refreshToken) { logout(); disconnectSocket(); return Promise.reject(error); }
+      if (!refreshToken) {
+        disconnectSocket();
+        clearLocalSessionCaches();
+        logout();
+        return Promise.reject(error);
+      }
 
       if (!refreshPromise) {
         refreshPromise = axios
@@ -54,9 +101,12 @@ api.interceptors.response.use(
         originalRequest.headers.Authorization = `Bearer ${newToken}`;
         return api(originalRequest);
       } catch {
-        logout();
         disconnectSocket();
-        window.location.href = '/login';
+        clearLocalSessionCaches();
+        logout();
+        if (window.location.pathname !== '/login') {
+          window.location.href = '/login';
+        }
         return Promise.reject(error);
       }
     }
@@ -73,6 +123,7 @@ export const authApi = {
   login: (email: string, password: string) =>
     api.post('/auth/login', { email, password }),
   register: (data: object) => api.post('/auth/register', data),
+  logout: (refreshToken?: string | null) => api.post('/auth/logout', { refreshToken }),
   me: () => api.get('/auth/me'),
   changePassword: (currentPassword: string, newPassword: string) =>
     api.post('/auth/change-password', { currentPassword, newPassword }),
@@ -120,6 +171,7 @@ export const inventoryApi = {
     api.get('/inventory/history', { params }),
   create: (data: object) => api.post('/inventory', data),
   updateStock: (id: string, data: object) => api.put(`/inventory/${id}/stock`, data),
+  delete: (id: string) => api.delete(`/inventory/${encodeURIComponent(id)}`),
 };
 
 export const usersApi = {
