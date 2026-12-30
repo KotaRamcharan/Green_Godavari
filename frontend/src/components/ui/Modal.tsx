@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, useScrollLock } from '@/lib';
 
 export interface ModalProps {
   isOpen: boolean;
@@ -24,6 +24,8 @@ export const Modal: React.FC<ModalProps> = ({
   maxWidth = '520px',
   className,
 }) => {
+  useScrollLock(isOpen);
+
   // Close on Escape key
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -31,11 +33,9 @@ export const Modal: React.FC<ModalProps> = ({
     };
     if (isOpen) {
       window.addEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = 'hidden';
     }
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = '';
     };
   }, [isOpen, onClose]);
 
@@ -50,7 +50,8 @@ export const Modal: React.FC<ModalProps> = ({
             position: 'fixed',
             inset: 0,
             zIndex: 500,
-            overflowY: 'auto',
+            overflow: 'hidden',
+            overscrollBehavior: 'contain',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -71,7 +72,7 @@ export const Modal: React.FC<ModalProps> = ({
             style={{
               width: '100%',
               maxWidth,
-              maxHeight: 'calc(100vh - 2.5rem)',
+              maxHeight: 'calc(100dvh - 2.5rem)',
               margin: 'auto',
               display: 'flex',
               flexDirection: 'column',
@@ -136,6 +137,9 @@ export const Modal: React.FC<ModalProps> = ({
               style={{
                 padding: '1.5rem',
                 overflowY: 'auto',
+                overscrollBehavior: 'contain',
+                WebkitOverflowScrolling: 'touch',
+                minHeight: 0,
                 flex: 1,
                 background: '#FFFFFF',
               }}

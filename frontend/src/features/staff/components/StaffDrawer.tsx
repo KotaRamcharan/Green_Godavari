@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Phone, Trash2, Truck, Hotel, ShoppingBag, Loader2 } from 'lucide-react';
 import { DangerConfirmModal } from '@/components/ui';
-import { attendanceApi, formatDate, permissionsApi, usersApi } from '@/lib';
+import { attendanceApi, formatDate, permissionsApi, usersApi, useScrollLock } from '@/lib';
 import { StaffMember } from '@/types';
 import { useAuthStore } from '@/stores';
 
@@ -22,6 +22,7 @@ const S_COLOR: Record<string, string> = {
 };
 
 export const StaffDrawer: React.FC<StaffDrawerProps> = ({ staff, isOpen = true, onClose, onStaffDeleted }) => {
+  useScrollLock(isOpen);
   const qc = useQueryClient();
   const { user } = useAuthStore();
   // Role check: Only OWNER or ADMIN can delete staff members
@@ -125,6 +126,7 @@ export const StaffDrawer: React.FC<StaffDrawerProps> = ({ staff, isOpen = true, 
           bottom: 0,
           width: '100%',
           maxWidth: '470px',
+          height: '100dvh',
           background: 'var(--bg-raised)',
           zIndex: 301,
           boxShadow: '-8px 0 32px rgba(0,0,0,0.18)',
@@ -186,7 +188,7 @@ export const StaffDrawer: React.FC<StaffDrawerProps> = ({ staff, isOpen = true, 
         </div>
 
         {/* Scrollable Content */}
-        <div style={{ flex: 1, overflowY: 'auto', padding: '1rem 1.125rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch', padding: '1rem 1.125rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           {/* Quick Info */}
           <div
             style={{

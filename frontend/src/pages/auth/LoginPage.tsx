@@ -44,7 +44,7 @@ export default function LoginPage() {
       if (data.portal === 'owner' && user.role !== 'OWNER' && user.role !== 'ADMIN') {
         return setError('This account does not have Owner access.');
       }
-      if (data.portal === 'staff' && user.role === 'OWNER') {
+      if (data.portal === 'staff' && (user.role === 'OWNER' || user.role === 'ADMIN')) {
         return setError('Owners should login via the Owner portal.');
       }
 
@@ -52,7 +52,7 @@ export default function LoginPage() {
       if (user.mustChangePassword) {
         navigate('/change-password', { replace: true });
       } else {
-        navigate(user.role === 'OWNER' ? '/owner/dashboard' : '/staff/customers');
+        navigate(user.role === 'OWNER' || user.role === 'ADMIN' ? '/owner/dashboard' : '/staff/customers');
       }
     } catch (err: any) {
       setError(err.response?.data?.error || 'Login failed. Try again.');

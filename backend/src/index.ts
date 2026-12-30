@@ -56,14 +56,18 @@ app.use(cors({
   origin: (origin, callback) => {
     if (isOriginAllowed(origin)) return callback(null, true);
     logger.warn(`Blocked CORS origin: ${origin}`);
-    return callback(new Error('Not allowed by CORS'));
+    const err = new Error('Not allowed by CORS') as Error & { status?: number };
+    err.status = 403;
+    return callback(err);
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Authorization', 'Content-Type', 'X-Business-Id'],
 }));
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+// Scope large 10mb body limit only to voice audio uploads on /api/v1/agent
+app.use('/api/v1/agent', express.json({ limit: '10mb' }));
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 app.use(morgan('combined', { stream: { write: (msg) => logger.info(msg.trim()) } }));
 
 // ─── Rate Limiting ───────────────────────────────────────────
@@ -77,11 +81,13 @@ const limiter = rateLimit({
 });
 app.use('/api', limiter);
 
-// ─── API Docs ────────────────────────────────────────────────
-app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
-  customCss: '.swagger-ui .topbar { display: none }',
-  customSiteTitle: 'Green Godavari API',
-}));
+// ─── API Docs (disabled in production unless ENABLE_DOCS=true) ──
+if (!isProduction || process.env.ENABLE_DOCS === 'true') {
+  app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
+    customCss: '.swagger-ui .topbar { display: none }',
+    customSiteTitle: 'Green Godavari API',
+  }));
+}
 
 // ─── Health Check ─────────────────────────────────────────────
 app.get('/health', async (_req, res) => {
@@ -110,10 +116,19 @@ const authLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: 'Too many attempts. Please try again in 15 minutes.' },
 });
+const refreshLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many token refresh attempts. Please sign in again.' },
+});
 app.use(`${API}/auth/login`, authLimiter);
 app.use(`${API}/auth/register`, authLimiter);
 app.use(`${API}/auth/forgot-password`, authLimiter);
 app.use(`${API}/auth/reset-password`, authLimiter);
+app.use(`${API}/auth/change-password`, authLimiter);
+app.use(`${API}/auth/refresh`, refreshLimiter);
 
 app.use(`${API}/auth`,       authRouter);
 app.use(`${API}/users`,      usersRouter);

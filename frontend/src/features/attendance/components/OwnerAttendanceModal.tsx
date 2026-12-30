@@ -1,9 +1,17 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
-import { X, Loader2, ShieldCheck, Clock } from 'lucide-react';
+import { X, Loader2 } from 'lucide-react';
 import Choice from '@/components/ui/Choice';
-import { attendanceApi, toLocalDateStr } from '@/lib';
+import { attendanceApi, toLocalDateStr, useScrollLock } from '@/lib';
+
+const STATUS_OPTIONS = [
+  { key: 'PRESENT',  label: 'Present', color: 'var(--success)', bg: 'var(--success-bg)' },
+  { key: 'HALF_DAY', label: 'Half',    color: 'var(--info)',    bg: 'var(--info-bg)' },
+  { key: 'LEAVE',    label: 'Leave',   color: 'var(--plum)',    bg: 'var(--plum-subtle)' },
+  { key: 'LATE',     label: 'Late',    color: 'var(--warning)', bg: 'var(--warning-bg)' },
+  { key: 'ABSENT',   label: 'Absent',  color: 'var(--error)',   bg: 'var(--error-bg)' },
+] as const;
 
 export interface OwnerAttendanceModalProps {
   onClose: () => void;
@@ -27,6 +35,7 @@ export function OwnerAttendanceModal({
   initialData,
   onSuccess,
 }: OwnerAttendanceModalProps) {
+  useScrollLock(true);
   const qc = useQueryClient();
   const [staffId, setStaffId] = useState(initialData?.staffId || staffList[0]?.id || '');
   const [date, setDate] = useState(() =>
@@ -45,7 +54,7 @@ export function OwnerAttendanceModal({
     }
     return '18:00';
   });
-  const [notes, setNotes] = useState(initialData?.notes || 'Authorized by business owner');
+  const [notes, setNotes] = useState(initialData?.notes || '');
   const [error, setError] = useState('');
 
   const mutation = useMutation({
@@ -56,7 +65,7 @@ export function OwnerAttendanceModal({
       if (initialData?.id) {
         return attendanceApi.updateStatus(initialData.id, {
           status,
-          notes: notes.trim() || 'Updated by Business Owner',
+          notes: notes.trim() || 'Updated by Owner',
           checkIn: fullCheckIn,
           checkOut: fullCheckOut,
         });
@@ -65,7 +74,7 @@ export function OwnerAttendanceModal({
         staffId,
         date,
         status,
-        notes: notes.trim() || 'Manual entry by Business Owner',
+        notes: notes.trim() || 'Marked by Owner',
         checkIn: fullCheckIn,
         checkOut: fullCheckOut,
       });
@@ -89,111 +98,139 @@ export function OwnerAttendanceModal({
   };
 
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 500, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
+    <div style={{ position: 'fixed', inset: 0, zIndex: 500, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0.85rem' }}>
       <motion.div
         initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
         onClick={onClose}
         style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)' }}
       />
       <motion.div
-        initial={{ opacity: 0, scale: 0.95, y: 12 }}
+        initial={{ opacity: 0, scale: 0.96, y: 10 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 12 }}
-        transition={{ type: 'spring', damping: 26, stiffness: 320 }}
+        exit={{ opacity: 0, scale: 0.96, y: 10 }}
+        transition={{ type: 'spring', damping: 28, stiffness: 340 }}
         onClick={(e) => e.stopPropagation()}
         style={{
-          position: 'relative', zIndex: 1, width: '100%', maxWidth: 460, maxHeight: '90vh',
+          position: 'relative', zIndex: 1, width: '100%', maxWidth: 400, maxHeight: '90dvh',
           display: 'flex', flexDirection: 'column',
           background: 'var(--bg-raised)', border: '1px solid var(--border-strong)',
-          borderRadius: 'var(--radius-xl)', boxShadow: 'var(--shadow-xl)', overflow: 'hidden',
+          borderRadius: 18, boxShadow: 'var(--shadow-xl)', overflow: 'hidden',
         }}
       >
-        <div style={{ padding: '1.25rem 1.5rem', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <div style={{
-            width: 38, height: 38, borderRadius: 10,
-            background: 'var(--accent-subtle)', border: '1px solid var(--accent-glow)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-          }}>
-            <ShieldCheck size={20} style={{ color: 'var(--accent)' }} />
-          </div>
-          <div>
-            <div style={{ fontWeight: 700, fontSize: '0.95rem' }}>
-              {initialData?.id ? 'Modify Staff Attendance' : 'Owner Attendance Override'}
+        {/* Compact Header */}
+        <div style={{ padding: '0.85rem 1rem', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontWeight: 700, fontSize: '0.96rem', color: 'var(--text-primary)', lineHeight: 1.2 }}>
+              {initialData?.id ? 'Edit Attendance' : 'Mark Attendance'}
             </div>
-            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-              Owner rights: update status, daily hours, and custom logs
-            </div>
+            {initialData?.staffName && (
+              <div style={{ fontSize: '0.78rem', color: 'var(--accent)', fontWeight: 600, marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {initialData.staffName}
+              </div>
+            )}
           </div>
-          <button type="button" onClick={onClose} className="gg-icon-btn" style={{ marginLeft: 'auto' }} aria-label="Close">
-            <X size={16} />
+          <button type="button" onClick={onClose} className="gg-icon-btn" style={{ width: 32, height: 32 }} aria-label="Close">
+            <X size={15} />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} style={{ padding: '1.25rem 1.5rem 1.5rem', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          <div className="form-group">
-            <label className="input-label">Staff Member</label>
-            {initialData?.staffName ? (
-              <div style={{ padding: '0.55rem 0.75rem', borderRadius: 8, background: 'var(--bg-overlay)', border: '1px solid var(--border)', fontSize: '0.85rem', fontWeight: 600 }}>
-                {initialData.staffName}
-              </div>
-            ) : (
+        <form
+          onSubmit={handleSubmit}
+          style={{
+            flex: 1, minHeight: 0, padding: '0.85rem 1rem 1rem',
+            overflowY: 'auto', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch',
+            display: 'flex', flexDirection: 'column', gap: '0.68rem',
+          }}
+        >
+          {/* Staff selector only when not pre-filled */}
+          {!initialData?.staffName && (
+            <div className="form-group">
+              <label className="input-label" style={{ marginBottom: 3, fontSize: '0.74rem' }}>Staff Member</label>
               <Choice className="input" value={staffId} onChange={(e) => setStaffId(e.target.value)}>
                 {staffList.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {s.firstName} {s.lastName} ({s.phone || s.employeeCode || 'Staff'})
+                    {s.firstName} {s.lastName}
                   </option>
                 ))}
               </Choice>
-            )}
-          </div>
+            </div>
+          )}
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-            <div className="form-group">
-              <label className="input-label">Date</label>
-              <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-            </div>
-            <div className="form-group">
-              <label className="input-label">Attendance Status</label>
-              <Choice className="input" value={status} onChange={(e) => setStatus(e.target.value)} style={{ fontWeight: 700 }}>
-                <option value="PRESENT">✓ PRESENT</option>
-                <option value="HALF_DAY">½ HALF DAY</option>
-                <option value="LEAVE">🏖 LEAVE</option>
-                <option value="LATE">⏱ LATE</option>
-                <option value="ABSENT">✕ ABSENT</option>
-              </Choice>
-            </div>
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-            <div className="form-group">
-              <label className="input-label"><Clock size={11} style={{ display: 'inline', marginRight: 4 }} />Check In Time</label>
-              <input className="input" type="time" value={checkInTime} onChange={(e) => setCheckInTime(e.target.value)} />
-            </div>
-            <div className="form-group">
-              <label className="input-label"><Clock size={11} style={{ display: 'inline', marginRight: 4 }} />Check Out Time</label>
-              <input className="input" type="time" value={checkOutTime} onChange={(e) => setCheckOutTime(e.target.value)} />
-            </div>
-          </div>
-
+          {/* Date (full width so DD-MM-YYYY never clips) */}
           <div className="form-group">
-            <label className="input-label">Owner Notes / Reason</label>
-            <input className="input" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. Authorized half-day by owner, manual entry" />
+            <label className="input-label" style={{ marginBottom: 3, fontSize: '0.74rem' }}>Date</label>
+            <input
+              className="input"
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              style={{ width: '100%', height: 38 }}
+            />
+          </div>
+
+          {/* Single-row Status Selector */}
+          <div className="form-group">
+            <label className="input-label" style={{ marginBottom: 3, fontSize: '0.74rem' }}>Status</label>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: '0.32rem' }}>
+              {STATUS_OPTIONS.map((opt) => {
+                const active = status === opt.key;
+                return (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setStatus(opt.key)}
+                    style={{
+                      height: 36,
+                      padding: '0 0.15rem',
+                      borderRadius: 9,
+                      border: `${opt.key === 'LEAVE' && !active ? '1.5px dashed' : '1.5px solid'} ${active ? opt.color : 'var(--border)'}`,
+                      background: active ? opt.color : opt.bg,
+                      color: active ? '#FFFFFF' : opt.color,
+                      fontSize: '0.74rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                      transition: 'all 0.12s ease',
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Check In / Check Out side-by-side */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: '0.55rem' }}>
+            <div className="form-group">
+              <label className="input-label" style={{ marginBottom: 3, fontSize: '0.74rem' }}>Check In</label>
+              <input className="input" type="time" value={checkInTime} onChange={(e) => setCheckInTime(e.target.value)} style={{ height: 38 }} />
+            </div>
+            <div className="form-group">
+              <label className="input-label" style={{ marginBottom: 3, fontSize: '0.74rem' }}>Check Out</label>
+              <input className="input" type="time" value={checkOutTime} onChange={(e) => setCheckOutTime(e.target.value)} style={{ height: 38 }} />
+            </div>
+          </div>
+
+          {/* Optional Note */}
+          <div className="form-group">
+            <label className="input-label" style={{ marginBottom: 3, fontSize: '0.74rem' }}>Note</label>
+            <input className="input" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional note..." style={{ height: 38 }} />
           </div>
 
           {error && (
-            <div style={{ padding: '0.625rem 0.875rem', borderRadius: 8, background: 'var(--error-bg)', border: '1px solid var(--error-border)', color: 'var(--error)', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <div style={{ padding: '0.5rem 0.7rem', borderRadius: 8, background: 'var(--error-bg)', border: '1px solid var(--error-border)', color: 'var(--error)', fontSize: '0.78rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
               <X size={13} /> {error}
             </div>
           )}
 
-          <div style={{ display: 'flex', gap: '0.625rem', marginTop: '0.25rem' }}>
-            <button type="button" className="btn btn-ghost" onClick={onClose} style={{ flex: 1 }} disabled={mutation.isPending}>
+          <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.15rem' }}>
+            <button type="button" className="btn btn-outline" onClick={onClose} style={{ flex: 1, justifyContent: 'center' }} disabled={mutation.isPending}>
               Cancel
             </button>
-            <button type="submit" className="btn btn-primary-owner" style={{ flex: 2, justifyContent: 'center' }} disabled={mutation.isPending}>
-              {mutation.isPending
-                ? <><Loader2 size={15} className="animate-spin" /> Saving...</>
-                : <><ShieldCheck size={15} /> Save &amp; Apply Override</>}
+            <button type="submit" className="btn btn-primary-owner" style={{ flex: 1.5, justifyContent: 'center' }} disabled={mutation.isPending}>
+              {mutation.isPending ? <><Loader2 size={15} className="animate-spin" /> Saving...</> : 'Save'}
             </button>
           </div>
         </form>

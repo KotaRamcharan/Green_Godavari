@@ -25,8 +25,11 @@ export function initSocket(server: HttpServer) {
 
   // ─── Auth Middleware ───────────────────────────────────────
   io.use(async (socket, next) => {
-    const token = socket.handshake.auth?.token || socket.handshake.headers?.authorization?.slice(7);
-    if (!token) return next(new Error('Authentication required'));
+    const rawHeader = socket.handshake.headers?.authorization;
+    const token =
+      socket.handshake.auth?.token ||
+      (typeof rawHeader === 'string' && rawHeader.startsWith('Bearer ') ? rawHeader.slice(7) : undefined);
+    if (!token || typeof token !== 'string') return next(new Error('Authentication required'));
     try {
       const payload = verifyAccessToken(token);
       const user = await prisma.user.findUnique({

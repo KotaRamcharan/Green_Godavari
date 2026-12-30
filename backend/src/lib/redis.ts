@@ -99,8 +99,8 @@ export async function cacheDel(key: string): Promise<void> {
 
 export async function cacheDelPattern(pattern: string): Promise<void> {
   // 1. Purge matching keys from L1 In-Memory instantly (0.01ms)
-  const regexStr = '^' + pattern.replace(/\*/g, '.*') + '$';
-  const regex = new RegExp(regexStr);
+  const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
+  const regex = new RegExp(`^${escaped}$`);
   for (const key of memoryCache.keys()) {
     if (regex.test(key)) {
       memoryCache.delete(key);

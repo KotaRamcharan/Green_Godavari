@@ -47,11 +47,12 @@ export default defineConfig(({ mode }) => {
         workbox: {
           runtimeCaching: [
             {
-              urlPattern: apiCachePattern,
+              // Never cache /auth/* responses across sessions
+              urlPattern: ({ url }) => apiCachePattern.test(url.href) && !url.pathname.includes('/auth/'),
               handler: 'NetworkFirst',
               options: {
                 cacheName: 'greengodavari-api-cache',
-                networkTimeoutSeconds: 5,
+                networkTimeoutSeconds: 15,
                 expiration: { maxEntries: 200, maxAgeSeconds: 300 },
               },
             },

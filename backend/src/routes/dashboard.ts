@@ -16,12 +16,12 @@ router.use(authenticate, requireOwner);
  */
 router.get('/overview', async (req: AuthRequest, res: Response) => {
   const bizId = req.user!.businessId;
-  const cacheKey = `dashboard:overview:${bizId}`;
+  const { dateStr, start: todayStartUtc, end: todayEndUtc } = getIstDayBoundsUtc();
+  const cacheKey = `dashboard:overview:${bizId}:${dateStr}`;
   const cached = await cacheGet(cacheKey);
   if (cached) return res.json(cached);
 
-  const { start: todayStartUtc, end: todayEndUtc } = getIstDayBoundsUtc();
-  const { start: monthStart, end: monthEnd } = getIstMonthBoundsUtc();
+  const { start: monthStart, end: monthEnd } = getIstMonthBoundsUtc(dateStr);
 
   const [
     totalStaff,
@@ -34,7 +34,13 @@ router.get('/overview', async (req: AuthRequest, res: Response) => {
     todayDebitAgg,
   ] = await Promise.all([
     prisma.user.count({ where: { businessId: bizId, isActive: true, role: 'STAFF' } }),
-    prisma.attendance.count({ where: { date: todayStartUtc, status: 'PRESENT', staff: { businessId: bizId } } }),
+    prisma.attendance.count({
+      where: {
+        date: todayStartUtc,
+        status: { in: ['PRESENT', 'LATE'] },
+        staff: { businessId: bizId, role: 'STAFF' },
+      },
+    }),
     prisma.ledgerEntry.aggregate({
       where: {
         OR: [{ businessId: bizId }, { customer: { businessId: bizId } }],
@@ -48,7 +54,11 @@ router.get('/overview', async (req: AuthRequest, res: Response) => {
       _sum: { amount: true },
     }),
     prisma.inventoryItem.count({
-      where: { businessId: bizId, isActive: true, quantity: { lte: 10 } },
+      where: {
+        businessId: bizId,
+        isActive: true,
+        quantity: { lte: prisma.inventoryItem.fields.lowStockThreshold },
+      },
     }),
     prisma.ledgerEntry.count({
       where: {
@@ -114,25 +124,37 @@ router.get('/revenue-trend', async (req: AuthRequest, res: Response) => {
   const from = new Date();
   from.setMonth(from.getMonth() - months);
 
-  const [credits, debits, expenses] = await Promise.all([
-    prisma.ledgerEntry.groupBy({
-      by: ['date'],
+  const [creditRows, debitRows, expenseRows] = await Promise.all([
+    prisma.ledgerEntry.findMany({
       where: { OR: [{ businessId: bizId }, { customer: { businessId: bizId } }], type: 'CREDIT', date: { gte: from } },
-      _sum: { amount: true },
+      select: { date: true, amount: true },
     }),
-    prisma.ledgerEntry.groupBy({
-      by: ['date'],
+    prisma.ledgerEntry.findMany({
       where: { OR: [{ businessId: bizId }, { customer: { businessId: bizId } }], type: 'DEBIT', date: { gte: from } },
-      _sum: { amount: true },
+      select: { date: true, amount: true },
     }),
-    prisma.expense.groupBy({
-      by: ['date'],
+    prisma.expense.findMany({
       where: { businessId: bizId, date: { gte: from } },
-      _sum: { amount: true },
+      select: { date: true, amount: true },
     }),
   ]);
 
-  return res.json({ credits, debits, expenses });
+  const byMonth = (rows: Array<{ date: Date; amount: number }>) => {
+    const totals = new Map<string, number>();
+    for (const r of rows) {
+      const ym = r.date.toISOString().slice(0, 7);
+      totals.set(ym, Math.round(((totals.get(ym) || 0) + r.amount) * 100) / 100);
+    }
+    return Array.from(totals.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([month, amount]) => ({ month, _sum: { amount } }));
+  };
+
+  return res.json({
+    credits: byMonth(creditRows),
+    debits: byMonth(debitRows),
+    expenses: byMonth(expenseRows),
+  });
 });
 
 export default router;

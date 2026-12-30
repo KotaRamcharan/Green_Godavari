@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Plus, Search, Phone, ChevronRight, Truck, Wallet, Hotel, ShoppingBag,
+  Plus, Search, Phone, ChevronRight, Truck, Wallet, Hotel, ShoppingBag, X,
 } from 'lucide-react';
 import { usersApi } from '@/lib';
 import { StaffDrawer, AddStaffModal } from '@/features/staff';
@@ -34,8 +34,8 @@ export default function StaffPage() {
   });
 
   return (
-    <div style={{ width: '100%', maxWidth: '100%', minWidth: 0, overflowX: 'hidden' }}>
-      <div className="page-body" style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem', width: '100%', maxWidth: '100%', minWidth: 0 }}>
+    <div style={{ width: '100%', maxWidth: '100%', minWidth: 0, overflowX: 'clip' }}>
+      <div className="page-body" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', width: '100%', maxWidth: '100%', minWidth: 0 }}>
 
         {isError && (
           <div
@@ -61,27 +61,31 @@ export default function StaffPage() {
         )}
 
         {/* Controls Bar: Search & Add button */}
-        <div style={{ display: 'flex', gap: '0.625rem', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
-          <div style={{ position: 'relative', flex: 1, minWidth: 200, maxWidth: 360 }}>
-            <Search size={14} style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+        <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
+          <div className="gg-search" style={{ flex: '1 1 170px', maxWidth: 240 }}>
+            <Search size={13} className="gg-search-icon" />
             <input
-              className="input"
+              className="gg-search-input"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by name, phone, role, vehicle..."
-              style={{ paddingLeft: '2.25rem', height: 36, fontSize: '0.85rem' }}
+              placeholder="Search staff..."
             />
+            {search && (
+              <button type="button" className="gg-search-clear" onClick={() => setSearch('')} aria-label="Clear search">
+                <X size={13} />
+              </button>
+            )}
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
             {/* Salary Type quick toggle */}
-            <div style={{ display: 'flex', background: 'var(--bg-overlay)', border: '1px solid var(--border)', borderRadius: 8, padding: '0.15rem' }}>
+            <div style={{ display: 'flex', background: 'var(--bg-overlay)', border: '1px solid var(--border)', borderRadius: 99, padding: '2px' }}>
               {(['ALL', 'DAILY', 'MONTHLY'] as const).map((st) => (
                 <button
                   key={st}
                   onClick={() => setSalaryFilter(st)}
                   style={{
-                    padding: '0.25rem 0.5rem', borderRadius: 6, fontSize: '0.7rem', fontWeight: 600,
+                    padding: '0.25rem 0.55rem', borderRadius: 99, fontSize: '0.7rem', fontWeight: 600,
                     border: 'none', cursor: 'pointer',
                     background: salaryFilter === st ? 'var(--accent)' : 'transparent',
                     color: salaryFilter === st ? '#ffffff' : 'var(--text-muted)',
@@ -92,8 +96,8 @@ export default function StaffPage() {
               ))}
             </div>
 
-            <button className="btn btn-primary-owner" onClick={() => setShowAdd(true)} style={{ height: 36, fontSize: '0.825rem', gap: '0.35rem' }}>
-              <Plus size={15} /> Add Staff
+            <button className="btn btn-primary-owner" onClick={() => setShowAdd(true)} style={{ height: 34, minHeight: 34, padding: '0 0.85rem', fontSize: '0.78rem', gap: '0.3rem', whiteSpace: 'nowrap' }}>
+              <Plus size={14} /> Add Staff
             </button>
           </div>
         </div>

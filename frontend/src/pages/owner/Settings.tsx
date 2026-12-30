@@ -98,11 +98,16 @@ function StaffPermissionRow({ staff }: { staff: any }) {
                 );
               })}
             </div>
-            <div style={{ padding: '0.75rem 1rem', borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
-              <button className="btn btn-ghost btn-sm" onClick={() => { setLocal({}); setExpanded(false); }}>Cancel</button>
-              <button className="btn btn-primary-owner btn-sm" onClick={save} disabled={saveMutation.isPending}>
-                {saveMutation.isPending ? <Loader2 size={13} className="animate-spin" /> : <><Save size={13} /> Save Permissions</>}
-              </button>
+            <div style={{ padding: '0.75rem 1rem', borderTop: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '0.75rem', color: 'var(--error)' }}>
+                {saveMutation.isError ? 'Failed to save permissions. Please try again.' : ''}
+              </span>
+              <div style={{ display: 'flex', gap: '0.5rem' }}>
+                <button className="btn btn-ghost btn-sm" onClick={() => { setLocal({}); setExpanded(false); }}>Cancel</button>
+                <button className="btn btn-primary-owner btn-sm" onClick={save} disabled={saveMutation.isPending}>
+                  {saveMutation.isPending ? <Loader2 size={13} className="animate-spin" /> : <><Save size={13} /> Save Permissions</>}
+                </button>
+              </div>
             </div>
           </motion.div>
         )}
@@ -115,7 +120,18 @@ function StaffPermissionRow({ staff }: { staff: any }) {
 function BusinessProfile() {
   const qc = useQueryClient();
   const { data, isLoading } = useQuery({ queryKey: ['business'], queryFn: () => businessApi.get().then((r) => r.data) });
-  const { register, handleSubmit } = useForm();
+  const { register, handleSubmit } = useForm({
+    values: data
+      ? {
+          name: data.name || '',
+          phone: data.phone || '',
+          address: data.address || '',
+          city: data.city || '',
+          state: data.state || '',
+          pincode: data.pincode || '',
+        }
+      : undefined,
+  });
   const saveMutation = useMutation({ mutationFn: (d: any) => businessApi.update(d), onSuccess: () => qc.invalidateQueries({ queryKey: ['business'] }) });
 
   if (isLoading) return <div className="skeleton" style={{ height: 300, borderRadius: 12 }} />;
@@ -124,24 +140,26 @@ function BusinessProfile() {
     <form onSubmit={handleSubmit((d) => saveMutation.mutate(d))} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.875rem' }}>
         {[
-          { name: 'name', label: 'Business Name', def: data?.name, full: true },
-          { name: 'phone', label: 'Phone', def: data?.phone },
-          { name: 'address', label: 'Registered Address', def: data?.address, full: true },
-          { name: 'city', label: 'City', def: data?.city },
-          { name: 'state', label: 'State', def: data?.state },
-          { name: 'pincode', label: 'Pincode', def: data?.pincode },
-          { name: 'businessType', label: 'Business Type', def: data?.businessType },
-        ].map(({ name, label, def, full }) => (
+          { name: 'name', label: 'Business Name', full: true },
+          { name: 'phone', label: 'Phone' },
+          { name: 'pincode', label: 'Pincode' },
+          { name: 'address', label: 'Registered Address', full: true },
+          { name: 'city', label: 'City' },
+          { name: 'state', label: 'State' },
+        ].map(({ name, label, full }) => (
           <div key={name} className="form-group" style={{ gridColumn: full ? 'span 2' : undefined, marginBottom: 0 }}>
             <label className="input-label">{label}</label>
-            <input {...register(name)} className="input" defaultValue={def || ''} type="text" />
+            <input {...register(name as any)} className="input" type="text" />
           </div>
         ))}
       </div>
-      <button type="submit" disabled={saveMutation.isPending} className="btn btn-primary-owner" style={{ alignSelf: 'flex-start' }}>
-        {saveMutation.isPending ? <Loader2 size={15} className="animate-spin" /> : <><Save size={15} /> Save Profile</>}
-      </button>
-      {saveMutation.isSuccess && <span style={{ color: 'var(--success)', fontSize: '0.82rem', fontWeight: 600 }}>✓ Saved successfully</span>}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+        <button type="submit" disabled={saveMutation.isPending} className="btn btn-primary-owner" style={{ alignSelf: 'flex-start' }}>
+          {saveMutation.isPending ? <Loader2 size={15} className="animate-spin" /> : <><Save size={15} /> Save Profile</>}
+        </button>
+        {saveMutation.isSuccess && <span style={{ color: 'var(--success)', fontSize: '0.82rem', fontWeight: 600 }}>✓ Saved successfully</span>}
+        {saveMutation.isError && <span style={{ color: 'var(--error)', fontSize: '0.82rem', fontWeight: 600 }}>Failed to save settings</span>}
+      </div>
     </form>
   );
 }
@@ -194,7 +212,7 @@ export default function SettingsPage() {
   });
 
   return (
-    <div style={{ width: '100%', maxWidth: '100%', minWidth: 0, overflowX: 'hidden' }}>
+    <div style={{ width: '100%', maxWidth: '100%', minWidth: 0, overflowX: 'clip' }}>
       <div className="page-body" style={{ width: '100%', maxWidth: '100%', minWidth: 0 }}>
         <div className="responsive-settings-grid" style={{ width: '100%', maxWidth: '100%', minWidth: 0 }}>
 

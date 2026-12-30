@@ -39,14 +39,6 @@ export const ATTENDANCE_STATUS_BG: Record<string, string> = {
   LATE: 'var(--warning-bg)',
 };
 
-export const ATTENDANCE_STATUS_ICON: Record<string, string> = {
-  PRESENT: '✅',
-  ABSENT: '❌',
-  LEAVE: '🏖',
-  HALF_DAY: '🌓',
-  LATE: '⏱',
-};
-
 /**
  * Formats numbers into Indian Rupee currency standard (₹).
  */

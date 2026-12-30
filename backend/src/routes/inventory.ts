@@ -198,4 +198,22 @@ router.put('/:id/stock', requireOwner, async (req: AuthRequest, res: Response) =
   return res.json(txResult.item);
 });
 
+router.delete('/:id', requireOwner, async (req: AuthRequest, res: Response) => {
+  const item = await prisma.inventoryItem.findFirst({
+    where: { id: req.params.id, businessId: req.user!.businessId },
+    select: { id: true, name: true, _count: { select: { movements: true } } },
+  });
+  if (!item) return res.status(404).json({ error: 'Item not found' });
+
+  await prisma.inventoryItem.delete({ where: { id: item.id } });
+  cacheDelPattern('inventory:*').catch(() => {});
+  cacheDelPattern('dashboard:*').catch(() => {});
+  return res.json({
+    success: true,
+    deletedId: item.id,
+    name: item.name,
+    removedMovements: item._count.movements,
+  });
+});
+
 export default router;

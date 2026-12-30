@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import { DangerConfirmModal } from '@/components/ui';
 import { LedgerEntry } from '@/types';
-import { formatCurrency, formatDate, ledgerApi, toTelHref } from '@/lib';
+import { formatCurrency, formatDate, ledgerApi, toTelHref, useScrollLock } from '@/lib';
 import { useAuthStore } from '@/stores';
 import { EntryItemsModal, parseEntryItems } from './EntryItemsModal';
 import { DeleteEntryModal, useLongPressReveal } from './EntryDeleteUI';
@@ -41,6 +41,7 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
   onCustomerUpdated,
   onEntryDeleted,
 }) => {
+  useScrollLock(isOpen);
   const { user } = useAuthStore();
   // Role verification: Staff must NEVER have access to delete or edit customers.
   // Strictly OWNER or ADMIN only; staff is explicitly blocked.
@@ -93,8 +94,12 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
   const totalDebit = entries.filter((e) => e.type === 'DEBIT').reduce((s, e) => s + e.amount, 0);
   const balance = totalCredit - totalDebit;
 
-  // Running balance in chronological order
-  const sorted = [...entries].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+  // Running balance in chronological order (tie-break same-day entries by createdAt)
+  const sorted = [...entries].sort((a: any, b: any) => {
+    const dt = new Date(a.date).getTime() - new Date(b.date).getTime();
+    if (dt !== 0) return dt;
+    return new Date(a.createdAt || a.date).getTime() - new Date(b.createdAt || b.date).getTime();
+  });
   let running = 0;
   const withRunningBalance = sorted
     .map((e) => {
@@ -199,8 +204,11 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
           right: 0,
           bottom: 0,
           width: 'min(500px, 100vw)',
+          height: '100dvh',
           zIndex: 301,
           overflowY: 'auto',
+          overscrollBehavior: 'contain',
+          WebkitOverflowScrolling: 'touch',
           background: 'var(--bg-raised)',
           borderLeft: '1px solid var(--border)',
           boxShadow: '-12px 0 36px rgba(0, 0, 0, 0.15)',

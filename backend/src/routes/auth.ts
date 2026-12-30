@@ -223,7 +223,7 @@ router.post('/refresh', async (req: Request, res: Response) => {
   try {
     const payload = verifyRefreshToken(result.data.refreshToken);
     const stored = await prisma.refreshToken.findUnique({ where: { token: result.data.refreshToken } });
-    if (!stored || stored.revokedAt || stored.expiresAt < new Date()) {
+    if (!stored || stored.userId !== payload.userId || stored.revokedAt || stored.expiresAt < new Date()) {
       return res.status(401).json({ error: 'Refresh token expired or revoked' });
     }
 
@@ -246,7 +246,7 @@ router.post('/refresh', async (req: Request, res: Response) => {
  *     tags: [Auth]
  */
 router.post('/logout', authenticate, async (req: AuthRequest, res: Response) => {
-  const { refreshToken } = req.body;
+  const refreshToken = typeof req.body?.refreshToken === 'string' ? req.body.refreshToken.trim() : '';
   if (refreshToken) await revokeRefreshToken(refreshToken);
   cacheDel(`user:${req.user!.userId}`).catch(() => {});
   return res.json({ message: 'Logged out successfully' });
@@ -313,7 +313,9 @@ router.post('/change-password', authenticate, async (req: AuthRequest, res: Resp
     data: { passwordHash, mustChangePassword: false },
   });
 
+  await revokeAllUserTokens(user.id);
   cacheDel(`user:${user.id}`).catch(() => {});
+  cacheDel(`auth:status:${user.id}`).catch(() => {});
   return res.json({ success: true, mustChangePassword: false, message: 'Password changed successfully.' });
 });
 

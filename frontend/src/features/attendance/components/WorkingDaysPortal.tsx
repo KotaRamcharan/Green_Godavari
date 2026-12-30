@@ -16,6 +16,7 @@ import {
   saveWorkingDaysConfig,
   type DayScheduleType,
   type MonthWorkingDaysConfig,
+  useScrollLock,
 } from '@/lib';
 
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -35,6 +36,7 @@ export const WorkingDaysPortal: React.FC<WorkingDaysPortalProps> = ({
   isModal = false,
   onClose,
 }) => {
+  useScrollLock(Boolean(isModal));
   const [year, setYear] = useState(initialYear);
   const [month, setMonth] = useState(initialMonth);
   const [config, setConfig] = useState<MonthWorkingDaysConfig>(() =>
@@ -492,8 +494,10 @@ export const WorkingDaysPortal: React.FC<WorkingDaysPortalProps> = ({
             zIndex: 1,
             width: '100%',
             maxWidth: 640,
-            maxHeight: '90vh',
+            maxHeight: '90dvh',
             overflowY: 'auto',
+            overscrollBehavior: 'contain',
+            WebkitOverflowScrolling: 'touch',
             background: '#FFFFFF',
             borderRadius: 18,
             boxShadow: '0 24px 48px rgba(0,0,0,0.22)',

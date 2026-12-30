@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { AlertTriangle, Loader2, ShieldAlert, type LucideIcon } from 'lucide-react';
+import { useScrollLock } from '@/lib';
 
 export interface DangerConfirmModalProps {
   isOpen: boolean;
@@ -37,6 +38,8 @@ export function DangerConfirmModal({
   onCancel,
   onConfirm,
 }: DangerConfirmModalProps) {
+  useScrollLock(isOpen);
+
   useEffect(() => {
     if (!isOpen) return;
     const onKey = (e: KeyboardEvent) => {

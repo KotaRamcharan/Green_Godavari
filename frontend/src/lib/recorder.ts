@@ -41,9 +41,9 @@ function pickMimeType(): string {
 
 function bytesToBase64(bytes: Uint8Array): string {
   let binary = '';
-  const chunkSize = 0x8000;
+  const chunkSize = 0x2000;
   for (let i = 0; i < bytes.length; i += chunkSize) {
-    binary += String.fromCharCode(...Array.from(bytes.subarray(i, i + chunkSize)));
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize) as unknown as number[]);
   }
   return btoa(binary);
 }
@@ -208,14 +208,21 @@ export async function startVoiceRecording(callbacks: RecorderCallbacks): Promise
   });
 
   const mimeType = pickMimeType();
-  const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
-  const chunks: Blob[] = [];
-
-  const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-  const ctx: AudioContext | null = AudioCtx ? new AudioCtx() : null;
-  if (ctx && ctx.state === 'suspended') {
-    await ctx.resume().catch(() => {});
+  let recorder: MediaRecorder;
+  let ctx: AudioContext | null = null;
+  try {
+    recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+    const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+    ctx = AudioCtx ? new AudioCtx() : null;
+    if (ctx && ctx.state === 'suspended') {
+      await ctx.resume().catch(() => {});
+    }
+  } catch (err) {
+    stream.getTracks().forEach((t) => t.stop());
+    if (ctx) ctx.close().catch(() => {});
+    throw err;
   }
+  const chunks: Blob[] = [];
 
   let analyser: AnalyserNode | null = null;
   let sampleBuf: Float32Array<ArrayBuffer> | null = null;

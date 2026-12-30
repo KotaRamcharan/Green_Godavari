@@ -17,14 +17,14 @@ const entrySchema = z.object({
   supplierId: z.string().optional(),
   branchId: z.string().optional(),
   type: z.enum(['CREDIT', 'DEBIT']),
-  amount: z.coerce.number().positive(),
+  amount: z.coerce.number().finite().positive().max(100_000_000),
   description: z.string().optional(),
   note: z.string().optional(),
-  totalPieces: z.coerce.number().optional(),
+  totalPieces: z.coerce.number().finite().nonnegative().optional(),
   items: z.any().optional(),
   invoiceId: z.string().optional(),
   date: z.string().optional(),
-  tdsAmount: z.coerce.number().default(0),
+  tdsAmount: z.coerce.number().finite().min(0).max(100_000_000).default(0),
 });
 
 /**
@@ -85,8 +85,8 @@ router.get('/customers', async (req: AuthRequest, res: Response) => {
 });
 
 router.post('/customers', async (req: AuthRequest, res: Response) => {
-  const { name, phone, address, village, city, creditLimit, category } = req.body;
-  if (!name || !name.trim()) {
+  const { name, phone, address, village, city, creditLimit, category } = req.body ?? {};
+  if (typeof name !== 'string' || !name.trim()) {
     return res.status(400).json({ error: 'Customer name is required' });
   }
   const targetCategory = String(category || 'HOTELS').toUpperCase() === 'SHOP' ? 'SHOP' : 'HOTELS';
@@ -96,19 +96,22 @@ router.post('/customers', async (req: AuthRequest, res: Response) => {
   }
   const cleanName = name.trim();
   const existing = await prisma.customer.findFirst({
-    where: { name: cleanName, businessId: req.user!.businessId },
+    where: { name: { equals: cleanName, mode: 'insensitive' }, businessId: req.user!.businessId },
     select: { id: true },
   });
   if (existing) {
     return res.status(409).json({ error: 'Customer already exists' });
   }
-  const resolvedAddress = (village || city || address || '').trim() || null;
+  const rawLimit = creditLimit !== undefined ? parseFloat(creditLimit) : 0;
+  const safeLimit = Number.isFinite(rawLimit) && rawLimit >= 0 ? rawLimit : 0;
+  const pickStr = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+  const resolvedAddress = pickStr(village) || pickStr(city) || pickStr(address);
   const customer = await prisma.customer.create({
     data: {
       name: cleanName,
-      phone: phone?.trim() || null,
+      phone: pickStr(phone),
       address: resolvedAddress,
-      creditLimit: parseFloat(creditLimit) || 0,
+      creditLimit: safeLimit,
       notes: targetCategory,
       businessId: req.user!.businessId,
     },
@@ -176,7 +179,7 @@ router.get('/', async (req: AuthRequest, res: Response) => {
         customer: { select: { id: true, name: true, phone: true, notes: true, balance: true, address: true } },
         supplier: { select: { id: true, name: true } },
       },
-      orderBy: { date: 'desc' },
+      orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
       take, skip,
     }),
     prisma.ledgerEntry.count({ where }),
@@ -209,7 +212,7 @@ router.post('/', async (req: AuthRequest, res: Response) => {
   } else if (data.customerName && bizId) {
     const cleanCustomerName = data.customerName.trim();
     let customer = await prisma.customer.findFirst({
-      where: { name: cleanCustomerName, businessId: bizId },
+      where: { name: { equals: cleanCustomerName, mode: 'insensitive' }, businessId: bizId },
       select: { id: true, notes: true },
     });
     if (customer && !isCategoryAllowed(access, customer.notes)) {
@@ -243,6 +246,27 @@ router.post('/', async (req: AuthRequest, res: Response) => {
     if (!supplier) return res.status(404).json({ error: 'Supplier not found' });
   }
 
+  // Prevent cross-tenant IDOR on optional branchId / invoiceId links
+  if (data.branchId) {
+    const branch = await prisma.branch.findFirst({
+      where: { id: data.branchId, businessId: bizId },
+      select: { id: true },
+    });
+    if (!branch) return res.status(400).json({ error: 'Invalid branch' });
+  }
+  if (data.invoiceId) {
+    const invoice = await prisma.invoice.findFirst({
+      where: { id: data.invoiceId, businessId: bizId },
+      select: { id: true },
+    });
+    if (!invoice) return res.status(400).json({ error: 'Invalid invoice' });
+  }
+
+  const parsedEntryDate = data.date ? new Date(data.date) : new Date();
+  if (Number.isNaN(parsedEntryDate.getTime())) {
+    return res.status(400).json({ error: 'Invalid date' });
+  }
+
   const { customerName: _cName, category: _cat, note, totalPieces, items, ...restData } = data;
   const description = data.description || note;
   const actor = await prisma.user.findUnique({
@@ -267,7 +291,7 @@ router.post('/', async (req: AuthRequest, res: Response) => {
         description,
         customerId,
         balance: party?.balance ?? delta,
-        date: data.date ? new Date(data.date) : new Date(),
+        date: parsedEntryDate,
         addedById: req.user!.userId,
         addedByName,
       },
@@ -348,12 +372,20 @@ router.get('/statement/:entityId', async (req: AuthRequest, res: Response) => {
     where.supplierId = entityId;
   }
 
-  if (from) where.date = { ...(where.date || {}), gte: new Date(from) };
-  if (to) where.date = { ...(where.date || {}), lte: new Date(to) };
+  if (from) {
+    const d = new Date(from);
+    if (Number.isNaN(d.getTime())) return res.status(400).json({ error: 'Invalid from date' });
+    where.date = { ...(where.date || {}), gte: d };
+  }
+  if (to) {
+    const d = new Date(to);
+    if (Number.isNaN(d.getTime())) return res.status(400).json({ error: 'Invalid to date' });
+    where.date = { ...(where.date || {}), lte: d };
+  }
 
   const entries = await prisma.ledgerEntry.findMany({
     where,
-    orderBy: { date: 'asc' },
+    orderBy: [{ date: 'asc' }, { createdAt: 'asc' }],
   });
 
   const totalCredit = entries.filter((e: any) => e.type === 'CREDIT').reduce((s: number, e: any) => s + e.amount, 0);
@@ -406,16 +438,23 @@ router.post('/send-reminder/:entityId', requireOwner, async (req: AuthRequest, r
  *     tags: [Ledger]
  */
 router.delete('/customer/:name', requireOwner, async (req: AuthRequest, res: Response) => {
-  const customerName = decodeURIComponent(req.params.name);
+  const customerName = decodeURIComponent(req.params.name).trim();
   const customer = await prisma.customer.findFirst({
-    where: { name: customerName, businessId: req.user!.businessId },
+    where: { name: { equals: customerName, mode: 'insensitive' }, businessId: req.user!.businessId },
   });
   if (customer) {
-    await prisma.ledgerEntry.deleteMany({ where: { customerId: customer.id } });
-    await prisma.customer.delete({ where: { id: customer.id } });
+    try {
+      await prisma.$transaction([
+        prisma.ledgerEntry.deleteMany({ where: { customerId: customer.id } }),
+        prisma.customer.delete({ where: { id: customer.id } }),
+      ]);
+    } catch {
+      return res.status(409).json({ error: `Cannot delete "${customer.name}" because linked invoices or payments exist.` });
+    }
   }
-  cacheDelPattern(`ledger:*`).catch(() => {});
-  cacheDelPattern(`customers:*`).catch(() => {});
+  cacheDelPattern('ledger:*').catch(() => {});
+  cacheDelPattern('customers:*').catch(() => {});
+  cacheDelPattern('dashboard:*').catch(() => {});
   return res.json({ message: `Customer ${customerName} and associated transactions deleted successfully` });
 });
 
@@ -423,14 +462,14 @@ router.delete('/customer/:name', requireOwner, async (req: AuthRequest, res: Res
  * @swagger
  * /ledger/customer/{name}:
  *   patch:
- *     summary: Update customer details (owner only)
+ *     summary: Update customer details
  *     tags: [Ledger]
  */
 router.patch('/customer/:name', async (req: AuthRequest, res: Response) => {
   const customerName = decodeURIComponent(req.params.name).trim();
-  const { newName, category, phone, address, village, city } = req.body;
+  const { newName, category, phone, address, village, city } = req.body ?? {};
   const customer = await prisma.customer.findFirst({
-    where: { name: customerName, businessId: req.user!.businessId },
+    where: { name: { equals: customerName, mode: 'insensitive' }, businessId: req.user!.businessId },
     select: { id: true, name: true, notes: true },
   });
   if (customer) {
@@ -438,35 +477,44 @@ router.patch('/customer/:name', async (req: AuthRequest, res: Response) => {
     if (!isCategoryAllowed(access, customer.notes)) {
       return res.status(403).json({ error: `You do not have access to the ${categoryLabel(customer.notes)} module.` });
     }
-    if (category && !isCategoryAllowed(access, category)) {
-      return res.status(403).json({ error: `You do not have access to the ${categoryLabel(category)} module.` });
+    const cleanCategory = category !== undefined ? String(category).trim().toUpperCase() : undefined;
+    if (cleanCategory && cleanCategory !== 'HOTELS' && cleanCategory !== 'SHOP') {
+      return res.status(400).json({ error: 'Category must be HOTELS or SHOP' });
+    }
+    if (cleanCategory && !isCategoryAllowed(access, cleanCategory)) {
+      return res.status(403).json({ error: `You do not have access to the ${categoryLabel(cleanCategory)} module.` });
     }
     const cleanNewName = typeof newName === 'string' && newName.trim() ? newName.trim() : undefined;
     if (cleanNewName && cleanNewName.toLowerCase() !== customer.name.toLowerCase()) {
+      if (!access.isOwner) {
+        return res.status(403).json({ error: 'Only the owner can rename a customer.' });
+      }
       const collision = await prisma.customer.findFirst({
-        where: { name: cleanNewName, businessId: req.user!.businessId, NOT: { id: customer.id } },
+        where: { name: { equals: cleanNewName, mode: 'insensitive' }, businessId: req.user!.businessId, NOT: { id: customer.id } },
         select: { id: true },
       });
       if (collision) {
         return res.status(409).json({ error: `A customer named "${cleanNewName}" already exists.` });
       }
     }
+    const cleanOpt = (v: unknown) => (typeof v === 'string' ? v.trim() || null : null);
     const resolvedAddress = village !== undefined || city !== undefined
-      ? ((village || city || '').trim() || null)
-      : (address !== undefined ? (address?.trim() || null) : undefined);
+      ? (cleanOpt(village) || cleanOpt(city))
+      : (address !== undefined ? cleanOpt(address) : undefined);
 
     await prisma.customer.update({
       where: { id: customer.id },
       data: {
         ...(cleanNewName ? { name: cleanNewName } : {}),
-        ...(category ? { notes: category } : {}),
-        ...(phone !== undefined ? { phone: phone?.trim() || null } : {}),
+        ...(cleanCategory ? { notes: cleanCategory } : {}),
+        ...(phone !== undefined ? { phone: cleanOpt(phone) } : {}),
         ...(resolvedAddress !== undefined ? { address: resolvedAddress } : {}),
       },
     });
   }
   cacheDelPattern('customers:*').catch(() => {});
   cacheDelPattern('ledger:*').catch(() => {});
+  cacheDelPattern('dashboard:*').catch(() => {});
   return res.json({ message: 'Customer updated successfully' });
 });
 
