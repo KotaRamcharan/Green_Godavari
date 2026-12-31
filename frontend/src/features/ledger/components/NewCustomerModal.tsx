@@ -10,7 +10,7 @@ export interface NewCustomerModalProps {
   defaultCategory?: LedgerCategory;
   allowedCategories?: LedgerCategory[];
   routeSuggestions?: string[];
-  onSuccess?: (customerName: string) => void;
+  onSuccess?: (customerName: string, customerId?: string) => void;
 }
 
 export const NewCustomerModal: React.FC<NewCustomerModalProps> = ({
@@ -62,8 +62,8 @@ export const NewCustomerModal: React.FC<NewCustomerModalProps> = ({
     try {
       const parsedAmount = parseFloat(initialBalance) || 0;
 
-      // 1. Create Customer in Supabase Cloud
-      await ledgerApi.createCustomer({
+      // 1. Create Customer in database (allowed if same name in a different village/route)
+      const createdRes = await ledgerApi.createCustomer({
         name: trimmed,
         phone: phone.trim() || undefined,
         category,
@@ -71,11 +71,12 @@ export const NewCustomerModal: React.FC<NewCustomerModalProps> = ({
         village: village.trim(),
         address: village.trim(),
       });
+      const createdCustomerId: string | undefined = createdRes?.data?.data?.id;
 
-      // 2. If opening balance entered, record initial entry in Supabase Cloud
+      // 2. If opening balance entered, attach it directly to the exact newly created customer ID
       if (parsedAmount > 0) {
         await ledgerApi.create({
-          customerName: trimmed,
+          ...(createdCustomerId ? { customerId: createdCustomerId } : { customerName: trimmed, address: village.trim() }),
           category,
           amount: parsedAmount,
           type: balanceType,
@@ -84,7 +85,7 @@ export const NewCustomerModal: React.FC<NewCustomerModalProps> = ({
         });
       }
 
-      if (onSuccess) onSuccess(trimmed);
+      if (onSuccess) onSuccess(trimmed, createdCustomerId);
       onClose();
     } catch (err: any) {
       setError(err.response?.data?.error || err.message || 'Failed to create customer account');

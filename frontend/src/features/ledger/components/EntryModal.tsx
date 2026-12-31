@@ -8,7 +8,9 @@ import { LedgerType, LedgerCategory, LedgerItemPiece } from '@/types';
 export interface EntryModalProps {
   isOpen?: boolean;
   onClose: () => void;
+  customerId?: string;
   customer?: string;
+  customerVillage?: string;
   defaultCustomer?: string;
   defaultCategory?: LedgerCategory;
   existingCustomers?: string[];
@@ -35,7 +37,9 @@ const createDefaultItems = (): ItemRowState[] => [
 export const EntryModal: React.FC<EntryModalProps> = ({
   isOpen = true,
   onClose,
+  customerId,
   customer,
+  customerVillage,
   defaultCustomer,
   defaultCategory = 'HOTELS',
   existingCustomers,
@@ -160,7 +164,7 @@ export const EntryModal: React.FC<EntryModalProps> = ({
           promises.push(
             ledgerApi.create({
               type: 'DEBIT' as LedgerType,
-              customerName: targetCustomer,
+              ...(customerId ? { customerId } : { customerName: targetCustomer }),
               amount: parsedBill,
               date,
               category,
@@ -186,7 +190,7 @@ export const EntryModal: React.FC<EntryModalProps> = ({
           promises.push(
             ledgerApi.create({
               type: 'CREDIT' as LedgerType,
-              customerName: targetCustomer,
+              ...(customerId ? { customerId } : { customerName: targetCustomer }),
               amount: parsedPaid,
               date,
               category,
@@ -207,7 +211,7 @@ export const EntryModal: React.FC<EntryModalProps> = ({
       const finalNote = [itemsSummary, customNote.trim()].filter(Boolean).join(' | ');
       return await ledgerApi.create({
         type: entryMode as LedgerType,
-        customerName: targetCustomer,
+        ...(customerId ? { customerId } : { customerName: targetCustomer }),
         amount: val,
         date,
         category,
@@ -263,6 +267,7 @@ export const EntryModal: React.FC<EntryModalProps> = ({
         isPreselectedCustomer ? (
           <span>
             <strong style={{ color: 'var(--text-primary)' }}>{lockedCustomerName}</strong>
+            {customerVillage ? ` · ${customerVillage}` : ''}
             {' · '}
             {category === 'SHOP' ? 'Shop' : 'Hotel'}
           </span>
