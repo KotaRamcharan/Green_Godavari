@@ -100,8 +100,13 @@ export function LedgerWorkspace({ portal }: LedgerWorkspaceProps) {
 
   const [showEntryModal, setShowEntryModal] = useState(false);
   const [showNewCustomerModal, setShowNewCustomerModal] = useState(false);
-  const [entryForCustomer, setEntryForCustomer] = useState<string | undefined>(undefined);
-  const [selectedCustomer, setSelectedCustomer] = useState<string | null>(null);
+  const [entryForCustomer, setEntryForCustomer] = useState<{
+    id?: string;
+    name: string;
+    village?: string;
+    category?: 'HOTELS' | 'SHOP';
+  } | undefined>(undefined);
+  const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
   const [selectedEntry, setSelectedEntry] = useState<any | null>(null);
   const [entryToDelete, setEntryToDelete] = useState<any | null>(null);
   const [isDeletingEntry, setIsDeletingEntry] = useState(false);
@@ -142,15 +147,19 @@ export function LedgerWorkspace({ portal }: LedgerWorkspaceProps) {
   }, [allEntries, customerData]);
 
   const customerMap = useMemo(() => {
-    const map: Record<string, { credit: number; debit: number; entries: any[]; category: 'HOTELS' | 'SHOP'; village?: string; phone?: string; serverBalance?: number }> = {};
+    const map: Record<string, { id?: string; name: string; credit: number; debit: number; entries: any[]; category: 'HOTELS' | 'SHOP'; village?: string; phone?: string; serverBalance?: number }> = {};
 
     const serverCustomers: any[] = customerData?.data || [];
     serverCustomers.forEach((c: any) => {
       const name = c.name?.trim();
+      const id = c.id?.trim();
       if (!name) return;
       const cat: 'HOTELS' | 'SHOP' = c.notes === 'SHOP' ? 'SHOP' : 'HOTELS';
       if (activeCategory !== 'ALL' && cat !== activeCategory) return;
-      map[name] = {
+      const key = id || `name:${name.toLowerCase()}`;
+      map[key] = {
+        id,
+        name,
         credit: 0,
         debit: 0,
         entries: [],
@@ -163,19 +172,21 @@ export function LedgerWorkspace({ portal }: LedgerWorkspaceProps) {
 
     categoryEntries.forEach((e: any) => {
       const name = e.customerName?.trim() || 'General Customer';
+      const id = (e.customerId || e.customer?.id || '').trim() || undefined;
       const cat: 'HOTELS' | 'SHOP' = e.category === 'SHOP' ? 'SHOP' : 'HOTELS';
       const village = e.customer?.address || '';
       const phone = e.customer?.phone || '';
-      if (!map[name]) {
-        map[name] = { credit: 0, debit: 0, entries: [], category: cat, village, phone };
+      const key = id || `name:${name.toLowerCase()}`;
+      if (!map[key]) {
+        map[key] = { id, name, credit: 0, debit: 0, entries: [], category: cat, village, phone };
       } else {
-        if (!map[name].village && village) map[name].village = village;
-        if (!map[name].phone && phone) map[name].phone = phone;
+        if (!map[key].village && village) map[key].village = village;
+        if (!map[key].phone && phone) map[key].phone = phone;
       }
-      if (e.type === 'CREDIT') map[name].credit += e.amount;
-      else map[name].debit += e.amount;
-      map[name].entries.push(e);
-      if (e.category) map[name].category = cat;
+      if (e.type === 'CREDIT') map[key].credit += e.amount;
+      else map[key].debit += e.amount;
+      map[key].entries.push(e);
+      if (e.category) map[key].category = cat;
     });
     return map;
   }, [categoryEntries, customerData, activeCategory]);
@@ -188,16 +199,18 @@ export function LedgerWorkspace({ portal }: LedgerWorkspaceProps) {
     (customerData?.data || []).forEach((c: any) => {
       const name = c.name?.trim();
       if (!name) return;
-      allCustomers.add(name);
-      if (c.notes === 'SHOP') shopCustomers.add(name);
-      else hotelCustomers.add(name);
+      const key = c.id || `name:${name.toLowerCase()}`;
+      allCustomers.add(key);
+      if (c.notes === 'SHOP') shopCustomers.add(key);
+      else hotelCustomers.add(key);
     });
 
     allEntries.forEach((e: any) => {
       const name = e.customerName?.trim() || 'General Customer';
-      allCustomers.add(name);
-      if (e.category === 'SHOP') shopCustomers.add(name);
-      else hotelCustomers.add(name);
+      const key = e.customerId || e.customer?.id || `name:${name.toLowerCase()}`;
+      allCustomers.add(key);
+      if (e.category === 'SHOP') shopCustomers.add(key);
+      else hotelCustomers.add(key);
     });
 
     return {
@@ -208,7 +221,7 @@ export function LedgerWorkspace({ portal }: LedgerWorkspaceProps) {
   }, [allEntries, customerData]);
 
   const routeOptions = useMemo(() => {
-    const entriesList = Object.entries(customerMap).map(([name, info]) => ({ name, ...info }));
+    const entriesList = Object.values(customerMap);
     return groupByRoute(entriesList, (item) => item.village).map((g) => ({
       route: g.route,
       count: g.items.length,
@@ -225,9 +238,9 @@ export function LedgerWorkspace({ portal }: LedgerWorkspaceProps) {
   }, [customerData]);
 
   const filteredCustomers = useMemo(() => {
-    return Object.entries(customerMap).filter(([name, info]) => {
+    return Object.entries(customerMap).filter(([, info]) => {
       if (routeFilter !== 'ALL' && getRouteLabel(info.village) !== routeFilter) return false;
-      return matchesCustomerSearch(search, { name, address: info.village, category: info.category });
+      return matchesCustomerSearch(search, { name: info.name, address: info.village, category: info.category });
     });
   }, [customerMap, search, routeFilter]);
 
@@ -655,17 +668,18 @@ export function LedgerWorkspace({ portal }: LedgerWorkspaceProps) {
                     </span>
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '0.875rem' }}>
-                    {group.items.map(([name, info]) => {
+                    {group.items.map(([key, info]) => {
+                const name = info.name;
                 const balance = ledgerError && info.entries.length === 0 && info.serverBalance !== undefined
                   ? info.serverBalance
                   : info.credit - info.debit;
                 const isShop = info.category === 'SHOP';
                 return (
                   <motion.div
-                    key={name}
+                    key={key}
                     whileHover={{ y: -3, boxShadow: 'var(--shadow-md)' }}
                     whileTap={{ scale: 0.99 }}
-                    onClick={() => setSelectedCustomer(name)}
+                    onClick={() => setSelectedCustomerId(key)}
                     style={{
                       background: 'var(--bg-raised)',
                       borderRadius: 'var(--radius-lg)',
@@ -1125,7 +1139,8 @@ export function LedgerWorkspace({ portal }: LedgerWorkspaceProps) {
                                 <span
                                   onClick={(ev) => {
                                     ev.stopPropagation();
-                                    setSelectedCustomer(e.customerName);
+                                    const key = e.customerId || e.customer?.id || `name:${String(e.customerName || '').toLowerCase()}`;
+                                    setSelectedCustomerId(key);
                                   }}
                                   style={{ fontWeight: 700, fontSize: '0.875rem', color: 'var(--accent)', cursor: 'pointer', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}
                                 >
@@ -1205,7 +1220,12 @@ export function LedgerWorkspace({ portal }: LedgerWorkspaceProps) {
                                 type="button"
                                 onClick={(ev) => {
                                   ev.stopPropagation();
-                                  setEntryForCustomer(e.customerName);
+                                  setEntryForCustomer({
+                                    id: e.customerId || e.customer?.id,
+                                    name: e.customerName,
+                                    village: e.customer?.address,
+                                    category: e.category,
+                                  });
                                   setShowEntryModal(true);
                                 }}
                                 className="btn btn-ghost btn-sm"
@@ -1230,26 +1250,32 @@ export function LedgerWorkspace({ portal }: LedgerWorkspaceProps) {
 
       {/* Customer Detail Drawer */}
       <AnimatePresence>
-        {selectedCustomer && customerMap[selectedCustomer] && (
+        {selectedCustomerId && customerMap[selectedCustomerId] && (
           <CustomerDrawer
-            name={selectedCustomer}
-            village={customerMap[selectedCustomer].village}
-            phone={customerMap[selectedCustomer].phone}
+            customerId={customerMap[selectedCustomerId].id}
+            name={customerMap[selectedCustomerId].name}
+            village={customerMap[selectedCustomerId].village}
+            phone={customerMap[selectedCustomerId].phone}
             routeSuggestions={routeSuggestions}
-            entries={customerMap[selectedCustomer].entries}
+            entries={customerMap[selectedCustomerId].entries}
             isOwner={isOwner}
-            onClose={() => setSelectedCustomer(null)}
+            onClose={() => setSelectedCustomerId(null)}
             onAddEntry={() => {
-              setEntryForCustomer(selectedCustomer);
+              const info = customerMap[selectedCustomerId];
+              setEntryForCustomer({
+                id: info.id,
+                name: info.name,
+                village: info.village,
+                category: info.category,
+              });
               setShowEntryModal(true);
-              setSelectedCustomer(null);
+              setSelectedCustomerId(null);
             }}
             onCustomerDeleted={() => {
-              setSelectedCustomer(null);
+              setSelectedCustomerId(null);
               invalidateLedger();
             }}
-            onCustomerUpdated={(_oldName, newName) => {
-              setSelectedCustomer(newName);
+            onCustomerUpdated={() => {
               invalidateLedger();
             }}
             onEntryDeleted={invalidateLedger}
@@ -1266,8 +1292,8 @@ export function LedgerWorkspace({ portal }: LedgerWorkspaceProps) {
             allowedCategories={[...(canHotels ? (['HOTELS'] as const) : []), ...(canShops ? (['SHOP'] as const) : [])]}
             routeSuggestions={routeSuggestions}
             onClose={() => setShowNewCustomerModal(false)}
-            onSuccess={(newName) => {
-              setSelectedCustomer(newName);
+            onSuccess={(newName, newId) => {
+              setSelectedCustomerId(newId || `name:${newName.toLowerCase()}`);
               invalidateLedger();
             }}
           />
@@ -1278,11 +1304,13 @@ export function LedgerWorkspace({ portal }: LedgerWorkspaceProps) {
       <AnimatePresence>
         {showEntryModal && (
           <EntryModal
-            customer={entryForCustomer}
-            defaultCustomer={entryForCustomer}
+            customerId={entryForCustomer?.id}
+            customer={entryForCustomer?.name}
+            customerVillage={entryForCustomer?.village}
+            defaultCustomer={entryForCustomer?.name}
             defaultCategory={
-              entryForCustomer && customerMap[entryForCustomer]?.category
-                ? customerMap[entryForCustomer].category
+              entryForCustomer?.category
+                ? entryForCustomer.category
                 : (activeCategory === 'SHOP' ? 'SHOP' : 'HOTELS')
             }
             existingCustomers={existingCustomers}

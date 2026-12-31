@@ -13,6 +13,7 @@ import { DeleteEntryModal, useLongPressReveal } from './EntryDeleteUI';
 import PdfReport from './PdfReport';
 
 export interface CustomerDrawerProps {
+  customerId?: string;
   name: string;
   entries: LedgerEntry[];
   isOpen?: boolean;
@@ -28,6 +29,7 @@ export interface CustomerDrawerProps {
 }
 
 export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
+  customerId,
   name,
   entries,
   isOpen = true,
@@ -114,7 +116,8 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
     setIsDeleting(true);
     setDeleteCustomerError('');
     try {
-      await ledgerApi.deleteCustomer(activeName);
+      if (customerId) await ledgerApi.deleteCustomerById(customerId);
+      else await ledgerApi.deleteCustomer(activeName);
       setShowDeleteModal(false);
       if (onCustomerDeleted) onCustomerDeleted(activeName);
       onClose();
@@ -156,13 +159,15 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
       const trimmedNew = editName.trim();
       const trimmedVillage = editVillage.trim();
       const trimmedPhone = editPhone.trim();
-      await ledgerApi.updateCustomer(activeName, {
+      const payload = {
         newName: trimmedNew,
         category: editCategory,
         village: trimmedVillage,
         address: trimmedVillage,
         phone: trimmedPhone,
-      });
+      };
+      if (customerId) await ledgerApi.updateCustomerById(customerId, payload);
+      else await ledgerApi.updateCustomer(activeName, payload);
       setActiveName(trimmedNew);
       setActiveVillage(trimmedVillage);
       setActivePhone(trimmedPhone);
@@ -377,6 +382,7 @@ export const CustomerDrawer: React.FC<CustomerDrawerProps> = ({
           {/* PDF (left) & Compact Add Entry (right) */}
           <PdfReport
             customerId={
+              customerId ||
               (entries.find((e: any) => e.customerId || e.customer?.id) as any)?.customerId ||
               (entries.find((e: any) => e.customer?.id) as any)?.customer?.id
             }

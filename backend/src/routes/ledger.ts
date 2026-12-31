@@ -9,6 +9,108 @@ import { recomputeCustomerBalances } from '../lib/ledger';
 const router = Router();
 router.use(authenticate);
 
+/** Normalizes customer name or village/route for duplicate comparison (trim, collapse spaces, lowercase). */
+const normKey = (s?: string | null): string =>
+  (s ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+
+async function findCustomerDuplicate(
+  businessId: string,
+  name: string,
+  address?: string | null,
+  excludeId?: string,
+) {
+  const candidates = await prisma.customer.findMany({
+    where: {
+      businessId,
+      name: { equals: name.trim(), mode: 'insensitive' },
+      ...(excludeId ? { NOT: { id: excludeId } } : {}),
+    },
+    select: { id: true, name: true, address: true },
+  });
+  const targetAddr = normKey(address);
+  return candidates.find((c) => normKey(c.address) === targetAddr) || null;
+}
+
+function duplicateCustomerMessage(name: string, address?: string | null): string {
+  const cleanAddr = (address ?? '').trim();
+  return cleanAddr
+    ? `Customer "${name}" in "${cleanAddr}" already exists.`
+    : `Customer "${name}" already exists. Add a village/route to add another business with the same name.`;
+}
+
+async function applyCustomerUpdate(
+  req: AuthRequest,
+  res: Response,
+  customer: { id: string; name: string; notes: string | null; address: string | null },
+) {
+  const { newName, category, phone, address, village, city } = req.body ?? {};
+  const access = await getModuleAccess(req);
+  if (!isCategoryAllowed(access, customer.notes)) {
+    return res.status(403).json({ error: `You do not have access to the ${categoryLabel(customer.notes)} module.` });
+  }
+  const cleanCategory = category !== undefined ? String(category).trim().toUpperCase() : undefined;
+  if (cleanCategory && cleanCategory !== 'HOTELS' && cleanCategory !== 'SHOP') {
+    return res.status(400).json({ error: 'Category must be HOTELS or SHOP' });
+  }
+  if (cleanCategory && !isCategoryAllowed(access, cleanCategory)) {
+    return res.status(403).json({ error: `You do not have access to the ${categoryLabel(cleanCategory)} module.` });
+  }
+  const cleanNewName = typeof newName === 'string' && newName.trim() ? newName.trim() : undefined;
+  if (cleanNewName && cleanNewName.toLowerCase() !== customer.name.toLowerCase() && !access.isOwner) {
+    return res.status(403).json({ error: 'Only the owner can rename a customer.' });
+  }
+
+  const cleanOpt = (v: unknown) => (typeof v === 'string' ? v.trim() || null : null);
+  const resolvedAddress = village !== undefined || city !== undefined
+    ? (cleanOpt(village) || cleanOpt(city))
+    : (address !== undefined ? cleanOpt(address) : undefined);
+
+  const effectiveName = cleanNewName ?? customer.name;
+  const effectiveAddress = resolvedAddress !== undefined ? resolvedAddress : customer.address;
+  const nameChanged = normKey(effectiveName) !== normKey(customer.name);
+  const addressChanged = normKey(effectiveAddress) !== normKey(customer.address);
+
+  if (nameChanged || addressChanged) {
+    const collision = await findCustomerDuplicate(req.user!.businessId, effectiveName, effectiveAddress, customer.id);
+    if (collision) {
+      return res.status(409).json({ error: duplicateCustomerMessage(effectiveName, effectiveAddress) });
+    }
+  }
+
+  await prisma.customer.update({
+    where: { id: customer.id },
+    data: {
+      ...(cleanNewName ? { name: cleanNewName } : {}),
+      ...(cleanCategory ? { notes: cleanCategory } : {}),
+      ...(phone !== undefined ? { phone: cleanOpt(phone) } : {}),
+      ...(resolvedAddress !== undefined ? { address: resolvedAddress } : {}),
+    },
+  });
+
+  cacheDelPattern('customers:*').catch(() => {});
+  cacheDelPattern('ledger:*').catch(() => {});
+  cacheDelPattern('dashboard:*').catch(() => {});
+  return res.json({ message: 'Customer updated successfully' });
+}
+
+async function applyCustomerDelete(
+  res: Response,
+  customer: { id: string; name: string },
+) {
+  try {
+    await prisma.$transaction([
+      prisma.ledgerEntry.deleteMany({ where: { customerId: customer.id } }),
+      prisma.customer.delete({ where: { id: customer.id } }),
+    ]);
+  } catch {
+    return res.status(409).json({ error: `Cannot delete "${customer.name}" because linked invoices or payments exist.` });
+  }
+  cacheDelPattern('ledger:*').catch(() => {});
+  cacheDelPattern('customers:*').catch(() => {});
+  cacheDelPattern('dashboard:*').catch(() => {});
+  return res.json({ message: `Customer ${customer.name} and associated transactions deleted successfully` });
+}
+
 // ─── Schemas ─────────────────────────────────────────────────
 const entrySchema = z.object({
   customerId: z.string().optional(),
@@ -95,17 +197,16 @@ router.post('/customers', async (req: AuthRequest, res: Response) => {
     return res.status(403).json({ error: `You do not have access to the ${categoryLabel(targetCategory)} module.` });
   }
   const cleanName = name.trim();
-  const existing = await prisma.customer.findFirst({
-    where: { name: { equals: cleanName, mode: 'insensitive' }, businessId: req.user!.businessId },
-    select: { id: true },
-  });
-  if (existing) {
-    return res.status(409).json({ error: 'Customer already exists' });
-  }
   const rawLimit = creditLimit !== undefined ? parseFloat(creditLimit) : 0;
   const safeLimit = Number.isFinite(rawLimit) && rawLimit >= 0 ? rawLimit : 0;
   const pickStr = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
   const resolvedAddress = pickStr(village) || pickStr(city) || pickStr(address);
+
+  const existing = await findCustomerDuplicate(req.user!.businessId, cleanName, resolvedAddress);
+  if (existing) {
+    return res.status(409).json({ error: duplicateCustomerMessage(cleanName, resolvedAddress) });
+  }
+
   const customer = await prisma.customer.create({
     data: {
       name: cleanName,
@@ -211,10 +312,24 @@ router.post('/', async (req: AuthRequest, res: Response) => {
     }
   } else if (data.customerName && bizId) {
     const cleanCustomerName = data.customerName.trim();
-    let customer = await prisma.customer.findFirst({
+    const pickOpt = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+    const reqAddress = pickOpt((data as any).village) || pickOpt((data as any).city) || pickOpt((data as any).address);
+    const matches = await prisma.customer.findMany({
       where: { name: { equals: cleanCustomerName, mode: 'insensitive' }, businessId: bizId },
-      select: { id: true, notes: true },
+      select: { id: true, notes: true, address: true },
     });
+    let customer = reqAddress
+      ? matches.find((m) => normKey(m.address) === normKey(reqAddress))
+      : matches.length === 1
+        ? matches[0]
+        : undefined;
+
+    if (!customer && !reqAddress && matches.length > 1) {
+      const routes = matches.map((m) => m.address || 'No Route').join(', ');
+      return res.status(409).json({
+        error: `Multiple customers named "${cleanCustomerName}" exist (${routes}). Select one by village/route.`,
+      });
+    }
     if (customer && !isCategoryAllowed(access, customer.notes)) {
       return res.status(403).json({ error: `You do not have access to the ${categoryLabel(customer.notes)} module.` });
     }
@@ -223,15 +338,14 @@ router.post('/', async (req: AuthRequest, res: Response) => {
       if (!isCategoryAllowed(access, targetCategory)) {
         return res.status(403).json({ error: `You do not have access to the ${categoryLabel(targetCategory)} module.` });
       }
-      const resolvedAddress = ((data as any).village || (data as any).city || (data as any).address || '').trim() || null;
       customer = await prisma.customer.create({
         data: {
           name: cleanCustomerName,
           notes: targetCategory,
-          address: resolvedAddress,
+          address: reqAddress,
           businessId: bizId,
         },
-        select: { id: true, notes: true },
+        select: { id: true, notes: true, address: true },
       });
       cacheDelPattern('customers:*').catch(() => {});
     }
@@ -430,6 +544,24 @@ router.post('/send-reminder/:entityId', requireOwner, async (req: AuthRequest, r
   });
 });
 
+router.delete('/customer-by-id/:id', requireOwner, async (req: AuthRequest, res: Response) => {
+  const customer = await prisma.customer.findFirst({
+    where: { id: req.params.id, businessId: req.user!.businessId },
+    select: { id: true, name: true },
+  });
+  if (!customer) return res.status(404).json({ error: 'Customer not found' });
+  return applyCustomerDelete(res, customer);
+});
+
+router.patch('/customer-by-id/:id', async (req: AuthRequest, res: Response) => {
+  const customer = await prisma.customer.findFirst({
+    where: { id: req.params.id, businessId: req.user!.businessId },
+    select: { id: true, name: true, notes: true, address: true },
+  });
+  if (!customer) return res.status(404).json({ error: 'Customer not found' });
+  return applyCustomerUpdate(req, res, customer);
+});
+
 /**
  * @swagger
  * /ledger/customer/{name}:
@@ -439,23 +571,23 @@ router.post('/send-reminder/:entityId', requireOwner, async (req: AuthRequest, r
  */
 router.delete('/customer/:name', requireOwner, async (req: AuthRequest, res: Response) => {
   const customerName = decodeURIComponent(req.params.name).trim();
-  const customer = await prisma.customer.findFirst({
+  const qAddr = typeof req.query.address === 'string' ? req.query.address : undefined;
+  const matches = await prisma.customer.findMany({
     where: { name: { equals: customerName, mode: 'insensitive' }, businessId: req.user!.businessId },
+    select: { id: true, name: true, address: true },
   });
-  if (customer) {
-    try {
-      await prisma.$transaction([
-        prisma.ledgerEntry.deleteMany({ where: { customerId: customer.id } }),
-        prisma.customer.delete({ where: { id: customer.id } }),
-      ]);
-    } catch {
-      return res.status(409).json({ error: `Cannot delete "${customer.name}" because linked invoices or payments exist.` });
-    }
+  if (matches.length > 1 && qAddr === undefined) {
+    return res.status(409).json({ error: `Multiple customers named "${customerName}" exist. Please delete by ID.` });
   }
-  cacheDelPattern('ledger:*').catch(() => {});
-  cacheDelPattern('customers:*').catch(() => {});
-  cacheDelPattern('dashboard:*').catch(() => {});
-  return res.json({ message: `Customer ${customerName} and associated transactions deleted successfully` });
+  const customer = qAddr !== undefined
+    ? matches.find((m) => normKey(m.address) === normKey(qAddr))
+    : matches[0];
+  if (!customer) {
+    cacheDelPattern('ledger:*').catch(() => {});
+    cacheDelPattern('customers:*').catch(() => {});
+    return res.json({ message: `Customer ${customerName} and associated transactions deleted successfully` });
+  }
+  return applyCustomerDelete(res, customer);
 });
 
 /**
@@ -467,55 +599,23 @@ router.delete('/customer/:name', requireOwner, async (req: AuthRequest, res: Res
  */
 router.patch('/customer/:name', async (req: AuthRequest, res: Response) => {
   const customerName = decodeURIComponent(req.params.name).trim();
-  const { newName, category, phone, address, village, city } = req.body ?? {};
-  const customer = await prisma.customer.findFirst({
+  const curAddr = typeof req.body?.currentAddress === 'string' ? req.body.currentAddress : undefined;
+  const matches = await prisma.customer.findMany({
     where: { name: { equals: customerName, mode: 'insensitive' }, businessId: req.user!.businessId },
-    select: { id: true, name: true, notes: true },
+    select: { id: true, name: true, notes: true, address: true },
   });
-  if (customer) {
-    const access = await getModuleAccess(req);
-    if (!isCategoryAllowed(access, customer.notes)) {
-      return res.status(403).json({ error: `You do not have access to the ${categoryLabel(customer.notes)} module.` });
-    }
-    const cleanCategory = category !== undefined ? String(category).trim().toUpperCase() : undefined;
-    if (cleanCategory && cleanCategory !== 'HOTELS' && cleanCategory !== 'SHOP') {
-      return res.status(400).json({ error: 'Category must be HOTELS or SHOP' });
-    }
-    if (cleanCategory && !isCategoryAllowed(access, cleanCategory)) {
-      return res.status(403).json({ error: `You do not have access to the ${categoryLabel(cleanCategory)} module.` });
-    }
-    const cleanNewName = typeof newName === 'string' && newName.trim() ? newName.trim() : undefined;
-    if (cleanNewName && cleanNewName.toLowerCase() !== customer.name.toLowerCase()) {
-      if (!access.isOwner) {
-        return res.status(403).json({ error: 'Only the owner can rename a customer.' });
-      }
-      const collision = await prisma.customer.findFirst({
-        where: { name: { equals: cleanNewName, mode: 'insensitive' }, businessId: req.user!.businessId, NOT: { id: customer.id } },
-        select: { id: true },
-      });
-      if (collision) {
-        return res.status(409).json({ error: `A customer named "${cleanNewName}" already exists.` });
-      }
-    }
-    const cleanOpt = (v: unknown) => (typeof v === 'string' ? v.trim() || null : null);
-    const resolvedAddress = village !== undefined || city !== undefined
-      ? (cleanOpt(village) || cleanOpt(city))
-      : (address !== undefined ? cleanOpt(address) : undefined);
-
-    await prisma.customer.update({
-      where: { id: customer.id },
-      data: {
-        ...(cleanNewName ? { name: cleanNewName } : {}),
-        ...(cleanCategory ? { notes: cleanCategory } : {}),
-        ...(phone !== undefined ? { phone: cleanOpt(phone) } : {}),
-        ...(resolvedAddress !== undefined ? { address: resolvedAddress } : {}),
-      },
-    });
+  if (matches.length > 1 && curAddr === undefined) {
+    return res.status(409).json({ error: `Multiple customers named "${customerName}" exist. Please update by ID.` });
   }
-  cacheDelPattern('customers:*').catch(() => {});
-  cacheDelPattern('ledger:*').catch(() => {});
-  cacheDelPattern('dashboard:*').catch(() => {});
-  return res.json({ message: 'Customer updated successfully' });
+  const customer = curAddr !== undefined
+    ? matches.find((m) => normKey(m.address) === normKey(curAddr))
+    : matches[0];
+  if (!customer) {
+    cacheDelPattern('customers:*').catch(() => {});
+    cacheDelPattern('ledger:*').catch(() => {});
+    return res.json({ message: 'Customer updated successfully' });
+  }
+  return applyCustomerUpdate(req, res, customer);
 });
 
 /**

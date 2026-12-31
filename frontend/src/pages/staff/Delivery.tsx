@@ -27,10 +27,16 @@ const parseItems = (desc = ''): Array<{ name: string; pieces: number; rate: stri
 const isTodayEntry = (rawDate: string | undefined, todayStr: string) =>
   String(rawDate || '').slice(0, 10) === todayStr;
 
-const matchesCustomer = (entry: any, customer: any) =>
-  (customer.id && entry.customerId === customer.id) ||
-  (entry.customer?.name && entry.customer.name === customer.name) ||
-  (entry.customerName && entry.customerName === customer.name);
+const customerKey = (c: any) => c?.id || c?.name || '';
+
+const matchesCustomer = (entry: any, customer: any) => {
+  const entryCustId = entry.customerId || entry.customer?.id;
+  if (customer.id && entryCustId) return entryCustId === customer.id;
+  return (
+    (entry.customer?.name && entry.customer.name === customer.name) ||
+    (entry.customerName && entry.customerName === customer.name)
+  );
+};
 
 const isShopCustomer = (c: any) => c?.category === 'SHOP' || c?.notes === 'SHOP';
 
@@ -81,12 +87,12 @@ export default function Delivery() {
     [entriesQuery.data]
   );
 
-  // Map today's delivery summary per customer name
+  // Map today's delivery summary per customer ID (never collide duplicate names across villages)
   const todaySummaryMap = useMemo(() => {
     const map = new Map<string, { amount: number; pieces: number; count: number }>();
     bills.forEach((e: any) => {
       if (!isTodayEntry(e.date, todayStr)) return;
-      const key = e.customer?.name || e.customerName || '';
+      const key = e.customerId || e.customer?.id || e.customer?.name || e.customerName || '';
       if (!key) return;
       const cur = map.get(key) || { amount: 0, pieces: 0, count: 0 };
       const parsed = parseItems(e.description || e.note || '');
@@ -100,7 +106,7 @@ export default function Delivery() {
     return map;
   }, [bills, todayStr]);
 
-  const doneCount = customers.filter((c: any) => todaySummaryMap.has(c.name)).length;
+  const doneCount = customers.filter((c: any) => todaySummaryMap.has(customerKey(c))).length;
   const pendingCount = Math.max(0, customers.length - doneCount);
   const progressPct = customers.length > 0 ? Math.round((doneCount / customers.length) * 100) : 0;
 
@@ -141,7 +147,11 @@ export default function Delivery() {
     setBusy(true);
     setNotice(null);
     const category = isShopCustomer(cust) ? 'SHOP' : 'HOTELS';
-    const base = { customerName: cust.name, category, date: todayStr };
+    const base = {
+      ...(cust.id ? { customerId: cust.id } : { customerName: cust.name }),
+      category,
+      date: todayStr,
+    };
     let savedBillNow = billSaved;
 
     try {
@@ -197,7 +207,7 @@ export default function Delivery() {
         if (routeFilter !== 'ALL' && getRouteLabel(c.address) !== routeFilter) return false;
         return matchesCustomerSearch(search, c);
       })
-      .sort((a: any, b: any) => Number(todaySummaryMap.has(a.name)) - Number(todaySummaryMap.has(b.name)));
+      .sort((a: any, b: any) => Number(todaySummaryMap.has(customerKey(a))) - Number(todaySummaryMap.has(customerKey(b))));
     const routeGroups = groupByRoute(list, (c: any) => c.address);
 
     return (
@@ -328,7 +338,7 @@ export default function Delivery() {
                     </span>
                   </div>
                   {group.items.map((c: any, i: number) => {
-                    const todayInfo = todaySummaryMap.get(c.name);
+                    const todayInfo = todaySummaryMap.get(customerKey(c));
                     const isDone = Boolean(todayInfo);
                     const isShop = isShopCustomer(c);
                     const due = Number(c.balance) < 0 ? -Number(c.balance) : 0;
@@ -393,7 +403,7 @@ export default function Delivery() {
 
   // ══════════════════ VIEW 2: DELIVERY ENTRY ══════════════════
   const isShop = isShopCustomer(cust);
-  const existingToday = todaySummaryMap.get(cust.name);
+  const existingToday = todaySummaryMap.get(customerKey(cust));
   const currentDue = Number(cust.balance) < 0 ? -Number(cust.balance) : 0;
 
   return (

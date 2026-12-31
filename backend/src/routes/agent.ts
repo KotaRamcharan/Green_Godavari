@@ -64,6 +64,7 @@ const bulkEntrySchema = z.object({
     .array(
       z.object({
         customerName: z.string().trim().min(1),
+        address: z.string().trim().max(200).optional(),
         category: z.preprocess(categoryNorm, z.enum(['HOTELS', 'SHOP'])).optional(),
         createCustomerIfMissing: z.boolean().optional(),
         date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
@@ -260,6 +261,32 @@ function matchByName<T>(list: T[], query: string, getName: (item: T) => string):
   return { matches: scored.slice(0, 5).map((r) => r.x) };
 }
 
+const normAddr = (s?: string | null) => (s ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+
+function matchCustomerWithRoute<T extends { name: string; address: string | null }>(
+  list: T[],
+  name: string,
+  routeHint?: string | null,
+): { item?: T; matches: T[] } {
+  const hint = normAddr(routeHint);
+  if (hint) {
+    const narrow = list.filter(
+      (c) =>
+        normAddr(c.address) === hint ||
+        normAddr(c.address).split(',')[0].trim() === hint ||
+        normAddr(c.address).includes(hint),
+    );
+    if (narrow.length > 0) {
+      const narrowed = matchByName(narrow, name, (x) => x.name);
+      if (narrowed.item || narrowed.matches.length > 0) return narrowed;
+    }
+  }
+  return matchByName(list, name, (x) => x.name);
+}
+
+const labelCustomer = (c: { name: string; address?: string | null }) =>
+  c.address ? `${c.name} (${c.address})` : c.name;
+
 function isValidCalendarDate(dateStr: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return false;
   const d = new Date(`${dateStr}T00:00:00.000Z`);
@@ -324,10 +351,13 @@ const functionDeclarations = [
   },
   {
     name: 'get_customer',
-    description: 'Get pendingDue, advance balance, and recent 15 ledger entries of a single customer.',
+    description: 'Get pendingDue, advance balance, and recent 15 ledger entries of a single customer. Pass address/village if multiple customers share the same name.',
     parameters: {
       type: 'OBJECT',
-      properties: { name: { type: 'STRING' } },
+      properties: {
+        name: { type: 'STRING' },
+        address: { type: 'STRING', description: 'Optional village/route to disambiguate duplicate names' },
+      },
       required: ['name'],
     },
   },
@@ -344,6 +374,7 @@ const functionDeclarations = [
             type: 'OBJECT',
             properties: {
               customerName: { type: 'STRING' },
+              address: { type: 'STRING', description: 'Optional village/route to distinguish customers with the same name' },
               category: { type: 'STRING', enum: ['HOTELS', 'SHOP'] },
               createCustomerIfMissing: { type: 'BOOLEAN' },
               date: { type: 'STRING', description: 'YYYY-MM-DD (defaults to today)' },
@@ -471,6 +502,7 @@ const functionDeclarations = [
       type: 'OBJECT',
       properties: {
         currentName: { type: 'STRING' },
+        currentAddress: { type: 'STRING', description: 'Optional current village/route to disambiguate duplicate names' },
         newName: { type: 'STRING' },
         category: { type: 'STRING', enum: ['HOTELS', 'SHOP'] },
         phone: { type: 'STRING' },
@@ -484,7 +516,10 @@ const functionDeclarations = [
     description: 'Owner only: PERMANENTLY DELETE a customer and all their ledger entries.',
     parameters: {
       type: 'OBJECT',
-      properties: { name: { type: 'STRING' } },
+      properties: {
+        name: { type: 'STRING' },
+        address: { type: 'STRING', description: 'Optional village/route to disambiguate duplicate names' },
+      },
       required: ['name'],
     },
   },
@@ -850,14 +885,15 @@ router.post('/', async (req: AuthRequest, res: Response) => {
 
     if (tool === 'get_customer') {
       const rawName = String(input.name ?? '');
-      const { item: c, matches } = matchByName(customers, rawName, (x) => x.name);
+      const routeHint = typeof input.address === 'string' ? input.address : undefined;
+      const { item: c, matches } = matchCustomerWithRoute(customers, rawName, routeHint);
       if (!c) {
         if (matches.length > 1) {
-          return { error: `Multiple customers matched: ${matches.map((m) => m.name).join(', ')}. Ask which one.` };
+          return { error: `Multiple customers matched: ${matches.map(labelCustomer).join(', ')}. Ask which village/route.` };
         }
         const words = normalize(rawName).split(/\s+/).filter((w) => w.length > 2);
         const similar = words.length
-          ? customers.filter((x) => words.some((w) => normalize(x.name).includes(w))).slice(0, 5).map((x) => x.name)
+          ? customers.filter((x) => words.some((w) => normalize(x.name).includes(w))).slice(0, 5).map(labelCustomer)
           : [];
         return {
           error: 'No matching customer found. Ask the user to clarify the customer name.',
@@ -898,9 +934,11 @@ router.post('/', async (req: AuthRequest, res: Response) => {
           actions.push({ kind: 'customer', status: 'skipped', summary: msg });
           continue;
         }
-        const existing = customers.find((x) => normalize(x.name) === normalize(raw.name));
+        const existing = customers.find(
+          (x) => normalize(x.name) === normalize(raw.name) && normAddr(x.address) === normAddr(raw.address),
+        );
         if (existing) {
-          const msg = `Skipped ${raw.name} (already exists)`;
+          const msg = `Skipped ${labelCustomer(existing)} (already exists)`;
           results.push({ kind: 'customer', status: 'skipped', summary: msg });
           actions.push({ kind: 'customer', status: 'skipped', summary: msg });
           continue;
@@ -964,9 +1002,9 @@ router.post('/', async (req: AuthRequest, res: Response) => {
           continue;
         }
 
-        let { item: cust, matches } = matchByName(customers, e.customerName, (x) => x.name);
+        let { item: cust, matches } = matchCustomerWithRoute(customers, e.customerName, e.address);
         if (!cust && matches.length > 1) {
-          const msg = `Skipped ${e.customerName}: multiple matches (${matches.map((m) => m.name).join(', ')})`;
+          const msg = `Skipped ${e.customerName}: multiple matches (${matches.map(labelCustomer).join(', ')})`;
           results.push({ kind: 'entry', status: 'skipped', summary: msg });
           actions.push({ kind: 'entry', status: 'skipped', summary: msg });
           continue;
@@ -980,12 +1018,12 @@ router.post('/', async (req: AuthRequest, res: Response) => {
             continue;
           }
           const created = await prisma.customer.create({
-            data: { businessId, name: e.customerName.trim(), notes: targetCat, balance: 0 },
+            data: { businessId, name: e.customerName.trim(), notes: targetCat, address: e.address || null, balance: 0 },
             select: { id: true, name: true, balance: true, notes: true, phone: true, address: true },
           });
           customers.push(created);
           cust = created;
-          actions.push({ kind: 'customer', status: 'saved', summary: `Created customer ${created.name}` });
+          actions.push({ kind: 'customer', status: 'saved', summary: `Created customer ${labelCustomer(created)}` });
         }
         if (!cust) {
           const msg = `Skipped ${e.customerName}: customer not found`;
@@ -1247,24 +1285,31 @@ router.post('/', async (req: AuthRequest, res: Response) => {
     }
 
     if (tool === 'update_customer') {
-      const { item: c, matches } = matchByName(customers, String(input.currentName ?? ''), (x) => x.name);
+      const currentAddrHint = typeof input.currentAddress === 'string' ? input.currentAddress : undefined;
+      const { item: c, matches } = matchCustomerWithRoute(customers, String(input.currentName ?? ''), currentAddrHint);
       if (!c) {
         return matches.length > 1
-          ? { error: `Multiple customers matched: ${matches.map((m) => m.name).join(', ')}. Ask which one.` }
+          ? { error: `Multiple customers matched: ${matches.map(labelCustomer).join(', ')}. Ask which village/route.` }
           : { error: 'Customer not found.' };
       }
       const data: Record<string, any> = {};
       if (typeof input.newName === 'string' && input.newName.trim()) {
         if (!isOwner) return { error: 'Only the owner can rename a customer.' };
-        const cleanNew = input.newName.trim();
-        const clash = customers.find((x) => x.id !== c.id && normalize(x.name) === normalize(cleanNew));
-        if (clash) return { error: `Another customer named "${clash.name}" already exists.` };
-        data.name = cleanNew;
+        data.name = input.newName.trim();
       }
       if (input.category === 'HOTELS' || input.category === 'SHOP') data.notes = input.category;
       if (typeof input.phone === 'string') data.phone = input.phone.trim() || null;
       if (typeof input.address === 'string') data.address = input.address.trim() || null;
       if (!Object.keys(data).length) return { error: 'No changes provided.' };
+
+      const nextName = data.name ?? c.name;
+      const nextAddr = data.address !== undefined ? data.address : c.address;
+      if (normalize(nextName) !== normalize(c.name) || normAddr(nextAddr) !== normAddr(c.address)) {
+        const clash = customers.find(
+          (x) => x.id !== c.id && normalize(x.name) === normalize(nextName) && normAddr(x.address) === normAddr(nextAddr),
+        );
+        if (clash) return { error: `Customer "${labelCustomer(clash)}" already exists.` };
+      }
 
       const updated = await prisma.customer.update({ where: { id: c.id }, data });
       c.name = updated.name;
@@ -1279,10 +1324,11 @@ router.post('/', async (req: AuthRequest, res: Response) => {
 
     if (tool === 'delete_customer') {
       if (!isOwner) return { error: 'Only the owner can delete customers.' };
-      const { item: c, matches } = matchByName(customers, String(input.name ?? ''), (x) => x.name);
+      const addrHint = typeof input.address === 'string' ? input.address : undefined;
+      const { item: c, matches } = matchCustomerWithRoute(customers, String(input.name ?? ''), addrHint);
       if (!c) {
         return matches.length > 1
-          ? { error: `Multiple customers matched: ${matches.map((m) => m.name).join(', ')}. Ask which one.` }
+          ? { error: `Multiple customers matched: ${matches.map(labelCustomer).join(', ')}. Ask which village/route.` }
           : { error: 'Customer not found.' };
       }
       try {

@@ -160,8 +160,12 @@ export const ledgerApi = {
   statement: (entityId: string, params?: object) => api.get(`/ledger/statement/${entityId}`, { params }),
   deleteCustomer: (customerName: string) =>
     api.delete(`/ledger/customer/${encodeURIComponent(customerName)}`),
+  deleteCustomerById: (id: string) =>
+    api.delete(`/ledger/customer-by-id/${encodeURIComponent(id)}`),
   updateCustomer: (customerName: string, data: object) =>
     api.patch(`/ledger/customer/${encodeURIComponent(customerName)}`, data),
+  updateCustomerById: (id: string, data: object) =>
+    api.patch(`/ledger/customer-by-id/${encodeURIComponent(id)}`, data),
 };
 
 export const inventoryApi = {
